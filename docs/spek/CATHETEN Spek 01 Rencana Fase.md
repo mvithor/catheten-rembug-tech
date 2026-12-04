@@ -1,0 +1,104 @@
+---
+type: keputusan
+area: kompetisi
+status: draf
+created: 2026-12-05
+updated: 2026-12-05
+tags: [hackathon, cathetin, spek, rencana, koordinator]
+---
+
+# CATHETEN Spek 01 Rencana Fase
+
+Acuan semua koordinator dan worker. Disusun agen product manager, ditinjau Koordinator Utama. Mengalahkan catatan rencana yang lebih lama; untuk tampilan, `DESIGN.md` yang berlaku. Kembali ke [[CATHETEN Spek 00 Indeks]].
+
+## 1. Tujuan dan alur demo
+
+Satu alur berjalan langsung tanpa galat. Pemilik meneruskan chat pesanan ke kontak CATHETEN; dalam sekitar 15 detik bot membalas kartu bertombol; yang kurang ditanyakan dan jawaban memperbarui kartu. Voice note Jawa menjadi kartu; jam dari "sore" disarankan. Setujui dibalas "Tersimpan" dengan tautan. Web Hari ini menampilkan daftar masak, kiriman, status bayar, dan perlu tindakan. Perlu dicek bisa menyetujui dari web. Pesanan menampilkan tabel, detail, riwayat. Excel terunduh. Perintah "hari ini" membalas jadwal dan status bayar. Pengirim tak terdaftar tidak disimpan dan tidak dibalas.
+
+## 2. Komando
+
+| Koordinator | Peran | Folder |
+|---|---|---|
+| Utama | Satu-satunya yang bertanya ke pengguna. Kontrak, slot, penggabungan, push dan deploy sesuai izin | `docs/`, `AGENTS.md`, `DESIGN.md` |
+| Backend | Webhook, AI, pemeriksaan, transaksi, API, Excel, perintah WhatsApp | Spek 07 |
+| Frontend Web | Semua layar, HP dan laptop | Spek 08 |
+| DevOps | Fondasi, deploy, webhook, uji ujung ke ujung, perangkat demo | Spek 09 |
+
+- Berkas bersama diubah lewat permintaan ke Utama: `lib/kontrak/**`, migrasi setelah dikunci, `package.json`, lockfile, `next.config.ts`, `tsconfig.json`, `AGENTS.md`, `docs/spek/**`.
+- Semua pertanyaan, izin, dan keputusan lewat Utama.
+- Worker Codex paling banyak 2 serentak untuk semua koordinator: Slot A Backend, Slot B Frontend. DevOps meminjam lewat Utama.
+- Peninjau: Claude `claude-sonnet-5-5` high, dua kali (14.30 dan Minggu 08.45).
+- Jatah Claude: 75% tutup koordinator Frontend dan DevOps; 90% hentikan semua dan tulis serah terima.
+- Komit berbahasa Indonesia tanpa baris atribusi. Worker tanpa push, tanpa `--no-verify`, tanpa subagen.
+
+Laporan ke Utama, paling banyak 5 baris:
+```
+[BE|FE|OPS] Fase n | HIJAU/KUNING/MERAH
+Selesai: ... | Komit: <hash> di <cabang>
+Uji: <perintah> -> <hasil>, tsc, lint
+Menghambat: ... | Butuh keputusan: ... (dengan default)
+```
+
+## 3. Jadwal dan fase
+
+| Fase | Waktu | Backend | Frontend | DevOps | Lulus |
+|---|---|---|---|---|---|
+| 0a | Sabtu dini hari | | | | Spek dan kontrak dikomit (Utama) |
+| 0b | 06.30 sampai 07.30 | | | | Voice note direkam, perangkat siap (pengguna dan tim) |
+| 0c | 08.00 sampai 09.40 | | | | Briefing diikuti, panitia ditanya, 09.30 koordinator diluncurkan. Belum ada kode |
+| 1 | 09.40 sampai 10.40 | BE-1, BE-2 | FE-1 | OPS-1, OPS-2 | `/api/sehat` 200, migrasi dan seed jalan, navigasi tampil |
+| 2 | 10.40 sampai 12.00 | BE-3, BE-4 | FE-2 | OPS-3, OPS-4 | Teks diteruskan menjadi draf di produksi |
+| 3 | 13.10 sampai 15.45 | BE-5, BE-6 | FE-3 | OPS-5 | Alur inti sampai "Tersimpan" dan Hari ini (check-in) |
+| | 15.45 sampai 16.30 | | | | Check-in. Tanpa penggabungan atau deploy berisiko |
+| 4 | 16.30 sampai akhir sesi 3 | BE-7, BE-8 | FE-4 | OPS-6 | Voice note, "hari ini", Pesanan, Tambah, Excel |
+| 5 | Sabtu malam bila diizinkan, selesai paling lambat 23.00 | BE-9, BE-10 | FE-5 | | Setiap menu berisi atau "Segera" |
+| 6 | Minggu 08.40 sampai 09.45 | perbaikan | perbaikan | OPS-7 | 09.30 gabung dan deploy terakhir, **09.45 beku fitur** |
+| 7 | 09.45 sampai 10.50 | galat saja | galat saja | video | Repo, video 2 menit, deck 5 slide terkumpul sebelum 11.00 |
+| 8 | 11.00 sampai tampil | | | | Latihan pitch 7 menit dua kali, `reset-demo` 12.15 dan 10 menit sebelum tampil |
+
+Bila rundown bergeser, gerbang bergeser sama lamanya. Bila Fase 5 tidak diizinkan, P2 dikerjakan di Fase 6 dan P3 diberi "Segera". Bila Fase 3 belum lulus pukul 15.30, check-in memakai yang ada dan voice note menjadi prioritas pertama Fase 4.
+
+## 4. Cabang
+
+`master` = ter-deploy. `sprint` = integrasi, dibuat di OPS-1. `tugas/<gerbang>-<nama>` = worker, berbasis `sprint`.
+
+## 5. Prioritas
+
+| P | Isi | Bila waktu habis |
+|---|---|---|
+| P0 | Webhook berpenyaring, kartu, Setujui dan Tolak, rangka, masuk, Hari ini, Perlu dicek | Tidak boleh dipotong |
+| P1 | Voice note, menjawab draf, saran jam, "hari ini", Pesanan, Tambah teks, Excel | Rekam suara di web "Segera" |
+| P2 | Ubah pesanan, Catat pembayaran, teks tagihan, Penjualan | "Segera" per tombol |
+| P3 | Pelanggan, Menu, Pengaturan, saring tanggal, Urungkan | Baca saja atau "Segera" |
+| Roadmap | Foto nota, untung bersih, kiriman pagi otomatis, mode otomatis | Deck |
+
+## 6. Cek alur demo (setiap deploy)
+
+1. `/api/sehat` 200, log bersih.
+2. Nomor tak terdaftar: tidak ada baris baru, tidak ada balasan.
+3. Kirim ulang webhook: tidak ada draf ganda.
+4. Teks diteruskan: kartu tiba, isinya benar.
+5. Pesan kurang info: ditanyakan, jawaban memperbarui kartu.
+6. Voice note Jawa: kartu benar, "sore" menjadi saran bertanda ragu.
+7. Setujui: balasan dan tautan; Hari ini bertambah.
+8. Tolak: tidak masuk jadwal.
+9. Setujui dari web: toast, lencana berkurang.
+10. "hari ini" sama dengan web.
+11. Pesanan: cari, detail; Excel terbuka.
+12. 390 px tanpa gulir samping; 1440 px terbaca di proyektor.
+13. Tidak ada menu mati, konsol bersih.
+14. `reset-demo` mengembalikan data.
+
+## 7. Keputusan
+
+| # | Keputusan | Status |
+|---|---|---|
+| 1 | Tabel `payments` | Berlaku (default, 5 Des) |
+| 2 | Tanpa Firebase: toast, segarkan 10 detik, WhatsApp | Berlaku |
+| 3 | Jam samar disarankan program | Berlaku |
+| 4 | Masuk lewat tautan bot dan kode demo | Berlaku |
+| 5 | Nomor didaftarkan lewat data awal | Berlaku |
+| 6 | Izin push dan deploy tiap gerbang, webhook aktif di nomor CATHETEN | **Belum dijawab** |
+| 7 | Waktu membuat repo GitHub | **Menunggu persetujuan** |
+
+Pertanyaan ke panitia: kerja Sabtu malam, worker berjalan saat ishoma, jam selesai sesi 3, Wi-Fi lokasi.

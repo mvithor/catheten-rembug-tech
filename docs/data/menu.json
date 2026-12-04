@@ -1,0 +1,103 @@
+[
+ {
+  "usaha": "Katering contoh",
+  "kode": "PKT-A",
+  "nama": "Paket A",
+  "isi": "Nasi, ayam goreng, sayur, sambal, kerupuk",
+  "alias": [
+   "paket a",
+   "pkt a",
+   "nasi box ayam goreng",
+   "ayam goreng"
+  ],
+  "harga": 25000,
+  "satuan": "box",
+  "harga_contoh": true
+ },
+ {
+  "usaha": "Katering contoh",
+  "kode": "PKT-B",
+  "nama": "Paket B",
+  "isi": "Nasi, ayam bakar, lalapan, sambal, buah",
+  "alias": [
+   "paket b",
+   "pkt b",
+   "nasi box ayam bakar",
+   "ayam bakar"
+  ],
+  "harga": 28000,
+  "satuan": "box",
+  "harga_contoh": true
+ },
+ {
+  "usaha": "Katering contoh",
+  "kode": "SNK",
+  "nama": "Snack Box",
+  "isi": "Tiga macam kue dan air mineral",
+  "alias": [
+   "snack",
+   "snek",
+   "kotak snack",
+   "snack box"
+  ],
+  "harga": 12000,
+  "satuan": "box",
+  "harga_contoh": true
+ },
+ {
+  "usaha": "Katering contoh",
+  "kode": "TMP",
+  "nama": "Tumpeng Mini",
+  "isi": "Nasi kuning mini dengan lauk",
+  "alias": [
+   "tumpeng",
+   "tumpeng mini",
+   "nasi kuning"
+  ],
+  "harga": 35000,
+  "satuan": "porsi",
+  "harga_contoh": true
+ },
+ {
+  "usaha": "Bakpia Bu Sri",
+  "kode": "BKP-KH",
+  "nama": "Bakpia Kacang Hijau",
+  "isi": "Isi 20 per dus",
+  "alias": [
+   "bakpia kacang",
+   "kacang ijo",
+   "original",
+   "bakpia biasa"
+  ],
+  "harga": 35000,
+  "satuan": "dus",
+  "harga_contoh": true
+ },
+ {
+  "usaha": "Bakpia Bu Sri",
+  "kode": "BKP-KJ",
+  "nama": "Bakpia Keju",
+  "isi": "Isi 20 per dus",
+  "alias": [
+   "bakpia keju",
+   "keju"
+  ],
+  "harga": 40000,
+  "satuan": "dus",
+  "harga_contoh": true
+ },
+ {
+  "usaha": "Bakpia Bu Sri",
+  "kode": "BKP-CK",
+  "nama": "Bakpia Cokelat",
+  "isi": "Isi 20 per dus",
+  "alias": [
+   "bakpia coklat",
+   "coklat",
+   "cokelat"
+  ],
+  "harga": 40000,
+  "satuan": "dus",
+  "harga_contoh": true
+ }
+]

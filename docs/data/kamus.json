@@ -1,0 +1,2371 @@
+[
+ {
+  "kategori": "Angka",
+  "kata": "siji",
+  "variasi": [],
+  "arti": "satu",
+  "nilai": 1,
+  "bahasa": "Jawa ngoko",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Angka",
+  "kata": "loro",
+  "variasi": [
+   "rong"
+  ],
+  "arti": "dua",
+  "nilai": 2,
+  "bahasa": "Jawa ngoko",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Angka",
+  "kata": "telu",
+  "variasi": [
+   "telung"
+  ],
+  "arti": "tiga",
+  "nilai": 3,
+  "bahasa": "Jawa ngoko",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Angka",
+  "kata": "papat",
+  "variasi": [
+   "patang"
+  ],
+  "arti": "empat",
+  "nilai": 4,
+  "bahasa": "Jawa ngoko",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Angka",
+  "kata": "lima",
+  "variasi": [
+   "limang"
+  ],
+  "arti": "lima",
+  "nilai": 5,
+  "bahasa": "Jawa ngoko",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Angka",
+  "kata": "enem",
+  "variasi": [
+   "nem"
+  ],
+  "arti": "enam",
+  "nilai": 6,
+  "bahasa": "Jawa ngoko",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Angka",
+  "kata": "pitu",
+  "variasi": [
+   "pitung"
+  ],
+  "arti": "tujuh",
+  "nilai": 7,
+  "bahasa": "Jawa ngoko",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Angka",
+  "kata": "wolu",
+  "variasi": [
+   "wolung"
+  ],
+  "arti": "delapan",
+  "nilai": 8,
+  "bahasa": "Jawa ngoko",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Angka",
+  "kata": "sanga",
+  "variasi": [
+   "sangang"
+  ],
+  "arti": "sembilan",
+  "nilai": 9,
+  "bahasa": "Jawa ngoko",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Angka",
+  "kata": "sepuluh",
+  "variasi": [
+   "sedasa"
+  ],
+  "arti": "sepuluh",
+  "nilai": 10,
+  "bahasa": "Jawa ngoko",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Angka",
+  "kata": "sewelas",
+  "variasi": [],
+  "arti": "sebelas",
+  "nilai": 11,
+  "bahasa": "Jawa ngoko",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Angka",
+  "kata": "rolas",
+  "variasi": [],
+  "arti": "dua belas",
+  "nilai": 12,
+  "bahasa": "Jawa ngoko",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Angka",
+  "kata": "limalas",
+  "variasi": [],
+  "arti": "lima belas",
+  "nilai": 15,
+  "bahasa": "Jawa ngoko",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Angka",
+  "kata": "rong puluh",
+  "variasi": [
+   "rongpuluh"
+  ],
+  "arti": "dua puluh",
+  "nilai": 20,
+  "bahasa": "Jawa ngoko",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Angka",
+  "kata": "selikur",
+  "variasi": [],
+  "arti": "dua puluh satu",
+  "nilai": 21,
+  "bahasa": "Jawa ngoko",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Angka",
+  "kata": "selawe",
+  "variasi": [],
+  "arti": "dua puluh lima",
+  "nilai": 25,
+  "bahasa": "Jawa ngoko",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Angka",
+  "kata": "telung puluh",
+  "variasi": [],
+  "arti": "tiga puluh",
+  "nilai": 30,
+  "bahasa": "Jawa ngoko",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Angka",
+  "kata": "seket",
+  "variasi": [],
+  "arti": "lima puluh",
+  "nilai": 50,
+  "bahasa": "Jawa ngoko",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Angka",
+  "kata": "sewidak",
+  "variasi": [],
+  "arti": "enam puluh",
+  "nilai": 60,
+  "bahasa": "Jawa ngoko",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Angka",
+  "kata": "satus",
+  "variasi": [],
+  "arti": "seratus",
+  "nilai": 100,
+  "bahasa": "Jawa ngoko",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Angka",
+  "kata": "setunggal",
+  "variasi": [],
+  "arti": "satu",
+  "nilai": 1,
+  "bahasa": "Jawa krama",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Angka",
+  "kata": "kalih",
+  "variasi": [],
+  "arti": "dua",
+  "nilai": 2,
+  "bahasa": "Jawa krama",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Angka",
+  "kata": "tiga",
+  "variasi": [],
+  "arti": "tiga",
+  "nilai": 3,
+  "bahasa": "Jawa krama",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Angka",
+  "kata": "sekawan",
+  "variasi": [],
+  "arti": "empat",
+  "nilai": 4,
+  "bahasa": "Jawa krama",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Angka",
+  "kata": "gangsal",
+  "variasi": [],
+  "arti": "lima",
+  "nilai": 5,
+  "bahasa": "Jawa krama",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Angka",
+  "kata": "kalih dasa",
+  "variasi": [],
+  "arti": "dua puluh",
+  "nilai": 20,
+  "bahasa": "Jawa krama",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Uang",
+  "kata": "sewu",
+  "variasi": [],
+  "arti": "seribu rupiah",
+  "nilai": 1000,
+  "bahasa": "Jawa ngoko",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Uang",
+  "kata": "limang ewu",
+  "variasi": [],
+  "arti": "lima ribu rupiah",
+  "nilai": 5000,
+  "bahasa": "Jawa ngoko",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Uang",
+  "kata": "selawe ewu",
+  "variasi": [],
+  "arti": "dua puluh lima ribu rupiah",
+  "nilai": 25000,
+  "bahasa": "Jawa ngoko",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Uang",
+  "kata": "seket ewu",
+  "variasi": [],
+  "arti": "lima puluh ribu rupiah",
+  "nilai": 50000,
+  "bahasa": "Jawa ngoko",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Uang",
+  "kata": "satus ewu",
+  "variasi": [],
+  "arti": "seratus ribu rupiah",
+  "nilai": 100000,
+  "bahasa": "Jawa ngoko",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Uang",
+  "kata": "limang atus ewu",
+  "variasi": [],
+  "arti": "lima ratus ribu rupiah",
+  "nilai": 500000,
+  "bahasa": "Jawa ngoko",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Uang",
+  "kata": "sejuta",
+  "variasi": [
+   "sayuta"
+  ],
+  "arti": "satu juta rupiah",
+  "nilai": 1000000,
+  "bahasa": "Jawa ngoko",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Uang",
+  "kata": "rb",
+  "variasi": [
+   "ribu",
+   "rbu"
+  ],
+  "arti": "ribu",
+  "nilai": 1000,
+  "bahasa": "Singkatan chat",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Uang",
+  "kata": "k",
+  "variasi": [],
+  "arti": "ribu",
+  "nilai": 1000,
+  "bahasa": "Singkatan chat",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Uang",
+  "kata": "jt",
+  "variasi": [
+   "juta"
+  ],
+  "arti": "juta",
+  "nilai": 1000000,
+  "bahasa": "Singkatan chat",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Waktu",
+  "kata": "sesuk",
+  "variasi": [
+   "sesok"
+  ],
+  "arti": "besok",
+  "nilai": null,
+  "bahasa": "Jawa ngoko",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Waktu",
+  "kata": "mbenjing",
+  "variasi": [
+   "benjing"
+  ],
+  "arti": "besok",
+  "nilai": null,
+  "bahasa": "Jawa krama",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Waktu",
+  "kata": "wingi",
+  "variasi": [],
+  "arti": "kemarin",
+  "nilai": null,
+  "bahasa": "Jawa ngoko",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Waktu",
+  "kata": "mengko",
+  "variasi": [
+   "mangke"
+  ],
+  "arti": "nanti",
+  "nilai": null,
+  "bahasa": "Jawa ngoko",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Waktu",
+  "kata": "minggu ngarep",
+  "variasi": [
+   "minggu ngajeng"
+  ],
+  "arti": "minggu depan",
+  "nilai": null,
+  "bahasa": "Jawa ngoko",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Waktu",
+  "kata": "isuk",
+  "variasi": [
+   "esuk",
+   "enjing"
+  ],
+  "arti": "pagi",
+  "nilai": null,
+  "bahasa": "Jawa ngoko",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Waktu",
+  "kata": "awan",
+  "variasi": [
+   "siang"
+  ],
+  "arti": "siang",
+  "nilai": null,
+  "bahasa": "Jawa ngoko",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Waktu",
+  "kata": "sore",
+  "variasi": [
+   "sonten"
+  ],
+  "arti": "sore",
+  "nilai": null,
+  "bahasa": "Jawa ngoko",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Waktu",
+  "kata": "bengi",
+  "variasi": [
+   "dalu"
+  ],
+  "arti": "malam",
+  "nilai": null,
+  "bahasa": "Jawa ngoko",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Waktu",
+  "kata": "bsk",
+  "variasi": [
+   "besok",
+   "bsok"
+  ],
+  "arti": "besok",
+  "nilai": null,
+  "bahasa": "Singkatan chat",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Waktu",
+  "kata": "lusa",
+  "variasi": [],
+  "arti": "dua hari lagi",
+  "nilai": null,
+  "bahasa": "Indonesia",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Bayar",
+  "kata": "DP",
+  "variasi": [
+   "dp",
+   "depe",
+   "down payment"
+  ],
+  "arti": "uang muka",
+  "nilai": null,
+  "bahasa": "Indonesia",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Bayar",
+  "kata": "panjer",
+  "variasi": [
+   "panjar"
+  ],
+  "arti": "uang muka",
+  "nilai": null,
+  "bahasa": "Jawa ngoko",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Bayar",
+  "kata": "lunas",
+  "variasi": [
+   "pelunasan"
+  ],
+  "arti": "sudah dibayar penuh",
+  "nilai": null,
+  "bahasa": "Indonesia",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Bayar",
+  "kata": "tf",
+  "variasi": [
+   "trf",
+   "transfer"
+  ],
+  "arti": "transfer bank",
+  "nilai": null,
+  "bahasa": "Singkatan chat",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Bayar",
+  "kata": "COD",
+  "variasi": [
+   "cod",
+   "bayar di tempat",
+   "cash on delivery"
+  ],
+  "arti": "bayar saat barang diterima",
+  "nilai": null,
+  "bahasa": "Singkatan chat",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Bayar",
+  "kata": "bon",
+  "variasi": [
+   "utang"
+  ],
+  "arti": "belum dibayar",
+  "nilai": null,
+  "bahasa": "Jawa ngoko",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Perubahan",
+  "kata": "mundur",
+  "variasi": [
+   "diundur"
+  ],
+  "arti": "tanggal atau jam digeser lebih lambat",
+  "nilai": null,
+  "bahasa": "Indonesia",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Perubahan",
+  "kata": "maju",
+  "variasi": [
+   "dimajukan"
+  ],
+  "arti": "tanggal atau jam digeser lebih cepat",
+  "nilai": null,
+  "bahasa": "Indonesia",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Perubahan",
+  "kata": "ganti",
+  "variasi": [
+   "gantos"
+  ],
+  "arti": "mengganti menu, jumlah, atau jadwal",
+  "nilai": null,
+  "bahasa": "Indonesia",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Perubahan",
+  "kata": "tambah",
+  "variasi": [
+   "nambah"
+  ],
+  "arti": "jumlah ditambah",
+  "nilai": null,
+  "bahasa": "Indonesia",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Perubahan",
+  "kata": "kurang",
+  "variasi": [
+   "dikurangi",
+   "suda"
+  ],
+  "arti": "jumlah dikurangi",
+  "nilai": null,
+  "bahasa": "Indonesia",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Perubahan",
+  "kata": "batal",
+  "variasi": [
+   "cancel",
+   "ora sido",
+   "mboten siyos",
+   "batalin"
+  ],
+  "arti": "pesanan dibatalkan",
+  "nilai": null,
+  "bahasa": "Indonesia",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Satuan",
+  "kata": "box",
+  "variasi": [
+   "boks",
+   "bok"
+  ],
+  "arti": "kotak",
+  "nilai": null,
+  "bahasa": "Indonesia",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Satuan",
+  "kata": "kotak",
+  "variasi": [],
+  "arti": "kotak",
+  "nilai": null,
+  "bahasa": "Indonesia",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Satuan",
+  "kata": "dus",
+  "variasi": [
+   "dos",
+   "kardus"
+  ],
+  "arti": "kotak (umum untuk bakpia)",
+  "nilai": null,
+  "bahasa": "Indonesia",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Satuan",
+  "kata": "porsi",
+  "variasi": [
+   "prs"
+  ],
+  "arti": "porsi",
+  "nilai": null,
+  "bahasa": "Indonesia",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Satuan",
+  "kata": "pax",
+  "variasi": [],
+  "arti": "porsi per orang",
+  "nilai": null,
+  "bahasa": "Indonesia",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Satuan",
+  "kata": "bungkus",
+  "variasi": [],
+  "arti": "bungkus",
+  "nilai": null,
+  "bahasa": "Indonesia",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Kirim",
+  "kata": "diterke",
+  "variasi": [
+   "dianter",
+   "diantar"
+  ],
+  "arti": "diantar ke alamat",
+  "nilai": null,
+  "bahasa": "Jawa ngoko",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Kirim",
+  "kata": "dijupuk",
+  "variasi": [
+   "dipendhet",
+   "diambil"
+  ],
+  "arti": "diambil sendiri oleh pelanggan",
+  "nilai": null,
+  "bahasa": "Jawa ngoko",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Umum",
+  "kata": "pesen",
+  "variasi": [
+   "pesan",
+   "order"
+  ],
+  "arti": "memesan",
+  "nilai": null,
+  "bahasa": "Jawa ngoko",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Umum",
+  "kata": "nggih",
+  "variasi": [
+   "njih",
+   "inggih"
+  ],
+  "arti": "ya",
+  "nilai": null,
+  "bahasa": "Jawa krama",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Umum",
+  "kata": "mboten",
+  "variasi": [
+   "ora"
+  ],
+  "arti": "tidak",
+  "nilai": null,
+  "bahasa": "Jawa krama",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Umum",
+  "kata": "pinten",
+  "variasi": [
+   "piro"
+  ],
+  "arti": "berapa",
+  "nilai": null,
+  "bahasa": "Jawa krama",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Angka",
+  "kata": "telulas",
+  "variasi": [
+   "telulas"
+  ],
+  "arti": "tiga belas",
+  "nilai": 13,
+  "bahasa": "Jawa ngoko",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": true
+ },
+ {
+  "kategori": "Angka",
+  "kata": "patbelas",
+  "variasi": [
+   "pat belas"
+  ],
+  "arti": "empat belas",
+  "nilai": 14,
+  "bahasa": "Jawa ngoko",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": true
+ },
+ {
+  "kategori": "Angka",
+  "kata": "nembelas",
+  "variasi": [
+   "nem belas"
+  ],
+  "arti": "enam belas",
+  "nilai": 16,
+  "bahasa": "Jawa ngoko",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": true
+ },
+ {
+  "kategori": "Angka",
+  "kata": "pitulas",
+  "variasi": [
+   "pitung welas"
+  ],
+  "arti": "tujuh belas",
+  "nilai": 17,
+  "bahasa": "Jawa ngoko",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": true
+ },
+ {
+  "kategori": "Angka",
+  "kata": "wolulas",
+  "variasi": [
+   "wolung welas"
+  ],
+  "arti": "delapan belas",
+  "nilai": 18,
+  "bahasa": "Jawa ngoko",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": true
+ },
+ {
+  "kategori": "Angka",
+  "kata": "sangalas",
+  "variasi": [
+   "sangang welas"
+  ],
+  "arti": "sembilan belas",
+  "nilai": 19,
+  "bahasa": "Jawa ngoko",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": true
+ },
+ {
+  "kategori": "Angka",
+  "kata": "seket lima",
+  "variasi": [
+   "seket limo"
+  ],
+  "arti": "lima puluh lima",
+  "nilai": 55,
+  "bahasa": "Jawa ngoko",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": true
+ },
+ {
+  "kategori": "Angka",
+  "kata": "satus seket",
+  "variasi": [
+   "satus sèket"
+  ],
+  "arti": "seratus lima puluh",
+  "nilai": 150,
+  "bahasa": "Jawa ngoko",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": true
+ },
+ {
+  "kategori": "Uang",
+  "kata": "rong ewu",
+  "variasi": [
+   "2 ewu"
+  ],
+  "arti": "dua ribu rupiah",
+  "nilai": 2000,
+  "bahasa": "Jawa ngoko",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": true
+ },
+ {
+  "kategori": "Uang",
+  "kata": "sepuluh ewu",
+  "variasi": [
+   "10 ewu"
+  ],
+  "arti": "sepuluh ribu rupiah",
+  "nilai": 10000,
+  "bahasa": "Jawa ngoko",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": true
+ },
+ {
+  "kategori": "Uang",
+  "kata": "rong puluh ewu",
+  "variasi": [
+   "20 ewu"
+  ],
+  "arti": "dua puluh ribu rupiah",
+  "nilai": 20000,
+  "bahasa": "Jawa ngoko",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": true
+ },
+ {
+  "kategori": "Uang",
+  "kata": "seket limang ewu",
+  "variasi": [
+   "55 ewu"
+  ],
+  "arti": "lima puluh lima ribu rupiah",
+  "nilai": 55000,
+  "bahasa": "Jawa ngoko",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": true
+ },
+ {
+  "kategori": "Uang",
+  "kata": "rong atus ewu",
+  "variasi": [
+   "200 ewu"
+  ],
+  "arti": "dua ratus ribu rupiah",
+  "nilai": 200000,
+  "bahasa": "Jawa ngoko",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": true
+ },
+ {
+  "kategori": "Uang",
+  "kata": "seket persen",
+  "variasi": [
+   "0.5"
+  ],
+  "arti": "lima puluh persen",
+  "nilai": null,
+  "bahasa": "Campuran",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": true
+ },
+ {
+  "kategori": "Uang",
+  "kata": "sakjuta setengah",
+  "variasi": [
+   "1",
+   "5 jt"
+  ],
+  "arti": "satu juta lima ratus ribu rupiah",
+  "nilai": 1500000,
+  "bahasa": "Jawa ngoko",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": true
+ },
+ {
+  "kategori": "Waktu",
+  "kata": "sesuk esuk",
+  "variasi": [
+   "sesuk enjing"
+  ],
+  "arti": "besok pagi",
+  "nilai": null,
+  "bahasa": "Campuran",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": true
+ },
+ {
+  "kategori": "Waktu",
+  "kata": "sesuk sore",
+  "variasi": [
+   "sesuk sonten"
+  ],
+  "arti": "besok sore",
+  "nilai": null,
+  "bahasa": "Campuran",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": true
+ },
+ {
+  "kategori": "Waktu",
+  "kata": "sesuk bengi",
+  "variasi": [
+   "sesuk dalu"
+  ],
+  "arti": "besok malam",
+  "nilai": null,
+  "bahasa": "Campuran",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": true
+ },
+ {
+  "kategori": "Waktu",
+  "kata": "dino iki",
+  "variasi": [
+   "dina iki"
+  ],
+  "arti": "hari ini",
+  "nilai": null,
+  "bahasa": "Jawa ngoko",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": true
+ },
+ {
+  "kategori": "Waktu",
+  "kata": "Jumat ngarep",
+  "variasi": [
+   "Jumat ngajeng"
+  ],
+  "arti": "Jumat pekan depan",
+  "nilai": null,
+  "bahasa": "Campuran",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": true
+ },
+ {
+  "kategori": "Bayar",
+  "kata": "wis tak transfer",
+  "variasi": [
+   "wis tf"
+  ],
+  "arti": "sudah saya transfer",
+  "nilai": null,
+  "bahasa": "Campuran",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": true
+ },
+ {
+  "kategori": "Bayar",
+  "kata": "durung bayar",
+  "variasi": [
+   "dereng bayar"
+  ],
+  "arti": "belum membayar",
+  "nilai": null,
+  "bahasa": "Campuran",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": true
+ },
+ {
+  "kategori": "Bayar",
+  "kata": "tak bayar pas njupuk",
+  "variasi": [
+   "bayar pas dijupuk"
+  ],
+  "arti": "dibayar saat diambil",
+  "nilai": null,
+  "bahasa": "Jawa ngoko",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": true
+ },
+ {
+  "kategori": "Bayar",
+  "kata": "kurang bayar",
+  "variasi": [
+   "sisa pembayaran"
+  ],
+  "arti": "masih ada kekurangan pembayaran",
+  "nilai": null,
+  "bahasa": "Indonesia",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": true
+ },
+ {
+  "kategori": "Perubahan",
+  "kata": "diganti",
+  "variasi": [
+   "digantos"
+  ],
+  "arti": "diubah atau ditukar",
+  "nilai": null,
+  "bahasa": "Indonesia",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": true
+ },
+ {
+  "kategori": "Perubahan",
+  "kata": "ora sido",
+  "variasi": [
+   "ra sido",
+   "gak jadi"
+  ],
+  "arti": "tidak jadi",
+  "nilai": null,
+  "bahasa": "Jawa ngoko",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": true
+ },
+ {
+  "kategori": "Perubahan",
+  "kata": "tetep",
+  "variasi": [
+   "tetep wae"
+  ],
+  "arti": "tidak berubah",
+  "nilai": null,
+  "bahasa": "Jawa ngoko",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": true
+ },
+ {
+  "kategori": "Kirim",
+  "kata": "tak jupuk",
+  "variasi": [
+   "tak ambil",
+   "dijupuk"
+  ],
+  "arti": "saya ambil sendiri",
+  "nilai": null,
+  "bahasa": "Jawa ngoko",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": true
+ },
+ {
+  "kategori": "Umum",
+  "kata": "atas nama",
+  "variasi": [
+   "a.n.",
+   "an"
+  ],
+  "arti": "nama yang digunakan untuk pesanan",
+  "nilai": null,
+  "bahasa": "Indonesia",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": true
+ },
+ {
+  "kategori": "Umum",
+  "kata": "sak kardus",
+  "variasi": [
+   "sak dus"
+  ],
+  "arti": "satu kardus",
+  "nilai": 1,
+  "bahasa": "Jawa ngoko",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": true
+ },
+ {
+  "kategori": "Umum",
+  "kata": "kabeh",
+  "variasi": [
+   "kabeh e"
+  ],
+  "arti": "semua",
+  "nilai": null,
+  "bahasa": "Jawa ngoko",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": true
+ },
+ {
+  "kategori": "Umum",
+  "kata": "sy",
+  "variasi": [
+   "saya",
+   "aku"
+  ],
+  "arti": "saya",
+  "nilai": null,
+  "bahasa": "Singkatan chat",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Umum",
+  "kata": "aq",
+  "variasi": [
+   "aku",
+   "ak"
+  ],
+  "arti": "aku",
+  "nilai": null,
+  "bahasa": "Singkatan chat",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Umum",
+  "kata": "yg",
+  "variasi": [
+   "yang"
+  ],
+  "arti": "yang",
+  "nilai": null,
+  "bahasa": "Singkatan chat",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Umum",
+  "kata": "utk",
+  "variasi": [
+   "untuk"
+  ],
+  "arti": "untuk",
+  "nilai": null,
+  "bahasa": "Singkatan chat",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Umum",
+  "kata": "dgn",
+  "variasi": [
+   "dg",
+   "dengan"
+  ],
+  "arti": "dengan",
+  "nilai": null,
+  "bahasa": "Singkatan chat",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Umum",
+  "kata": "krn",
+  "variasi": [
+   "karena"
+  ],
+  "arti": "karena",
+  "nilai": null,
+  "bahasa": "Singkatan chat",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Umum",
+  "kata": "klo",
+  "variasi": [
+   "kl",
+   "kalo",
+   "kalau"
+  ],
+  "arti": "kalau",
+  "nilai": null,
+  "bahasa": "Singkatan chat",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Umum",
+  "kata": "gk",
+  "variasi": [
+   "ga",
+   "gak",
+   "nggak",
+   "enggak",
+   "engga"
+  ],
+  "arti": "tidak",
+  "nilai": null,
+  "bahasa": "Singkatan chat",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Umum",
+  "kata": "udh",
+  "variasi": [
+   "udah",
+   "udh"
+  ],
+  "arti": "sudah",
+  "nilai": null,
+  "bahasa": "Singkatan chat",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Umum",
+  "kata": "sdh",
+  "variasi": [
+   "sudah"
+  ],
+  "arti": "sudah",
+  "nilai": null,
+  "bahasa": "Singkatan chat",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Umum",
+  "kata": "blm",
+  "variasi": [
+   "belum"
+  ],
+  "arti": "belum",
+  "nilai": null,
+  "bahasa": "Singkatan chat",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Umum",
+  "kata": "bgt",
+  "variasi": [
+   "banget"
+  ],
+  "arti": "sangat",
+  "nilai": null,
+  "bahasa": "Singkatan chat",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Umum",
+  "kata": "jg",
+  "variasi": [
+   "juga"
+  ],
+  "arti": "juga",
+  "nilai": null,
+  "bahasa": "Singkatan chat",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Umum",
+  "kata": "sm",
+  "variasi": [
+   "sama",
+   "dengan"
+  ],
+  "arti": "dengan",
+  "nilai": null,
+  "bahasa": "Singkatan chat",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Umum",
+  "kata": "brp",
+  "variasi": [
+   "berapa"
+  ],
+  "arti": "berapa",
+  "nilai": null,
+  "bahasa": "Singkatan chat",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Umum",
+  "kata": "gmn",
+  "variasi": [
+   "gimana",
+   "bagaimana"
+  ],
+  "arti": "bagaimana",
+  "nilai": null,
+  "bahasa": "Singkatan chat",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Umum",
+  "kata": "knp",
+  "variasi": [
+   "kenapa"
+  ],
+  "arti": "mengapa",
+  "nilai": null,
+  "bahasa": "Singkatan chat",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Umum",
+  "kata": "dmn",
+  "variasi": [
+   "di mana",
+   "dimana"
+  ],
+  "arti": "di mana",
+  "nilai": null,
+  "bahasa": "Singkatan chat",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Umum",
+  "kata": "kmn",
+  "variasi": [
+   "ke mana",
+   "kemana"
+  ],
+  "arti": "ke mana",
+  "nilai": null,
+  "bahasa": "Singkatan chat",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Waktu",
+  "kata": "skrg",
+  "variasi": [
+   "sekarang",
+   "skr"
+  ],
+  "arti": "sekarang",
+  "nilai": null,
+  "bahasa": "Singkatan chat",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Waktu",
+  "kata": "ntar",
+  "variasi": [
+   "nanti",
+   "ntr"
+  ],
+  "arti": "nanti",
+  "nilai": null,
+  "bahasa": "Singkatan chat",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Waktu",
+  "kata": "td",
+  "variasi": [
+   "tadi"
+  ],
+  "arti": "tadi",
+  "nilai": null,
+  "bahasa": "Singkatan chat",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Umum",
+  "kata": "hrs",
+  "variasi": [
+   "harus"
+  ],
+  "arti": "harus",
+  "nilai": null,
+  "bahasa": "Singkatan chat",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Umum",
+  "kata": "bs",
+  "variasi": [
+   "bisa",
+   "bisaa"
+  ],
+  "arti": "bisa",
+  "nilai": null,
+  "bahasa": "Singkatan chat",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Umum",
+  "kata": "blh",
+  "variasi": [
+   "boleh",
+   "bleh"
+  ],
+  "arti": "boleh",
+  "nilai": null,
+  "bahasa": "Singkatan chat",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Umum",
+  "kata": "tlg",
+  "variasi": [
+   "tolong",
+   "tlng",
+   "pls",
+   "please"
+  ],
+  "arti": "tolong",
+  "nilai": null,
+  "bahasa": "Singkatan chat",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Umum",
+  "kata": "min",
+  "variasi": [
+   "admin",
+   "mimin"
+  ],
+  "arti": "panggilan kepada admin/penjual",
+  "nilai": null,
+  "bahasa": "Sapaan chat",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Umum",
+  "kata": "kak",
+  "variasi": [
+   "ka",
+   "kk"
+  ],
+  "arti": "sapaan kepada penjual/pelanggan",
+  "nilai": null,
+  "bahasa": "Sapaan chat",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Umum",
+  "kata": "bun",
+  "variasi": [
+   "bund",
+   "bunda"
+  ],
+  "arti": "sapaan kepada penjual/pelanggan",
+  "nilai": null,
+  "bahasa": "Sapaan chat",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Umum",
+  "kata": "sis",
+  "variasi": [
+   "sist",
+   "sister"
+  ],
+  "arti": "sapaan kepada penjual/pelanggan",
+  "nilai": null,
+  "bahasa": "Sapaan chat",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Umum",
+  "kata": "gan",
+  "variasi": [
+   "agan"
+  ],
+  "arti": "sapaan kepada penjual/pelanggan",
+  "nilai": null,
+  "bahasa": "Sapaan chat",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Pesanan",
+  "kata": "PO",
+  "variasi": [
+   "pre order",
+   "preorder"
+  ],
+  "arti": "pemesanan sebelum produk tersedia/dibuat",
+  "nilai": null,
+  "bahasa": "Istilah chat",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Pesanan",
+  "kata": "ready",
+  "variasi": [
+   "ready stock",
+   "ready?"
+  ],
+  "arti": "tersedia/siap dipesan",
+  "nilai": null,
+  "bahasa": "Istilah chat",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Pesanan",
+  "kata": "fix",
+  "variasi": [
+   "fixed",
+   "fiks"
+  ],
+  "arti": "sudah pasti/disetujui",
+  "nilai": null,
+  "bahasa": "Istilah chat",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Pesanan",
+  "kata": "keep",
+  "variasi": [
+   "di-keep",
+   "booking"
+  ],
+  "arti": "minta disisihkan/dipesankan sementara",
+  "nilai": null,
+  "bahasa": "Istilah chat",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Kirim",
+  "kata": "OTW",
+  "variasi": [
+   "on the way",
+   "otw"
+  ],
+  "arti": "sedang dalam perjalanan",
+  "nilai": null,
+  "bahasa": "Singkatan chat",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Kirim",
+  "kata": "pickup",
+  "variasi": [
+   "pick up",
+   "pick-up",
+   "ambil sendiri"
+  ],
+  "arti": "pengambilan sendiri oleh pelanggan",
+  "nilai": null,
+  "bahasa": "Istilah chat",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Kirim",
+  "kata": "shareloc",
+  "variasi": [
+   "share loc",
+   "share location",
+   "sharelok"
+  ],
+  "arti": "kirim lokasi melalui fitur berbagi lokasi",
+  "nilai": null,
+  "bahasa": "Istilah chat",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Kirim",
+  "kata": "ongkir",
+  "variasi": [
+   "ongkos kirim",
+   "biaya kirim"
+  ],
+  "arti": "biaya pengantaran",
+  "nilai": null,
+  "bahasa": "Istilah chat",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Satuan",
+  "kata": "pcs",
+  "variasi": [
+   "pc",
+   "pieces"
+  ],
+  "arti": "buah/satuan",
+  "nilai": null,
+  "bahasa": "Singkatan chat",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Satuan",
+  "kata": "qty",
+  "variasi": [
+   "quantity",
+   "jumlah"
+  ],
+  "arti": "jumlah pesanan",
+  "nilai": null,
+  "bahasa": "Istilah chat",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Umum",
+  "kata": "a.n.",
+  "variasi": [
+   "an",
+   "atas nama"
+  ],
+  "arti": "nama pemesan/penerima yang dicantumkan",
+  "nilai": null,
+  "bahasa": "Singkatan chat",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Kemasan",
+  "kata": "bks",
+  "variasi": [
+   "bungkus"
+  ],
+  "arti": "bungkus",
+  "nilai": null,
+  "bahasa": "Singkatan chat",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Menu",
+  "kata": "nasi box",
+  "variasi": [
+   "nasbox",
+   "nasi kotak"
+  ],
+  "arti": "nasi kotak",
+  "nilai": null,
+  "bahasa": "Istilah menu/pesanan",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Pengiriman",
+  "kata": "krm",
+  "variasi": [
+   "kirim"
+  ],
+  "arti": "kirim",
+  "nilai": null,
+  "bahasa": "Singkatan chat",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Pengiriman",
+  "kata": "antr",
+  "variasi": [
+   "antar"
+  ],
+  "arti": "antar",
+  "nilai": null,
+  "bahasa": "Singkatan chat",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Pengiriman",
+  "kata": "ambil",
+  "variasi": [],
+  "arti": "ambil",
+  "nilai": null,
+  "bahasa": "Istilah pesanan",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Waktu",
+  "kata": "dtg",
+  "variasi": [
+   "datang"
+  ],
+  "arti": "datang",
+  "nilai": null,
+  "bahasa": "Singkatan chat",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Waktu",
+  "kata": "tgl",
+  "variasi": [
+   "tanggal"
+  ],
+  "arti": "tanggal",
+  "nilai": null,
+  "bahasa": "Singkatan chat",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Waktu",
+  "kata": "hr",
+  "variasi": [
+   "hri"
+  ],
+  "arti": "hari",
+  "nilai": null,
+  "bahasa": "Singkatan chat",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Waktu",
+  "kata": "sen",
+  "variasi": [],
+  "arti": "Senin",
+  "nilai": null,
+  "bahasa": "Singkatan hari",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Waktu",
+  "kata": "sel",
+  "variasi": [],
+  "arti": "Selasa",
+  "nilai": null,
+  "bahasa": "Singkatan hari",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Waktu",
+  "kata": "rab",
+  "variasi": [],
+  "arti": "Rabu",
+  "nilai": null,
+  "bahasa": "Singkatan hari",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Waktu",
+  "kata": "kam",
+  "variasi": [],
+  "arti": "Kamis",
+  "nilai": null,
+  "bahasa": "Singkatan hari",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Waktu",
+  "kata": "jum",
+  "variasi": [],
+  "arti": "Jumat",
+  "nilai": null,
+  "bahasa": "Singkatan hari",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Waktu",
+  "kata": "sab",
+  "variasi": [],
+  "arti": "Sabtu",
+  "nilai": null,
+  "bahasa": "Singkatan hari",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Waktu",
+  "kata": "mgg",
+  "variasi": [
+   "mgu"
+  ],
+  "arti": "Minggu",
+  "nilai": null,
+  "bahasa": "Singkatan hari",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Waktu",
+  "kata": "mlm",
+  "variasi": [
+   "malem"
+  ],
+  "arti": "malam",
+  "nilai": null,
+  "bahasa": "Singkatan chat",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Waktu",
+  "kata": "pagi",
+  "variasi": [],
+  "arti": "pagi",
+  "nilai": null,
+  "bahasa": "Istilah waktu",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Waktu",
+  "kata": "jam 7 pagi",
+  "variasi": [],
+  "arti": "pukul 07.00",
+  "nilai": null,
+  "bahasa": "Frasa waktu",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Waktu",
+  "kata": "jam 7 mlm",
+  "variasi": [],
+  "arti": "pukul 19.00",
+  "nilai": null,
+  "bahasa": "Frasa waktu",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Waktu",
+  "kata": "jam 12 siang",
+  "variasi": [],
+  "arti": "pukul 12.00",
+  "nilai": null,
+  "bahasa": "Frasa waktu",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Waktu",
+  "kata": "jam 12 mlm",
+  "variasi": [],
+  "arti": "pukul 00.00",
+  "nilai": null,
+  "bahasa": "Frasa waktu",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Waktu",
+  "kata": "stgh 8",
+  "variasi": [
+   "setengah 8"
+  ],
+  "arti": "pukul 07.30 (kontekstual)",
+  "nilai": null,
+  "bahasa": "Frasa waktu",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Waktu",
+  "kata": "jam 1/2 8",
+  "variasi": [],
+  "arti": "pukul 07.30 (kontekstual)",
+  "nilai": null,
+  "bahasa": "Frasa waktu",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": true
+ },
+ {
+  "kategori": "Waktu",
+  "kata": "jm 10an",
+  "variasi": [],
+  "arti": "sekitar pukul 10.00",
+  "nilai": null,
+  "bahasa": "Frasa waktu",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Waktu",
+  "kata": "abis dzuhur",
+  "variasi": [],
+  "arti": "setelah waktu dzuhur",
+  "nilai": null,
+  "bahasa": "Frasa waktu",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Waktu",
+  "kata": "sblm dzuhur",
+  "variasi": [],
+  "arti": "sebelum waktu dzuhur",
+  "nilai": null,
+  "bahasa": "Frasa waktu",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Waktu",
+  "kata": "ba'da ashar",
+  "variasi": [],
+  "arti": "setelah waktu ashar",
+  "nilai": null,
+  "bahasa": "Frasa waktu",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Pembayaran",
+  "kata": "byr",
+  "variasi": [
+   "bayar"
+  ],
+  "arti": "bayar",
+  "nilai": null,
+  "bahasa": "Singkatan chat",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Pembayaran",
+  "kata": "rek",
+  "variasi": [
+   "rekening"
+  ],
+  "arti": "rekening",
+  "nilai": null,
+  "bahasa": "Singkatan chat",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Umum",
+  "kata": "gpp",
+  "variasi": [
+   "gapapa"
+  ],
+  "arti": "tidak apa-apa",
+  "nilai": null,
+  "bahasa": "Singkatan chat",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Umum",
+  "kata": "thx",
+  "variasi": [
+   "tq",
+   "trims",
+   "trimakasih",
+   "thank u",
+   "makasih",
+   "mksh"
+  ],
+  "arti": "terima kasih",
+  "nilai": null,
+  "bahasa": "Singkatan chat",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Umum",
+  "kata": "iy",
+  "variasi": [
+   "iya",
+   "y"
+  ],
+  "arti": "iya",
+  "nilai": null,
+  "bahasa": "Singkatan chat",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Umum",
+  "kata": "ok",
+  "variasi": [
+   "oke",
+   "okee",
+   "sip",
+   "siap",
+   "noted"
+  ],
+  "arti": "oke/siap/dicatat",
+  "nilai": null,
+  "bahasa": "Singkatan chat",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Pesanan",
+  "kata": "konfirm",
+  "variasi": [
+   "confirm",
+   "konfirmasi"
+  ],
+  "arti": "konfirmasi",
+  "nilai": null,
+  "bahasa": "Singkatan chat",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Pesanan",
+  "kata": "resched",
+  "variasi": [],
+  "arti": "jadwal ulang",
+  "nilai": null,
+  "bahasa": "Istilah chat",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Pesanan",
+  "kata": "repeat",
+  "variasi": [],
+  "arti": "pesan ulang",
+  "nilai": null,
+  "bahasa": "Istilah chat",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Umum",
+  "kata": "btw",
+  "variasi": [],
+  "arti": "ngomong-ngomong",
+  "nilai": null,
+  "bahasa": "Singkatan chat",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Umum",
+  "kata": "info",
+  "variasi": [],
+  "arti": "informasi",
+  "nilai": null,
+  "bahasa": "Singkatan chat",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Umum",
+  "kata": "ane",
+  "variasi": [],
+  "arti": "saya",
+  "nilai": null,
+  "bahasa": "Singkatan chat",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Umum",
+  "kata": "gw",
+  "variasi": [
+   "gua"
+  ],
+  "arti": "saya",
+  "nilai": null,
+  "bahasa": "Singkatan chat",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Umum",
+  "kata": "km",
+  "variasi": [],
+  "arti": "kamu",
+  "nilai": null,
+  "bahasa": "Singkatan chat",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Umum",
+  "kata": "bu",
+  "variasi": [],
+  "arti": "ibu",
+  "nilai": null,
+  "bahasa": "Sapaan chat",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Umum",
+  "kata": "pa",
+  "variasi": [
+   "pak"
+  ],
+  "arti": "bapak",
+  "nilai": null,
+  "bahasa": "Sapaan chat",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Umum",
+  "kata": "mba",
+  "variasi": [
+   "mb"
+  ],
+  "arti": "mbak",
+  "nilai": null,
+  "bahasa": "Sapaan chat",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Umum",
+  "kata": "mas",
+  "variasi": [],
+  "arti": "mas",
+  "nilai": null,
+  "bahasa": "Sapaan chat",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Pengiriman",
+  "kata": "alamat",
+  "variasi": [
+   "alamat lengkap",
+   "alamat kirim"
+  ],
+  "arti": "alamat tujuan pengiriman",
+  "nilai": null,
+  "bahasa": "Bahasa Indonesia",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Pengiriman",
+  "kata": "patokan",
+  "variasi": [
+   "landmark",
+   "titik patokan"
+  ],
+  "arti": "petunjuk lokasi",
+  "nilai": null,
+  "bahasa": "Bahasa Indonesia",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Kontak",
+  "kata": "no hp",
+  "variasi": [
+   "nomor hp",
+   "no. hp",
+   "no wa",
+   "nomor WA"
+  ],
+  "arti": "nomor telepon/WhatsApp",
+  "nilai": null,
+  "bahasa": "Bahasa Indonesia",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Kontak",
+  "kata": "CP",
+  "variasi": [
+   "contact person",
+   "narahubung"
+  ],
+  "arti": "orang yang dapat dihubungi",
+  "nilai": null,
+  "bahasa": "Istilah chat",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Pembayaran",
+  "kata": "cash",
+  "variasi": [
+   "tunai",
+   "cash"
+  ],
+  "arti": "uang tunai",
+  "nilai": null,
+  "bahasa": "Istilah pembayaran",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Pembayaran",
+  "kata": "QRIS",
+  "variasi": [
+   "qris",
+   "scan QR"
+  ],
+  "arti": "pembayaran melalui QRIS",
+  "nilai": null,
+  "bahasa": "Istilah pembayaran",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Pembayaran",
+  "kata": "bukti tf",
+  "variasi": [
+   "bukti transfer",
+   "ss transfer",
+   "screenshot transfer"
+  ],
+  "arti": "bukti pembayaran transfer",
+  "nilai": null,
+  "bahasa": "Istilah chat",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Menu/Permintaan",
+  "kata": "sambal dipisah",
+  "variasi": [
+   "sambalnya pisah",
+   "sambal terpisah"
+  ],
+  "arti": "sambal dikemas terpisah",
+  "nilai": null,
+  "bahasa": "Bahasa Indonesia",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Menu/Permintaan",
+  "kata": "tanpa",
+  "variasi": [
+   "no",
+   "nggak pakai",
+   "tidak pakai"
+  ],
+  "arti": "tidak menggunakan/tanpa bahan tertentu",
+  "nilai": null,
+  "bahasa": "Bahasa Indonesia",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ },
+ {
+  "kategori": "Menu/Permintaan",
+  "kata": "extra",
+  "variasi": [
+   "ekstra",
+   "tambahan",
+   "lebih"
+  ],
+  "arti": "tambahan",
+  "nilai": null,
+  "bahasa": "Istilah chat",
+  "ditandai_dicek": true,
+  "catatan_perlu_validasi": false
+ }
+]
