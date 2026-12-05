@@ -135,6 +135,39 @@ describe("buat draf WhatsApp", () => {
     expect(kirimKartu).toHaveBeenCalledWith(milikUji.nomorWa, expect.stringContaining("jam 15.30"), aktif.id, "kartu:jawaban");
   });
 
+  it.each([
+    { cara: "diambil", pertanyaanBaru: [], kolomGagal: [] },
+    { cara: "diantar", pertanyaanBaru: ["Diantar ke alamat mana?"], kolomGagal: ["kirim.alamat"] },
+  ] as const)("memeriksa ulang draf setelah pemilik menjawab $cara", async ({ cara, pertanyaanBaru, kolomGagal }) => {
+    const dataLama = { ...data, kirim: { ...data.kirim, jam: "15:30", bukti: "8 Des jam 15.30" } };
+    const pertanyaan = ["Diantar atau diambil?"];
+    const aktif = { id: "draf-1", jenis: "pesanan_baru", data: dataLama, pertanyaan };
+    kueri.draf.findOne.mockResolvedValue(model(aktif));
+    kueri.pesanMasuk.findAll.mockResolvedValue([
+      model(milikUji.pesan[0]),
+      model({ ...milikUji.pesan[1], isi: "8 Des jam 15.30, DP Rp50.000." }),
+    ]);
+    ekstrak.mockResolvedValue({ ...catatan, berhasil: true, data: ekstraksi({
+      menjawab_draf: true, kirim: kirim({ cara, bukti: cara }),
+    }) });
+
+    await buatDrafDariWhatsApp({
+      ...milikUji, pesan: [{ ...milikUji.pesan[0], id: "jawaban", isi: cara }],
+    }, SEKARANG, aktif.id);
+
+    expect(kueri.draf.create).not.toHaveBeenCalled();
+    expect(kueri.draf.update).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({
+        kirim: expect.objectContaining({ cara, alamat: null, tanggal: "2026-12-08", jam: "15:30" }),
+        pertanyaan: pertanyaanBaru,
+      }),
+      pertanyaan: pertanyaanBaru,
+    }), expect.objectContaining({ transaction }));
+    const [perubahan] = kueri.draf.update.mock.calls[0];
+    const pemeriksaan: { kolom: string; lulus: boolean }[] = perubahan.pemeriksaan;
+    expect(pemeriksaan.filter(({ lulus }) => !lulus).map(({ kolom }) => kolom)).toEqual(kolomGagal);
+  });
+
   it("mengirim audio ke ekstraktor dan menyimpan transkrip dengan tautan draf", async () => {
     const dataAudio = new Uint8Array([1, 2, 3]);
     const transkrip = milikUji.pesan.map(({ isi }) => isi).join("\n");
