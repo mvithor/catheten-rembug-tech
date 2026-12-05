@@ -73,4 +73,20 @@ describe("ubah draf dari web", () => {
     expect(kueri.pesanan.findAll).toHaveBeenCalledWith(expect.objectContaining({ transaction }));
     expect(kueri.draf.update).not.toHaveBeenCalled();
   });
+
+  it("mengosongkan kutipan kirim bila salah satu kolom kirim diubah", async () => {
+    const data = ekstraksi({ kirim: kirim({ tanggal: "2026-12-08", jam: "10:00", bukti: "besok jam sepuluh" }) });
+    for (const isi of [{ tanggalKirim: "2026-12-09" }, { jamKirim: "13:00" }, { cara: "diambil" as const }, { alamat: "Jl. Uji 1" }]) {
+      kueri.draf.findOne.mockResolvedValue(model({
+        id: "draf-1", status: "menunggu", jenis: "pesanan_baru", orderId: null, createdAt: SEKARANG, data,
+      }));
+      await expect(ubahDraf("akun-a", "draf-1", isi, SEKARANG))
+        .resolves.toMatchObject({ status: "ok", draf: { data: { kirim: { bukti: null } } } });
+    }
+    kueri.draf.findOne.mockResolvedValue(model({
+      id: "draf-1", status: "menunggu", jenis: "pesanan_baru", orderId: null, createdAt: SEKARANG, data,
+    }));
+    await expect(ubahDraf("akun-a", "draf-1", { namaPelanggan: "Bu Uji" }, SEKARANG))
+      .resolves.toMatchObject({ status: "ok", draf: { data: { kirim: { bukti: "besok jam sepuluh" } } } });
+  });
 });

@@ -101,6 +101,7 @@ function ubahData(data: Draf["data"], isi: UbahDraf, menu: MenuAktif[]) {
   if (baru.bayar.status === "belum_bayar" && isi.statusBayar !== undefined) baru.bayar.nominal = null;
   if (isi.orderId !== undefined) kolomManual.add("sasaran");
   if ([...kolomManual].some((kolom) => kolom.startsWith("bayar."))) baru.bayar.bukti = null;
+  if ([...kolomManual].some((kolom) => kolom.startsWith("kirim."))) baru.kirim.bukti = null;
   const manual = (kolom: string) => [...kolomManual].some((kunci) => kolom === kunci || kolom.startsWith(`${kunci}.`));
   baru.ragu = baru.ragu.filter(({ kolom }) => !manual(kolom));
   return { data: baru, manual };

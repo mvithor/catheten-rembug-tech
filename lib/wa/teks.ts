@@ -1,7 +1,7 @@
 // Teks bot (Spek 04). Kalimat yang dikunci spek tidak diubah.
 import { formatJam, formatTanggal, formatUang } from "@/lib/format";
 import type { Draf, EkstraksiV1, JenisDraf, PesananRingkas } from "@/lib/kontrak";
-import { terapkanPerubahan, type ItemPesanan, type MenuAktif } from "@/lib/periksa/perubahan";
+import { samakan, terapkanPerubahan, type ItemPesanan, type MenuAktif } from "@/lib/periksa/perubahan";
 import type { PesananAktif } from "@/lib/periksa/sasaran";
 
 export const TEKS_TOLAK = "Draf dibuang. Tidak ada yang disimpan.";
@@ -37,6 +37,38 @@ function labelKolom(kolom: string): string | null {
   return null;
 }
 
+const PANJANG_KUTIPAN = 40;
+
+/** Kutipan bukti siap tampil: spasi dirapikan, tanda format WhatsApp dibuang, dipotong sekitar 40 karakter. */
+export function rapikanKutipan(bukti: string | null | undefined): string | null {
+  const bersih = (bukti ?? "").replace(/[_*~`]/g, "").replace(/\s+/g, " ").trim();
+  if (!bersih) return null;
+  return bersih.length > PANJANG_KUTIPAN ? `${bersih.slice(0, PANJANG_KUTIPAN - 1).trimEnd()}…` : bersih;
+}
+
+type Baris = { teks: string; kutipan?: string | null };
+const polos = (teks: string): Baris => ({ teks });
+const dengan = (teks: string, bukti: string | null | undefined): Baris => ({ teks, kutipan: rapikanKutipan(bukti) });
+
+/** Baris item berkutipan. Kutipan yang sama persis dengan item sebelumnya tidak diulang. */
+function barisItemBukti(teks: string[], bukti: (string | null | undefined)[]): Baris[] {
+  return teks.map((satu, i) => {
+    const kutipan = rapikanKutipan(bukti[i]);
+    return { teks: satu, kutipan: i > 0 && kutipan === rapikanKutipan(bukti[i - 1]) ? null : kutipan };
+  });
+}
+
+/** Bukti untuk item hasil ubah: dari item pesan yang namanya cocok, atau satu-satunya item lama. */
+function buktiItemUbah(lama: ItemPesanan[], hasil: ItemPesanan[], ubah: EkstraksiV1["item"]) {
+  return hasil.map((h) => {
+    const cocok = ubah.filter((u) => {
+      const nama = u.menu ?? u.teks;
+      return nama ? samakan(nama) === samakan(h.namaMenu) : lama.length === 1 && samakan(lama[0].namaMenu) === samakan(h.namaMenu);
+    });
+    return cocok.at(-1)?.bukti ?? null;
+  });
+}
+
 const barisItem = (item: ItemPesanan[]) => item.map((i) => `${i.namaMenu} x ${i.jumlah}`);
 
 function barisKirim(
@@ -68,53 +100,78 @@ export function teksKartu(masukan: {
 }): string {
   const { jenis, data, pemeriksaan, sasaran, menu } = masukan;
   const { kirim, bayar } = data;
-  const baris = [JUDUL[jenis], `Atas nama: ${data.pelanggan.nama ?? sasaran?.namaTampil ?? "belum disebut"}`];
-  const itemPesan = data.item.map(
-    (i) =>
-      `${i.menu ?? i.teks ?? "menu ?"} x ${
-        i.jumlah ?? (i.selisih ? `${i.selisih > 0 ? "+" : ""}${i.selisih}` : "?")
-      }`,
+  const namaTampil = `Atas nama: ${data.pelanggan.nama ?? sasaran?.namaTampil ?? "belum disebut"}`;
+  const baris: Baris[] = [
+    polos(JUDUL[jenis]),
+    jenis === "pesanan_baru" ? dengan(namaTampil, data.pelanggan.bukti) : polos(namaTampil),
+  ];
+  const itemPesan = barisItemBukti(
+    data.item.map(
+      (i) =>
+        `${i.menu ?? i.teks ?? "menu ?"} x ${
+          i.jumlah ?? (i.selisih ? `${i.selisih > 0 ? "+" : ""}${i.selisih}` : "?")
+        }`,
+    ),
+    data.item.map((i) => i.bukti),
   );
+  // Kutipan kirim hanya di baris Kirim/Ambil sendiri, tidak diulang di Alamat.
+  const alamat = () => {
+    if (kirim.alamat) baris.push(polos(`Alamat: ${kirim.alamat}`));
+  };
+  const barisBayar = () => dengan(`Bayar: ${nilaiBayar(bayar)}`, bayar.bukti);
 
   if (jenis === "pesanan_baru") {
-    baris.push(...itemPesan, barisKirim(kirim.tanggal, kirim.jam, kirim.cara, kirim.bagian_hari));
-    if (kirim.alamat) baris.push(`Alamat: ${kirim.alamat}`);
-    baris.push(`Bayar: ${nilaiBayar(bayar)}`);
+    baris.push(...itemPesan, dengan(barisKirim(kirim.tanggal, kirim.jam, kirim.cara, kirim.bagian_hari), kirim.bukti));
+    alamat();
+    baris.push(barisBayar());
   } else if (jenis === "ubah" && sasaran) {
-    // Cara lama tidak ada di data sasaran, jadi baris "Lama" memakai label "Kirim".
-    baris.push("Lama:", ...barisItem(sasaran.item), barisKirim(sasaran.tanggalKirim, sasaran.jamKirim, null));
+    // Cara lama tidak ada di data sasaran, jadi baris "Lama" memakai label "Kirim". Baris "Lama" tanpa kutipan.
+    baris.push(
+      polos("Lama:"),
+      ...barisItem(sasaran.item).map(polos),
+      polos(barisKirim(sasaran.tanggalKirim, sasaran.jamKirim, null)),
+    );
     const item = terapkanPerubahan(sasaran.item, data.item, menu);
     baris.push(
-      "Baru:",
-      ...(item.length ? barisItem(item) : ["Tanpa item"]),
-      barisKirim(kirim.tanggal ?? sasaran.tanggalKirim, kirim.jam ?? sasaran.jamKirim, kirim.cara, kirim.jam ? null : kirim.bagian_hari),
+      polos("Baru:"),
+      ...(item.length ? barisItemBukti(barisItem(item), buktiItemUbah(sasaran.item, item, data.item)) : [polos("Tanpa item")]),
+      dengan(
+        barisKirim(kirim.tanggal ?? sasaran.tanggalKirim, kirim.jam ?? sasaran.jamKirim, kirim.cara, kirim.jam ? null : kirim.bagian_hari),
+        kirim.bukti,
+      ),
     );
-    if (kirim.alamat) baris.push(`Alamat: ${kirim.alamat}`);
-    if (bayar.status || bayar.nominal !== null) baris.push(`Bayar: ${nilaiBayar(bayar)}`);
+    alamat();
+    if (bayar.status || bayar.nominal !== null) baris.push(barisBayar());
   } else if (jenis === "ubah") {
     // Sasaran belum ketemu: hanya nilai baru yang disebut.
-    baris.push("Baru:", ...itemPesan);
+    baris.push(polos("Baru:"), ...itemPesan);
     if (kirim.tanggal || kirim.jam || kirim.cara || kirim.bagian_hari) {
-      baris.push(barisKirim(kirim.tanggal, kirim.jam, kirim.cara, kirim.bagian_hari));
+      baris.push(dengan(barisKirim(kirim.tanggal, kirim.jam, kirim.cara, kirim.bagian_hari), kirim.bukti));
     }
-    if (kirim.alamat) baris.push(`Alamat: ${kirim.alamat}`);
-    if (bayar.status || bayar.nominal !== null) baris.push(`Bayar: ${nilaiBayar(bayar)}`);
+    alamat();
+    if (bayar.status || bayar.nominal !== null) baris.push(barisBayar());
   } else {
     if (sasaran) {
-      baris.push(...barisItem(sasaran.item), barisKirim(sasaran.tanggalKirim, sasaran.jamKirim, null));
+      baris.push(...barisItem(sasaran.item).map(polos), polos(barisKirim(sasaran.tanggalKirim, sasaran.jamKirim, null)));
     }
-    if (jenis === "info_bayar") baris.push(`Bayar: ${nilaiBayar(bayar)}`);
+    if (jenis === "info_bayar") baris.push(barisBayar());
   }
 
   const belumJelas = [...new Set(pemeriksaan.filter((p) => !p.lulus).map((p) => labelKolom(p.kolom)))]
     .filter((label) => label !== null);
-  if (belumJelas.length) baris.push(`Belum jelas: ${belumJelas.join(", ")}.`);
+  if (belumJelas.length) baris.push(polos(`Belum jelas: ${belumJelas.join(", ")}.`));
 
   const penutup = pemeriksaan.some((p) => !p.lulus)
     ? "Balas dengan jawabannya, atau ketuk tombol."
     : "Periksa, lalu ketuk tombol.";
-  const isi = baris.join("\n");
+  const susun = (pakaiKutipan: boolean) =>
+    baris
+      .flatMap(({ teks, kutipan }) => (pakaiKutipan && kutipan ? [teks, `_dari: "${kutipan}"_`] : [teks]))
+      .join("\n");
   const sisaRuang = BATAS_KARTU - penutup.length - 1;
+  // Kutipan dibuang dulu bila kartu kepanjangan; baru setelah itu dipotong.
+  const denganKutipan = susun(true);
+  const isi = denganKutipan.length > sisaRuang ? susun(false) : denganKutipan;
   return `${isi.length > sisaRuang ? `${isi.slice(0, sisaRuang - 3)}...` : isi}\n${penutup}`;
 }
 
