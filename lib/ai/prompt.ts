@@ -21,7 +21,7 @@ export type KonteksAI = {
   sekarang: Date;
   menu: Pick<MenuAktif, "nama" | "alias" | "satuan">[];
   pesananAktif: Pick<PesananAktif, "namaTampil" | "tanggalKirim" | "jamKirim" | "item">[];
-  /** Hanya diisi bila ada draf yang pertanyaannya menunggu jawaban. */
+  /** Kartu menunggu terbaru dari nomor yang sama, termasuk tanpa pertanyaan. */
   drafAktif?: { data: EkstraksiV1; pertanyaan: string[] } | null;
 };
 
@@ -47,11 +47,14 @@ const ATURAN_TAMBAHAN = `Ketentuan isian:
 - Tanggal YYYY-MM-DD, jam HH:MM (24 jam, WIB), nominal bilangan bulat rupiah. Pakai kalender di bagian WAKTU SEKARANG. \`frasa_tanggal\` adalah kata asli yang menyebut tanggal.
 - \`cara\`: "diantar" atau "diambil". Kurir pelanggan dianggap "diambil".
 - Pesan teks: \`transkrip\` null.
-- Intent "ubah": isi hanya nilai BARU yang disebut. Nilai lama yang dipakai untuk menunjuk pesanan (hari atau tanggal lama) jangan diisi ke \`kirim\`. \`pelanggan.nama\` tetap diisi bila disebut.
+- \`item.harga_satuan\` adalah harga satu unit yang tertulis di pesan atau nota. Tulis dalam rupiah, misalnya 40rb = 40000, dan sertakan kutipan harga di \`item.bukti_harga\`. Isi null bila harga satuan tidak disebut atau yang terlihat hanya total/DP.
+- Jangan isi \`bayar.kumulatif\`. Program yang menentukan cara menerapkan keterangan pembayaran.
+- Pesan yang menyebut pesanan lengkap seperti "Bu Rina pesan Paket A 25 box Minggu jam 10" tetap memakai intent "pesanan_baru" meski namanya muncul di PESANAN AKTIF. Program yang mencocokkannya. Hanya pakai intent "ubah" ketika pesan meminta perubahan secara langsung.
+- Intent "ubah": isi hanya nilai BARU yang disebut. Nilai lama yang dipakai untuk menunjuk pesanan (hari, tanggal, atau "yang jam 10") jangan diisi ke \`kirim\`. \`pelanggan.nama\` tetap diisi bila disebut, termasuk sapaannya.
 - Intent "batal" dan "info_bayar": \`kirim.tanggal\` hanya menunjuk tanggal pesanan yang sudah ada, bila disebut.
 - Bukan pesanan, perubahan, pembatalan, atau info bayar: intent "bukan_pesanan", kolom lain null atau kosong, kecuali pertanyaan pemilik tentang pesanan yang tercatat (lihat "tanya_pesanan"). Pertanyaan umum di luar pesanan usaha ini (pengetahuan umum, kode, jam buka) tetap "bukan_pesanan".
 - Pertanyaan tentang pesanan yang sudah tercatat (isi pesanan, jadwal kirim, sudah bayar atau belum, siapa yang belum bayar): intent "tanya_pesanan". Isi hanya \`tanya\`, jangan menjawab; kolom lain null atau kosong dan \`pertanyaan\` kosong. \`tanya.nama\` nama pelanggan yang disebut. \`tanya.tanggal_dari\` dan \`tanya.tanggal_sampai\` rentang tanggal kirim dari kalender ("kemarin" atau satu hari: keduanya tanggal itu; "minggu ini": Senin sampai Minggu). \`tanya.status_bayar\` hanya bila pertanyaannya menyaring: "belum bayar" atau "belum lunas" = "belum_lunas", "belum DP sama sekali" = "belum_bayar", "sudah lunas" = "lunas". \`tanya.topik\`: "isi", "bayar", atau "jadwal". Intent lain: \`tanya\` null.
-- \`menjawab_draf\` true hanya bila ada DRAF AKTIF dan pesan ini menjawab pertanyaannya. Saat itu \`intent\` sama dengan intent draf dan hanya kolom yang dijawab yang diisi; kolom lain null atau kosong.
+- \`menjawab_draf\` true bila ada DRAF AKTIF dan pesan menjawab pertanyaannya atau hanya mengoreksi isian yang sudah ada. Contoh "bukan 20, 25" berarti jumlah 25, bukan selisih; "jamnya ganti 11" berarti jam 11:00. Isi hanya nilai baru dengan bukti dari pesan ini, pertahankan \`intent\` draf. Pesanan lengkap baru dan nama lain selalu \`menjawab_draf\` false.
 - Menjawab "Pesanan yang mana?": frasa seperti "yang Selasa" menunjuk pesanan LAMA. Untuk draf "ubah", jangan membacanya sebagai tanggal baru: \`kirim.tanggal\` dan \`kirim.frasa_tanggal\` null. Untuk draf "batal" atau "info_bayar", itu tanggal pesanan yang ditunjuk.
 - \`pertanyaan\` paling banyak tiga, urutan: item dan jumlah, tanggal, nama, jam, alamat (bila diantar), pembayaran.`;
 

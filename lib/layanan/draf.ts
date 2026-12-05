@@ -5,7 +5,7 @@ import type { Draf, UbahDraf } from "@/lib/kontrak";
 import { getDb, kueriAkun } from "@/lib/db";
 import { cariMenu, periksa, terapkanPerubahan, totalItem, type MenuAktif, type PesananAktif } from "@/lib/periksa";
 import {
-  ambilDrafMenunggu, ambilMenuDraf, ambilPesanDraf, ambilSasaranDraf, sumberDraf, teksPesanDraf,
+  ambilDrafMenunggu, ambilMenuDraf, ambilPesanDraf, ambilSasaranDraf, sumberDraf, sumberMediaDraf, teksPesanDraf,
 } from "./konteks-draf";
 import { ambilPesananRingkas } from "./pesanan-ringkas";
 import { teksTanyaPelanggan } from "./teks-tanya";
@@ -74,9 +74,12 @@ function ubahData(data: Draf["data"], isi: UbahDraf, menu: MenuAktif[]) {
   }
   if (isi.item !== undefined) {
     const menuId = new Map(menu.map((satu) => [satu.id, satu.nama]));
-    baru.item = isi.item.map(({ menuItemId, jumlah }) => ({
-      menu: menuId.get(menuItemId) ?? null, teks: null, jumlah, selisih: null, bukti: null,
-    }));
+    baru.item = isi.item.map(({ menuItemId, jumlah }, indeks) => {
+      const nama = menuId.get(menuItemId) ?? null;
+      const lama = data.item[indeks]?.menu === nama ? data.item[indeks] : data.item.find((satu) => satu.menu === nama);
+      return { menu: nama, teks: null, jumlah, selisih: null, bukti: null,
+        ...(lama?.harga_satuan != null ? { harga_satuan: lama.harga_satuan, bukti_harga: lama.bukti_harga ?? lama.bukti } : {}) };
+    });
     if (baru.item.some((satu) => satu.menu === null)) return null;
     kolomManual.add("item");
   }
@@ -122,7 +125,7 @@ function nilaiSesudah(data: Draf["data"], menu: MenuAktif[], sasaran?: PesananAk
     if (!sasaran) return null;
     return data.intent === "ubah" ? totalItem(terapkanPerubahan(sasaran.item, data.item, menu)) : sasaran.total;
   }
-  return data.item.reduce((total, satu) => total + (cariMenu(satu.menu ?? satu.teks, menu)?.harga ?? 0) * (satu.jumlah ?? 0), 0);
+  return data.item.reduce((total, satu) => total + (satu.harga_satuan ?? cariMenu(satu.menu ?? satu.teks, menu)?.harga ?? 0) * (satu.jumlah ?? 0), 0);
 }
 
 type HasilUbah =
@@ -153,6 +156,9 @@ export async function ubahDraf(accountId: string, draftId: string, isi: UbahDraf
     const pesan = await ambilPesanDraf(kueri, draftId, transaction);
     const cek = periksa({
       ekstraksi: ubah.data, teks: teksPesanDraf(pesan), menu, pesananAktif, drafMenunggu, drafId: draftId, sekarang,
+      janganAlihkan: true, sasaranTerpilih: dipilih, sumberMedia: sumberMediaDraf(pesan), itemManual: isi.item !== undefined,
+      namaManual: isi.namaPelanggan !== undefined || (!lama.data.pelanggan.bukti
+        && !lama.pemeriksaan.some((satu) => satu.kolom === "pelanggan.nama" && !satu.lulus)),
     });
     if (isi.tanggalKirim && !cek.data.kirim.tanggal) {
       return { status: "isian_salah", pesan: "Pilih tanggal kirim yang belum lewat." };

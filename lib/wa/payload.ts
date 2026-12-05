@@ -78,7 +78,7 @@ function bacaJson(masukan: unknown): unknown {
 }
 
 function uraiPesan(
-  mentah: unknown, metadata: { phone_number_id?: string } | undefined, kirimLuar: Kirim[],
+  mentah: unknown, metadata: { phone_number_id?: string } | undefined, kirimLuar: Kirim[], tangkapJenisLain: boolean,
 ): PesanWa | null {
   const hasil = Pesan.safeParse(mentah);
   if (!hasil.success) return null;
@@ -95,18 +95,21 @@ function uraiPesan(
     phoneNumberId: metadata?.phone_number_id ?? null,
     konteksWamid: p.context?.id ?? null,
   };
+  // Untuk penyapu, simpan identitas pesan saja memakai jalur tombol tanpa ID aksi.
+  // Penyapu memberi petunjuk format tanpa membuka lampiran, menyimpan isi, atau memanggil AI.
+  const jenisLain = (): PesanWa | null => tangkapJenisLain ? { ...dasar, tipe: "tombol", isi: null, konteksWamid: null } : null;
 
   if (p.type === "text") {
-    return p.text ? { ...dasar, tipe: "teks", isi: p.text.body } : null;
+    return p.text?.body.trim() ? { ...dasar, tipe: "teks", isi: p.text.body } : jenisLain();
   }
   if (p.type === "interactive") {
-    return p.interactive ? { ...dasar, tipe: "tombol", isi: p.interactive.button_reply.id } : null;
+    return p.interactive ? { ...dasar, tipe: "tombol", isi: p.interactive.button_reply.id } : jenisLain();
   }
-  if (p.type !== "audio" && p.type !== "image") return null;
+  if (p.type !== "audio" && p.type !== "image") return jenisLain();
 
   const media = p[p.type];
   const mediaUrl = [p.kirim, ...kirimLuar].find((k) => k?.media_url)?.media_url ?? null;
-  if (!media?.id && !mediaUrl) return null;
+  if (!media?.id && !mediaUrl) return jenisLain();
   return {
     ...dasar,
     tipe: p.type === "audio" ? "suara" : "foto",
@@ -118,18 +121,18 @@ function uraiPesan(
 }
 
 /** Mengambil `entry[0].changes[0].value.messages[0]`. Menerima objek atau string JSON. */
-export function uraiPayload(masukan: unknown): PesanWa | null {
+export function uraiPayload(masukan: unknown, { tangkapJenisLain = false } = {}): PesanWa | null {
   const payload = Payload.safeParse(bacaJson(masukan));
   if (!payload.success) return null;
   const { value } = payload.data.entry[0].changes[0];
-  return uraiPesan(value.messages[0], value.metadata, [value.kirim, payload.data.kirim]);
+  return uraiPesan(value.messages[0], value.metadata, [value.kirim, payload.data.kirim], tangkapJenisLain);
 }
 
 /**
  * Semua pesan yang dikenali dari satu POST (Meta dapat menggabungkan beberapa entry, change,
  * dan pesan). Change tanpa `messages`, misalnya `statuses` kirim/terbaca, dilewati.
  */
-export function uraiSemuaPesan(masukan: unknown): PesanWa[] {
+export function uraiSemuaPesan(masukan: unknown, { tangkapJenisLain = false } = {}): PesanWa[] {
   const payload = PayloadLonggar.safeParse(bacaJson(masukan));
   if (!payload.success) return [];
   const hasil: PesanWa[] = [];
@@ -138,7 +141,7 @@ export function uraiSemuaPesan(masukan: unknown): PesanWa[] {
       const nilai = Nilai.safeParse(change.value);
       if (!nilai.success) continue;
       for (const mentah of nilai.data.messages ?? []) {
-        const pesan = uraiPesan(mentah, nilai.data.metadata, [nilai.data.kirim, payload.data.kirim]);
+        const pesan = uraiPesan(mentah, nilai.data.metadata, [nilai.data.kirim, payload.data.kirim], tangkapJenisLain);
         if (pesan) hasil.push(pesan);
       }
     }

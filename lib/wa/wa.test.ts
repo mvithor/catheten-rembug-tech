@@ -162,10 +162,11 @@ describe("teks bot", () => {
     expect(kartu).toContain("\nBelum jelas: diantar atau diambil.\n");
   });
 
-  it("menulis lama lalu baru untuk ubah, dan memotong di 1024 karakter", () => {
+  it("menulis selisih nilai untuk ubah, dan memotong di 1024 karakter", () => {
     const data = ekstraksi({ intent: "ubah", item: [item({ menu: "Snack Box", selisih: 3 })] });
     const kartu = teksKartu({ jenis: "ubah", data, pemeriksaan: [], sasaran: pesanan("p", "Galih", "2026-12-07") });
-    expect(kartu).toContain("Lama:\nSnack Box x 20\nKirim: Senin, 7 Des, jam 11.00\nBaru:\nSnack Box x 23");
+    expect(kartu).toContain("Snack Box: 20 → 23");
+    expect(kartu).toContain("Tanggal kirim: Senin, 7 Des (tidak berubah)\nJam kirim: 11.00 (tidak berubah)");
 
     const panjang = ekstraksi({ item: Array.from({ length: 80 }, () => item({ menu: "Snack Box", jumlah: 1 })) });
     const potongan = teksKartu({ jenis: "pesanan_baru", data: panjang, pemeriksaan: [] });
@@ -229,16 +230,16 @@ describe("teks bot", () => {
     expect(panjang!.length).toBeLessThanOrEqual(40);
   });
 
-  it("memberi kutipan pada bagian Baru dan pembayaran, tidak pada Lama", () => {
+  it("memberi kutipan pada nilai yang berubah", () => {
     const sasaran = pesanan("p", "Galih", "2026-12-07");
     const ubah = ekstraksi({
       intent: "ubah",
       item: [item({ menu: "Snack Box", selisih: 3, bukti: "tambah tiga" })],
       bayar: { status: "lunas", nominal: null, bukti: "sudah *lunas*" },
     });
-    expect(teksKartu({ jenis: "ubah", data: ubah, pemeriksaan: [], sasaran })).toContain(
-      'Lama:\nSnack Box x 20\nKirim: Senin, 7 Des, jam 11.00\nBaru:\nSnack Box x 23\n_dari: "tambah tiga"_\nKirim: Senin, 7 Des, jam 11.00\nBayar: Lunas\n_dari: "sudah lunas"_',
-    );
+    const kartu = teksKartu({ jenis: "ubah", data: ubah, pemeriksaan: [], sasaran });
+    expect(kartu).toContain('Snack Box: 20 → 23\n_dari: "tambah tiga"_');
+    expect(kartu).toContain('Pembayaran: Belum dicatat → Lunas\n_dari: "sudah lunas"_');
     const bayar = ekstraksi({ intent: "info_bayar", bayar: { status: "lunas", nominal: 240000, bukti: "udah tf ya" } });
     expect(teksKartu({ jenis: "info_bayar", data: bayar, pemeriksaan: [], sasaran })).toContain(
       'Bayar: Lunas, Rp240.000\n_dari: "udah tf ya"_',

@@ -8,6 +8,7 @@ const { kueri, ekstrak, transaksi, transaction, kirimKartu, kirimTeks, unduhMedi
   kueri: {
     menu: { findAll: vi.fn() },
     pesanan: { findAll: vi.fn() },
+    pembayaran: { findAll: vi.fn() },
     draf: { create: vi.fn(), update: vi.fn(), findOne: vi.fn(), findAll: vi.fn() },
     pesanMasuk: { update: vi.fn(), findAll: vi.fn() },
     panggilanAi: { create: vi.fn() },
@@ -49,6 +50,7 @@ beforeEach(() => {
   transaksi.mockImplementation((lakukan) => lakukan(transaction));
   kueri.menu.findAll.mockResolvedValue(MENU.map(model));
   kueri.pesanan.findAll.mockResolvedValue([]);
+  kueri.pembayaran.findAll.mockResolvedValue([]);
   kueri.draf.findAll.mockResolvedValue([]);
   kueri.pesanMasuk.findAll.mockResolvedValue([]);
   ekstrak.mockResolvedValue({ ...catatan, berhasil: true, data, galat: null });
@@ -58,6 +60,76 @@ beforeEach(() => {
 });
 
 describe("buat draf WhatsApp", () => {
+  it("U1 menyimpan draf ubah terhadap pesanan lama dan memuat pembayaran sekali untuk semua sasaran", async () => {
+    const lama = { ...pesanan("sasaran", "Bu Rina", "2026-12-06"), jamKirim: "10:00",
+      item: [{ namaMenu: "Paket A", jumlah: 20, hargaSatuan: 35000 }], total: 700000 };
+    kueri.pesanan.findAll.mockResolvedValue([model(lama), model({ ...lama, id: "lain", namaTampil: "Desi" })]);
+    kueri.pembayaran.findAll.mockResolvedValue([{ orderId: "sasaran", dibayar: "500000" }]);
+    const data = ekstraksi({ pelanggan: { nama: "Rina", bukti: "Rina" },
+      item: [item({ menu: "Paket A", jumlah: 25, bukti: "Paket A 25" })],
+      kirim: kirim({ tanggal: "2026-12-06", frasa_tanggal: "Minggu", jam: "10:00", bukti: "Minggu jam 10" }),
+      bayar: { status: "dp", nominal: 500000, bukti: "DP 500rb" },
+    });
+    ekstrak.mockResolvedValue({ ...catatan, berhasil: true, data });
+    await buatDrafDariWhatsApp({ ...milikUji, pesan: [{ ...milikUji.pesan[0],
+      isi: "Rina pesan Paket A 25 box Minggu jam 10, DP 500rb" }] }, SEKARANG);
+    expect(kueri.pembayaran.findAll).toHaveBeenCalledTimes(1);
+    expect(kueri.draf.create).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ jenis: "ubah", orderId: "sasaran",
+      data: expect.objectContaining({ bayar: expect.objectContaining({ nominal: null }) }) }), { transaction });
+    expect(kirimKartu).toHaveBeenCalledExactlyOnceWith(milikUji.nomorWa, expect.stringContaining("Paket A: 20 → 25"), "draf-1", "kartu:p0");
+  });
+
+  it("U3 dan U5 membalas perubahan kosong dan sasaran fiktif tanpa menulis draf", async () => {
+    kueri.pesanan.findAll.mockResolvedValue([model(pesanan("sasaran", "Bu Rina", "2026-12-06"))]);
+    ekstrak.mockResolvedValueOnce({ ...catatan, berhasil: true, data: ekstraksi({ intent: "ubah",
+      pelanggan: { nama: "Bu Rina", bukti: "Bu Rina" }, item: [item({ menu: "Snack Box", jumlah: 20, bukti: "Snack Box 20" })],
+    }) });
+    await buatDrafDariWhatsApp({ ...milikUji, pesan: [{ ...milikUji.pesan[0], isi: "Ubah Bu Rina jadi Snack Box 20" }] }, SEKARANG);
+    for (const intent of ["batal", "ubah", "info_bayar"] as const) {
+      ekstrak.mockResolvedValueOnce({ ...catatan, berhasil: true, data: ekstraksi({ intent,
+        pelanggan: { nama: "Pak Zulkifli", bukti: "Pak Zulkifli" },
+      }) });
+      await buatDrafDariWhatsApp({ ...milikUji, pesan: [{ ...milikUji.pesan[0], id: intent, isi: `${intent} Pak Zulkifli` }] }, SEKARANG);
+    }
+    expect(kirimTeks.mock.calls.map(([, pesan]) => pesan)).toEqual([
+      "Tidak ada yang berubah pada pesanan.", ...Array(3).fill("Tidak ada pesanan aktif atas nama Pak Zulkifli."),
+    ]);
+    expect(kueri.draf.create).not.toHaveBeenCalled();
+    expect(kirimKartu).not.toHaveBeenCalled();
+  });
+
+  it("U10 mengoreksi kartu tanpa pertanyaan, lalu membuka kartu baru untuk nama lain atau pesanan lengkap", async () => {
+    const lama = { ...data, item: [{ ...data.item[0], jumlah: 20, bukti: "20 Snack Box" }],
+      kirim: kirim({ tanggal: "2026-12-08", jam: "10:00", cara: "diambil", bukti: "8 Des jam 10 ambil sendiri" }) };
+    const aktif = { id: "lama", jenis: "pesanan_baru", data: lama, pertanyaan: [], orderId: null };
+    kueri.draf.findOne.mockImplementation(() => model(aktif));
+    kueri.draf.update.mockImplementation((patch) => Object.assign(aktif, patch));
+    kueri.pesanMasuk.findAll.mockResolvedValue(milikUji.pesan.map((p, i) => model({ ...p, isi: i === 0
+      ? "Bu Uji 20 Snack Box" : "8 Des jam 10 ambil sendiri, DP Rp50.000" })));
+
+    async function kirimJawaban(isi: string, data: ReturnType<typeof ekstraksi>) {
+      ekstrak.mockResolvedValueOnce({ ...catatan, berhasil: true, data });
+      await buatDrafDariWhatsApp({ ...milikUji, pesan: [{ ...milikUji.pesan[0], id: isi, isi }] }, SEKARANG, aktif.id);
+    }
+    await kirimJawaban("bukan 20, 25", ekstraksi({ intent: "ubah", item: [item({ jumlah: 25, bukti: "bukan 20, 25" })] }));
+    expect(aktif.data.item[0].jumlah).toBe(25);
+    await kirimJawaban("jamnya ganti 11", ekstraksi({ menjawab_draf: true, kirim: kirim({ jam: "11:00", bukti: "jamnya ganti 11" }) }));
+    expect(aktif.data.kirim.jam).toBe("11:00");
+    expect(kirimKartu.mock.calls.map(([, , id]) => id)).toEqual(["lama", "lama"]);
+    expect(ekstrak.mock.calls[0][1].drafAktif.pertanyaan).toEqual([]);
+    expect(kueri.draf.findOne.mock.calls[0][0].where.nomorWa).toBe(milikUji.nomorWa);
+
+    await kirimJawaban("Atas nama Desi", ekstraksi({ menjawab_draf: true, pelanggan: { nama: "Desi", bukti: "Desi" } }));
+    await kirimJawaban("Bu Uji pesan 30 Snack Box 9 Des", ekstraksi({ ...lama, menjawab_draf: true,
+      item: [item({ menu: "Snack Box", jumlah: 30, bukti: "30 Snack Box" })],
+      kirim: kirim({ tanggal: "2026-12-09", bukti: "9 Des" }),
+    }));
+    expect(kueri.draf.create.mock.calls.map(([draf]) => [draf.jenis, draf.data.pelanggan.nama])).toEqual([
+      ["pesanan_baru", "Desi"], ["pesanan_baru", "Bu Uji"],
+    ]);
+    expect(aktif.data.item[0].jumlah).toBe(25);
+  });
+
   it("memeriksa bukti dari semua pesan, menautkan pesan, dan menyimpan ID kartu", async () => {
     await buatDrafDariWhatsApp(milikUji, SEKARANG);
     expect(ekstrak).toHaveBeenCalledExactlyOnceWith(

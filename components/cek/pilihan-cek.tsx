@@ -125,7 +125,7 @@ export function PilihanJam({ jam, saran, bagianAwal, ragu, onChange, id, petunju
 
 const keteranganBayar = { belum_bayar: "Belum ada uang masuk", dp: "Sudah masuk sebagian", lunas: "Sudah masuk semua" };
 
-export function PilihanBayar({ bayar, nominal, total, ragu, onChange, id, petunjuk }: {
+export function PilihanBayar({ bayar, nominal, total, ragu, onChange, id, petunjuk, tanpaStatus }: {
   bayar: StatusBayar | null;
   nominal: number | null;
   total: number;
@@ -133,6 +133,7 @@ export function PilihanBayar({ bayar, nominal, total, ragu, onChange, id, petunj
   onChange: (status: StatusBayar, nominal: number | null) => void;
   id: string;
   petunjuk?: string;
+  tanpaStatus?: string;
 }) {
   const [open, setOpen] = useState(false);
   const [pilihan, setPilihan] = useState<StatusBayar>("belum_bayar");
@@ -152,7 +153,7 @@ export function PilihanBayar({ bayar, nominal, total, ragu, onChange, id, petunj
   return (
     <ResponsivePicker judul="Pembayaran" open={open} onOpenChange={buka} pemicu={
       <button type="button" id={id} aria-describedby={petunjuk} className={cn(kelasIsian, "flex items-center justify-between gap-2", ragu && kelasRagu)}>
-        <span>{bayar === "dp" ? "DP" : bayar === "lunas" ? "Lunas" : "Belum bayar"}</span>
+        <span>{bayar === "dp" ? "DP" : bayar === "lunas" ? "Lunas" : bayar === null && tanpaStatus ? tanpaStatus : "Belum bayar"}</span>
         <ChevronDown aria-hidden="true" className="size-4 shrink-0" />
       </button>
     }>

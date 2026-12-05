@@ -10,6 +10,7 @@ import {
   teksPesananSudahTersimpan, teksTersimpan, teksUbah, teksUbahSudahTersimpan,
 } from "@/lib/wa";
 import { buatDrafDariWhatsApp, kirimUlangKartu } from "./buat-draf";
+import { TEKS_FORMAT_PESAN } from "@/lib/wa/teks";
 import { putuskanDraf } from "./setujui";
 import type { PenanganPesan } from "./penyapu";
 
@@ -139,6 +140,7 @@ async function denganBatasAi(kelompok: KelompokPesan, buat: () => Promise<unknow
 }
 
 export const penanganWhatsApp: PenanganPesan = {
+  jenis_tidak_didukung: (kelompok) => balas(kelompok, TEKS_FORMAT_PESAN, `format-pesan:${kelompok.pesan[0].id}`),
   draf_baru: (kelompok) => denganBatasAi(kelompok, () => buatDrafDariWhatsApp(kelompok)),
   jawaban_draf: (kelompok, { draftId }) =>
     denganBatasAi(kelompok, () => buatDrafDariWhatsApp(kelompok, new Date(), draftId)),

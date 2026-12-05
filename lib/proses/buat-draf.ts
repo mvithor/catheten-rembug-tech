@@ -4,16 +4,18 @@ import type { Draft } from "@/db/models";
 import { ekstrak, type BerkasAI, type HasilEkstrak } from "@/lib/ai";
 import { getDb, kueriAkun } from "@/lib/db";
 import {
-  ambilDrafMenunggu, ambilMenuDraf, ambilPesanDraf, ambilSasaranDraf, teksPesanDraf,
+  ambilDrafMenunggu, ambilMenuDraf, ambilPesanDraf, ambilSasaranDraf, sumberMediaDraf, teksPesanDraf,
 } from "@/lib/layanan/konteks-draf";
 import { buatTautanMasuk } from "@/lib/layanan/masuk";
 import { cariPesananTanya } from "@/lib/layanan/tanya-pesanan";
 import { teksTanyaPelanggan } from "@/lib/layanan/teks-tanya";
 import { MAKS_PERCOBAAN_PESAN, type KelompokPesan, type PesanDiklaim } from "@/lib/layanan/pesan-masuk";
 import { gabungJawaban, periksa, type MenuAktif, type PesananAktif } from "@/lib/periksa";
+import { jawabanUntukDraf, menuKoreksiAmbigu } from "@/lib/periksa/gabung";
 import {
   buatKlienWa, TEKS_BUKAN_PESANAN, TEKS_GAGAL_BACA, TEKS_JUDUL_TANYA, teksJawabanTanya, teksKartu,
 } from "@/lib/wa";
+import { TEKS_TANPA_PERUBAHAN, teksSasaranDraf } from "@/lib/wa/teks";
 
 type Kueri = ReturnType<typeof kueriAkun>;
 type IsiKartu = Pick<Attributes<Draft>, "id" | "jenis" | "data" | "pemeriksaan" | "orderId">;
@@ -127,11 +129,11 @@ async function buatDraf(
   const pesananAktif = await ambilSasaranDraf(kueri, sekarang);
   const teks = teksPesanDraf(pesan);
   const barisAktif = draftAktifId ? await kueri.draf.findOne({
-    where: { id: draftAktifId, status: "menunggu" },
+    where: { id: draftAktifId, status: "menunggu", nomorWa: kelompok?.nomorWa },
     attributes: ["id", "jenis", "data", "pertanyaan"],
   }) : null;
   const aktif = barisAktif?.get({ plain: true });
-  const drafAktif = aktif?.pertanyaan.length ? { data: aktif.data, pertanyaan: aktif.pertanyaan } : undefined;
+  const drafAktif = aktif ? { data: aktif.data, pertanyaan: aktif.pertanyaan } : undefined;
   const media = kelompok || berkasWeb ? pesan.filter(({ tipe }) => tipe === "suara" || tipe === "foto") : [];
   let berkas: BerkasAI[];
   try {
@@ -164,41 +166,62 @@ async function buatDraf(
     return;
   }
 
-  const jenis = hasil.data.intent;
-  if (kelompok && aktif && drafAktif && hasil.data.menjawab_draf && jenis === aktif.jenis) {
+  if (kelompok && aktif && jawabanUntukDraf(aktif.data, hasil.data, teks)) {
     const jawaban = hasil.data;
+    if (menuKoreksiAmbigu(aktif.data, jawaban)) {
+      await balasTeks(kelompok, "Koreksi untuk menu yang mana? Kirim nama menu dan perubahan jumlahnya.", "menu-koreksi");
+      await kueri.panggilanAi.create(catatanAi(hasil, aktif.id));
+      return;
+    }
     const kartu = await getDb().sequelize.transaction(async (transaction) => {
-      const where = { id: aktif.id, status: "menunggu" as const };
+      const where = { id: aktif.id, status: "menunggu" as const, nomorWa: kelompok.nomorWa };
       const baris = await kueri.draf.findOne({ where, transaction, lock: transaction.LOCK.UPDATE });
-      await kueri.panggilanAi.create(catatanAi(hasil, baris ? aktif.id : null), { transaction });
       if (!baris) return null;
       const lama = baris.get({ plain: true });
+      if (!jawabanUntukDraf(lama.data, jawaban, teks)) return null;
+      await kueri.panggilanAi.create(catatanAi(hasil, aktif.id), { transaction });
       const pesanLama = await ambilPesanDraf(kueri, lama.id, transaction);
       const drafMenunggu = lama.jenis === "pesanan_baru" ? await ambilDrafMenunggu(kueri, transaction) : [];
       const hasilPeriksa = periksa({
-        ekstraksi: gabungJawaban(lama.data, jawaban),
+        ekstraksi: gabungJawaban(lama.data, jawaban, menu),
         teks: teksPesanDraf([...pesanLama, ...pesan]),
-        menu, pesananAktif, drafMenunggu, drafId: lama.id, sekarang,
+        menu, pesananAktif, drafMenunggu, drafId: lama.id, sekarang, janganAlihkan: true,
+        sumberMedia: sumberMediaDraf([...pesanLama, ...pesan]),
+        sasaranTerpilih: pesananAktif.find(({ id }) => id === lama.orderId),
       });
       const { data, pemeriksaan, pertanyaan, orderId } = hasilPeriksa;
       await kueri.draf.update({ data, pemeriksaan, pertanyaan, orderId, kartuWaId: null }, { where, transaction });
       await simpanPesanDraf(kueri, pesan, lama.id, jawaban.transkrip, media[0]?.id, transaction);
       return { id: lama.id, jenis: lama.jenis, data, pemeriksaan, orderId };
     });
-    if (kartu) await kirimKartu(kelompok, kueri, kartu, menu, pesananAktif);
-    return;
+    if (kartu) {
+      await kirimKartu(kelompok, kueri, kartu, menu, pesananAktif);
+      return;
+    }
   }
 
-  if (jenis === "bukan_pesanan") {
+  if (hasil.data.intent === "bukan_pesanan") {
     await kueri.panggilanAi.create(catatanAi(hasil, null));
     if (kelompok) await balasTeks(kelompok, TEKS_BUKAN_PESANAN, "bukan-pesanan");
     return { status: "bukan_pesanan" } as const;
   }
 
-  const drafMenunggu = jenis === "pesanan_baru" ? await ambilDrafMenunggu(kueri) : [];
-  const { data, pemeriksaan, pertanyaan, orderId } = periksa({
-    ekstraksi: hasil.data, teks, menu, pesananAktif, drafMenunggu, sekarang,
+  const drafMenunggu = hasil.data.intent === "pesanan_baru" ? await ambilDrafMenunggu(kueri) : [];
+  const cek = periksa({
+    ekstraksi: hasil.data, teks, menu, pesananAktif, drafMenunggu, sekarang, sumberMedia: sumberMediaDraf(pesan),
+    // Pesanan lengkap yang datang saat ada kartu lain mendapat kartu sendiri.
+    janganAlihkan: Boolean(drafAktif),
   });
+  const { data, pemeriksaan, pertanyaan, orderId } = cek;
+  const jenis = data.intent;
+  if (jenis === "bukan_pesanan" || jenis === "tanya_pesanan") return;
+  const penjelasan = cek.tanpaPerubahan ? TEKS_TANPA_PERUBAHAN : teksSasaranDraf(cek);
+  if (kelompok && penjelasan) {
+    // Kunci pengiriman tetap sama jika balasan perlu dicoba ulang.
+    await balasTeks(kelompok, penjelasan, "hasil-periksa");
+    await kueri.panggilanAi.create(catatanAi(hasil, null));
+    return;
+  }
   const id = await getDb().sequelize.transaction(async (transaction) => {
     const draf = await kueri.draf.create({
       jenis, status: "menunggu", data, pemeriksaan, pertanyaan, orderId,

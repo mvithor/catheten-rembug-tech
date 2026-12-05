@@ -33,7 +33,7 @@ export async function terimaWebhookMeta(bodyMentah: string, header: Headers) {
   // Change tanpa pesan (statuses kirim/terbaca) tidak menghasilkan apa pun. Pesan untuk nomor
   // bisnis lain (phone_number_id berbeda) diabaikan tanpa disimpan, sebelum mencari akun.
   const nomorBisnis = process.env.META_WA_PHONE_NUMBER_ID?.trim();
-  const semua = uraiSemuaPesan(bodyMentah.replace(/^﻿/, ""))
+  const semua = uraiSemuaPesan(bodyMentah.replace(/^﻿/, ""), { tangkapJenisLain: true })
     .filter((pesan) => Boolean(nomorBisnis) && pesan.phoneNumberId === nomorBisnis);
   if (!semua.length) return 200;
 

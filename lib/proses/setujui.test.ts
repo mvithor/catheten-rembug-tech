@@ -66,6 +66,48 @@ beforeEach(() => {
 });
 
 describe("putusan draf", () => {
+  it("U1 dan U2 Setujui mengganti jumlah di pesanan semula, Tolak membiarkannya", async () => {
+    draf = { jenis: "ubah", status: "menunggu", orderId: "pesanan-1", data: ekstraksi({ intent: "ubah",
+      item: [item({ teks: "pkt a", jumlah: 25, bukti: "25 box pkt a" })],
+      bayar: { status: "dp", nominal: 500000, bukti: "DP 500rb", kumulatif: true },
+    }) };
+    const revisi = { ...draf };
+    await expect(putuskanDraf({ ...setujui, aksi: "tolak" })).resolves.toMatchObject({ status: "ditolak" });
+    expect(kueri.pesanan.update).not.toHaveBeenCalled();
+    expect(kueri.itemPesanan.destroy).not.toHaveBeenCalled();
+
+    draf = revisi;
+    kueri.pesanan.findOne.mockResolvedValue(model({ id: "pesanan-1", tanggalKirim: "2026-12-06", jamKirim: "10:00:00", total: 700000, status: "aktif" }));
+    kueri.itemPesanan.findAll.mockResolvedValue([model({ menuItemId: "m1", namaMenu: "Paket A", jumlah: 20, hargaSatuan: 35000 })]);
+    // Pembayaran ini sudah tercatat saat keputusan diproses.
+    kueri.pembayaran.findAll.mockResolvedValue([model({ jumlah: 500000 })]);
+    await expect(putuskanDraf(setujui)).resolves.toMatchObject({ status: "disetujui", orderId: "pesanan-1" });
+    expect(kueri.pesanan.create).not.toHaveBeenCalled();
+    expect(kueri.pesanan.update).toHaveBeenCalledExactlyOnceWith({ total: 875000 }, { where: { id: "pesanan-1" }, transaction });
+    expect(kueri.itemPesanan.bulkCreate).toHaveBeenCalledExactlyOnceWith([
+      { orderId: "pesanan-1", menuItemId: "m1", namaMenu: "Paket A", jumlah: 25, hargaSatuan: 35000 },
+    ], { transaction });
+    expect(kueri.pembayaran.create).not.toHaveBeenCalled();
+  });
+
+  it("U8 dan U9 Setujui harga nota dan DP walau ada peringatan foto", async () => {
+    draf.data = ekstraksi({
+      pelanggan: data.pelanggan, item: [item({ menu: "Paket A", jumlah: 10, harga_satuan: 40000, bukti: "Paket A 10 box harga 40rb" })],
+      kirim: kirim({ tanggal: "2026-12-06" }), bayar: { status: "dp", nominal: 300000, bukti: "DP 300rb" },
+    });
+    draf.pemeriksaan = [
+      { kolom: "media", lulus: false, pesan: "Tanggal, jumlah, dan nominal dari foto, cek ulang." },
+      { kolom: "harga.0", lulus: false, pesan: "Paket A: harga beda dari daftar menu (Rp35.000)." },
+    ];
+    await expect(putuskanDraf({ ...setujui, pesanId: "contoh-foto" })).resolves.toMatchObject({ status: "disetujui" });
+    expect(kueri.pesanan.create).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ total: 400000 }), { transaction });
+    expect(kueri.itemPesanan.bulkCreate).toHaveBeenCalledExactlyOnceWith([
+      { orderId: "pesanan-1", menuItemId: "m1", namaMenu: "Paket A", jumlah: 10, hargaSatuan: 40000 },
+    ], { transaction });
+    expect(kueri.pembayaran.create).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ jumlah: 300000 }), { transaction });
+    expect(MENU[0].harga).toBe(35000);
+  });
+
   it("mengunci draf dan membuat satu pesanan untuk dua permintaan", async () => {
     await expect(Promise.all([putuskanDraf(setujui), putuskanDraf(setujui)])).resolves.toEqual([
       { status: "disetujui", orderId: "pesanan-1", balas: true },

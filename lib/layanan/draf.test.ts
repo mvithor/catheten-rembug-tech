@@ -8,6 +8,7 @@ const { kueri, transaction } = vi.hoisted(() => ({
     menu: { findAll: vi.fn() },
     pesanMasuk: { findAll: vi.fn() },
     pesanan: { findAll: vi.fn() },
+    pembayaran: { findAll: vi.fn() },
   },
   transaction: { LOCK: { UPDATE: "UPDATE" } },
 }));
@@ -32,6 +33,7 @@ beforeEach(() => {
   kueri.menu.findAll.mockResolvedValue(MENU.map(model));
   kueri.pesanMasuk.findAll.mockResolvedValue([]);
   kueri.pesanan.findAll.mockResolvedValue([]);
+  kueri.pembayaran.findAll.mockResolvedValue([]);
   kueri.draf.findAll.mockResolvedValue([]);
 });
 

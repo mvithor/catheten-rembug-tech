@@ -18,7 +18,7 @@ export async function terimaWebhookKirimdev(bodyMentah: string, header: Headers)
   if (!sah) return 401;
   if (header.get("X-Kirim-Event") !== "message.received") return 200;
 
-  const pesan = uraiPayload(bodyMentah.replace(/^\uFEFF/, ""));
+  const pesan = uraiPayload(bodyMentah.replace(/^\uFEFF/, ""), { tangkapJenisLain: true });
   if (!pesan) return 200;
 
   try {

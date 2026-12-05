@@ -1,14 +1,18 @@
 // Teks bot (Spek 04). Kalimat yang dikunci spek tidak diubah.
 import { formatJam, formatTanggal, formatUang } from "@/lib/format";
 import type { Draf, EkstraksiV1, JenisDraf, PesananRingkas } from "@/lib/kontrak";
-import { samakan, terapkanPerubahan, type ItemPesanan, type MenuAktif } from "@/lib/periksa/perubahan";
-import type { PesananAktif } from "@/lib/periksa/sasaran";
+import { totalItemDraf, type ItemPesanan, type MenuAktif } from "@/lib/periksa/perubahan";
+import { saranJam, type HasilPeriksa } from "@/lib/periksa/periksa";
+import { ringkasSasaran, teksSaranSasaran, type PesananAktif } from "@/lib/periksa/sasaran";
+import { ringkasPerubahanDraf, tulisanPerubahan } from "@/lib/ui/data/perubahan-draf";
 
 export const TEKS_TOLAK = "Draf dibuang. Tidak ada yang disimpan.";
 export const TEKS_BUKAN_PESANAN =
   "CATHETEN hanya mencatat pesanan. Teruskan chat pesanan pelanggan ke sini, atau ketik HARI INI untuk jadwal dan WEB untuk tautan dasbor.";
 export const TEKS_BATAS_PEMAKAIAN = "Batas 60 pesan per jam tercapai. Coba lagi nanti.";
 export const TEKS_GAGAL_BACA = "Maaf, pesan belum berhasil dibaca. Coba kirim ulang.";
+export const TEKS_TANPA_PERUBAHAN = "Tidak ada yang berubah pada pesanan.";
+export const TEKS_FORMAT_PESAN = "Kirim teks, voice note, atau foto pesanan.";
 export const TEKS_HARI_INI_KOSONG = "Hari ini belum ada kiriman.";
 export const TEKS_JUDUL_TANYA = "Teruskan pesan berikut ke pelanggan:";
 export const teksUbah = (tautan: string) => `Buka tautan ini untuk membetulkan: ${tautan}`;
@@ -25,7 +29,7 @@ export const teksUbahSudahTersimpan = (tautan: string) => `Pesanan sudah tersimp
 const BATAS_KARTU = 1024;
 const JUDUL: Record<JenisDraf, string> = {
   pesanan_baru: "Pesanan baru",
-  ubah: "Ubah pesanan",
+  ubah: "Perubahan pesanan",
   batal: "Batalkan pesanan",
   info_bayar: "Pembayaran",
 };
@@ -49,6 +53,23 @@ function labelKolom(kolom: string): string | null {
   return null;
 }
 
+export function teksSasaranDraf(hasil: HasilPeriksa): string | null {
+  const { data, orderId, pilihanSasaran, saranSasaran, pemeriksaan } = hasil;
+  if (orderId || data.intent === "pesanan_baru") return null;
+  if (pilihanSasaran.length > 1) {
+    const tampil = pilihanSasaran.slice(0, 5).map((p) => `• ${ringkasSasaran(p, true).slice(0, 135)}`);
+    if (pilihanSasaran.length > tampil.length) tampil.push(`dan ${pilihanSasaran.length - tampil.length} lainnya`);
+    return ["Pesanan yang mana?", ...tampil, "Kirim ulang dengan tanggal pesanan lama atau sebut “yang jam …”."].join("\n");
+  }
+  const nama = data.pelanggan.nama;
+  if (!nama || pemeriksaan.some((p) => p.kolom === "pelanggan.nama" && !p.lulus)) {
+    return "Pesanan itu atas nama siapa? Kirim ulang perintah dengan nama pelanggan.";
+  }
+  const pesan = [`Tidak ada pesanan aktif atas nama ${nama}.`];
+  if (saranSasaran.length) pesan.push(teksSaranSasaran(saranSasaran));
+  return pesan.join("\n");
+}
+
 const PANJANG_KUTIPAN = 40;
 
 /** Kutipan bukti siap tampil: spasi dirapikan, tanda format WhatsApp dibuang, dipotong sekitar 40 karakter. */
@@ -67,17 +88,6 @@ function barisItemBukti(teks: string[], bukti: (string | null | undefined)[]): B
   return teks.map((satu, i) => {
     const kutipan = rapikanKutipan(bukti[i]);
     return { teks: satu, kutipan: i > 0 && kutipan === rapikanKutipan(bukti[i - 1]) ? null : kutipan };
-  });
-}
-
-/** Bukti untuk item hasil ubah: dari item pesan yang namanya cocok, atau satu-satunya item lama. */
-function buktiItemUbah(lama: ItemPesanan[], hasil: ItemPesanan[], ubah: EkstraksiV1["item"]) {
-  return hasil.map((h) => {
-    const cocok = ubah.filter((u) => {
-      const nama = u.menu ?? u.teks;
-      return nama ? samakan(nama) === samakan(h.namaMenu) : lama.length === 1 && samakan(lama[0].namaMenu) === samakan(h.namaMenu);
-    });
-    return cocok.at(-1)?.bukti ?? null;
   });
 }
 
@@ -117,17 +127,22 @@ export function teksKartu(masukan: {
   const namaTampil = `Atas nama: ${namaGagal ? "belum jelas" : data.pelanggan.nama ?? sasaran?.namaTampil ?? "belum disebut"}`;
   // Peringatan ganda menjadi baris paling atas; pemotongan hanya memangkas bagian bawah.
   const ganda = pemeriksaan.find((p) => p.kolom === "ganda" && !p.lulus);
+  const judul = jenis === "ubah" && sasaran ? `${JUDUL.ubah} ${sasaran.namaTampil}` : JUDUL[jenis];
+  const peringatan = pemeriksaan.filter((p) => !p.lulus && (p.kolom === "media" || p.kolom === "saran.nama" || p.kolom.startsWith("harga.")));
   const baris: Baris[] = [
     ...(ganda ? [polos(ganda.pesan)] : []),
-    polos(JUDUL[jenis]),
-    jenis === "pesanan_baru" && !namaGagal ? dengan(namaTampil, data.pelanggan.bukti) : polos(namaTampil),
+    polos(judul),
+    ...peringatan.map(({ pesan }) => polos(pesan)),
   ];
+  if (jenis !== "ubah" || !sasaran) {
+    baris.push(jenis === "pesanan_baru" && !namaGagal ? dengan(namaTampil, data.pelanggan.bukti) : polos(namaTampil));
+  }
   const itemPesan = barisItemBukti(
     data.item.map(
       (i) =>
         `${i.menu ?? i.teks ?? "menu ?"} x ${
           i.jumlah ?? (i.selisih ? `${i.selisih > 0 ? "+" : ""}${i.selisih}` : "?")
-        }`,
+        }${i.harga_satuan != null ? ` @ ${formatUang(i.harga_satuan)}` : ""}`,
     ),
     data.item.map((i) => i.bukti),
   );
@@ -140,25 +155,14 @@ export function teksKartu(masukan: {
   if (jenis === "pesanan_baru") {
     baris.push(...itemPesan, dengan(barisKirim(kirim.tanggal, kirim.jam, kirim.cara, kirim.bagian_hari), kirim.bukti));
     alamat();
+    const total = data.item.some((i) => i.harga_satuan != null) ? totalItemDraf(data.item, menu ?? []) : null;
+    if (total !== null) baris.push(polos(`Total: ${formatUang(total)}`));
     baris.push(barisBayar());
   } else if (jenis === "ubah" && sasaran) {
-    // Cara lama tidak ada di data sasaran, jadi baris "Lama" memakai label "Kirim". Baris "Lama" tanpa kutipan.
-    baris.push(
-      polos("Lama:"),
-      ...barisItem(sasaran.item).map(polos),
-      polos(barisKirim(sasaran.tanggalKirim, sasaran.jamKirim, null)),
-    );
-    const item = terapkanPerubahan(sasaran.item, data.item, menu);
-    baris.push(
-      polos("Baru:"),
-      ...(item.length ? barisItemBukti(barisItem(item), buktiItemUbah(sasaran.item, item, data.item)) : [polos("Tanpa item")]),
-      dengan(
-        barisKirim(kirim.tanggal ?? sasaran.tanggalKirim, kirim.jam ?? sasaran.jamKirim, kirim.cara, kirim.jam ? null : kirim.bagian_hari),
-        kirim.bukti,
-      ),
-    );
-    alamat();
-    if (bayar.status || bayar.nominal !== null) baris.push(barisBayar());
+    const ringkasan = ringkasPerubahanDraf(data, sasaran, menu ?? [], saranJam(kirim) ?? undefined);
+    const bukti = data.item.map((i) => [i.menu ?? i.teks, i.bukti] as const);
+    baris.push(...ringkasan.baris.map((b) => dengan(`${b.label}: ${tulisanPerubahan(b)}`, b.lama === b.baru ? null
+      : bukti.find(([nama]) => nama === b.label)?.[1] ?? (b.label === "Pembayaran" ? bayar.bukti : b.label === "Jam kirim" ? kirim.bukti : null))));
   } else if (jenis === "ubah") {
     // Sasaran belum ketemu: hanya nilai baru yang disebut.
     baris.push(polos("Baru:"), ...itemPesan);
@@ -178,7 +182,7 @@ export function teksKartu(masukan: {
     .filter((label) => label !== null);
   if (belumJelas.length) baris.push(polos(`Belum jelas: ${belumJelas.join(", ")}.`));
 
-  const penutup = pemeriksaan.some((p) => !p.lulus && p.kolom !== "ganda")
+  const penutup = belumJelas.length
     ? "Balas dengan jawabannya, atau ketuk tombol."
     : "Periksa, lalu ketuk tombol.";
   const susun = (pakaiKutipan: boolean) =>

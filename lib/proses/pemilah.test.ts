@@ -31,10 +31,10 @@ describe("pilahPesan", () => {
     },
   );
 
-  it("mengirim jawaban draf hanya untuk draf berpertanyaan yang berumur maksimal 30 menit", () => {
+  it("mengirim konteks draf selama maksimal 30 menit termasuk kartu tanpa pertanyaan", () => {
     const pesan = { tipe: "teks", isi: "hari ini jam 10" } as const;
     expect(pilahPesan(pesan, draf, sekarang)).toEqual({ jenis: "jawaban_draf", draftId: draf.id });
-    expect(pilahPesan(pesan, { ...draf, pertanyaan: [] }, sekarang)).toEqual({ jenis: "draf_baru" });
+    expect(pilahPesan(pesan, { ...draf, pertanyaan: [] }, sekarang)).toEqual({ jenis: "jawaban_draf", draftId: draf.id });
     expect(pilahPesan(pesan, draf, new Date(sekarang.getTime() + 1))).toEqual({ jenis: "draf_baru" });
   });
 
@@ -46,7 +46,7 @@ describe("pilahPesan", () => {
   it("memperlakukan keterangan media dan teks mirip ID tombol sebagai bahan draf", () => {
     expect(pilahPesan({ tipe: "foto", isi: "web" }, null, sekarang)).toEqual({ jenis: "draf_baru" });
     expect(pilahPesan({ tipe: "teks", isi: "tolak:draf-aktif" }, null, sekarang)).toEqual({ jenis: "draf_baru" });
-    expect(pilahPesan({ tipe: "tombol", isi: "tolak:" }, null, sekarang)).toEqual({ jenis: "draf_baru" });
+    expect(pilahPesan({ tipe: "tombol", isi: "tolak:" }, null, sekarang)).toEqual({ jenis: "jenis_tidak_didukung" });
   });
 
   it("jawaban pelanggan yang diteruskan pemilik masuk sebagai jawaban draf yang menanyakan alamat", () => {

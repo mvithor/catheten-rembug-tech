@@ -10,6 +10,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { HARIAN_MEMAKAI_CONTOH, tanggalDemo, kekuranganDraf, ubahDraf } from "@/lib/ui/data/harian";
+import { ringkasPerubahanDraf } from "@/lib/ui/data/perubahan-draf";
+import { cariMenu, samakan, terapkanPerubahan } from "@/lib/periksa/perubahan";
 import { judulKartuDraf, namaDitandai, namaTampilDraf, namaUntukKalimat } from "@/lib/ui/data/nama-draf";
 import { tanggalAcuanPesanan } from "@/lib/ui/data/pesanan";
 import { usePutusanDraf, type PutusanDraf } from "@/hooks/use-putusan-draf";
@@ -25,11 +27,16 @@ import { kelasIsian, kelasRagu, PilihanBayar, PilihanJam } from "./pilihan-cek";
 type IsianItem = { id: number; menuItemId: string; jumlah: string };
 
 function isianItem(draf: Draf, menu: Menu[]): IsianItem[] {
-  const item = draf.data.item.map((baris, id) => ({
-    id,
-    menuItemId: menu.find(({ nama }) => nama === baris.menu)?.id ?? "",
-    jumlah: baris.jumlah ? String(baris.jumlah) : "",
-  }));
+  const sasaran = draf.jenis === "ubah" ? draf.sasaran : null;
+  const hasilUbah = sasaran ? terapkanPerubahan(sasaran.item, draf.data.item, menu) : [];
+  const item = draf.data.item.map((baris, id) => {
+    const tunggal = sasaran?.item.length === 1 && !baris.menu && !baris.teks ? sasaran.item[0].namaMenu : null;
+    const pilihan = cariMenu(baris.menu ?? baris.teks ?? tunggal, menu);
+    const diusulkan = pilihan && hasilUbah.find((satu) => samakan(satu.namaMenu) === samakan(pilihan.nama));
+    const jumlah = baris.jumlah ?? (diusulkan ? diusulkan.jumlah : null);
+    return { id, menuItemId: pilihan?.id ?? "", jumlah: jumlah !== null ? String(jumlah) : "" };
+  });
+  if (sasaran) return item;
   return item.length > 0 ? item : [{ id: 0, menuItemId: "", jumlah: "" }];
 }
 
@@ -86,6 +93,7 @@ export function KartuKeputusan({ draf, menu, judul, deskripsi, posisi, selesai, 
   const [galat, setGalat] = useState("");
   const [konfirmasi, setKonfirmasi] = useState({ buka: false, pesan: [] as string[] });
   const [items, setItems] = useState(() => isianItem(draf, menu));
+  const [suntingUsulan, setSuntingUsulan] = useState(false);
 
   const adaPerubahan = itemDiubah || Object.keys(ubah).length > 0;
   if (draf !== drafTerakhir && !adaPerubahan && !menyimpan) {
@@ -94,6 +102,8 @@ export function KartuKeputusan({ draf, menu, judul, deskripsi, posisi, selesai, 
     setItems(isianItem(draf, menu));
   }
   const { data, saran } = asal;
+  const ringkasan = asal.jenis === "ubah" && asal.sasaran
+    ? ringkasPerubahanDraf(data, asal.sasaran, menu, saran.jamKirim) : null;
   const nama = ubah.namaPelanggan ?? data.pelanggan.nama ?? "";
   // Nama yang ditandai program tidak menjadi judul sampai pemilik membetulkannya.
   const namaBelumJelas = ubah.namaPelanggan === undefined && namaDitandai(asal.pemeriksaan);
@@ -106,18 +116,24 @@ export function KartuKeputusan({ draf, menu, judul, deskripsi, posisi, selesai, 
   const sasaranBatal = asal.sasaran?.status === "batal";
   const { sibuk, putuskan } = usePutusanDraf(draf.id, namaTampil, selesai, onUrungkan);
   const memuat = menyimpan || sibuk;
-  const tanggal = ubah.tanggalKirim ?? data.kirim.tanggal;
-  const jam = ubah.jamKirim ?? data.kirim.jam;
-  const cara = ubah.cara ?? data.kirim.cara;
-  const alamat = ubah.alamat ?? data.kirim.alamat ?? "";
+  const jadwalLama = ringkasan ? asal.sasaran : null;
+  const tanggal = ubah.tanggalKirim ?? data.kirim.tanggal ?? jadwalLama?.tanggalKirim ?? null;
+  const jam = ubah.jamKirim ?? data.kirim.jam ?? (data.kirim.bagian_hari ? null : jadwalLama?.jamKirim ?? null);
+  const cara = ubah.cara ?? data.kirim.cara ?? jadwalLama?.cara ?? null;
+  const alamat = ubah.alamat ?? data.kirim.alamat ?? jadwalLama?.alamat ?? "";
   const statusBayar = ubah.statusBayar ?? data.bayar.status;
   const nominal = ubah.nominal === undefined ? data.bayar.nominal : ubah.nominal;
   const itemsValid = items.length > 0 && items.every(({ jumlah, menuItemId }) => {
     const banyak = Number(jumlah);
     return menu.some(({ id }) => id === menuItemId) && Number.isSafeInteger(banyak) && banyak > 0;
   });
-  const totalItem = items.reduce((subtotal, { menuItemId, jumlah }) => subtotal + (menu.find(({ id }) => id === menuItemId)?.harga ?? 0) * Number(jumlah), 0);
-  const total = asal.jenis !== "pesanan_baru" && !itemDiubah && asal.sasaran ? asal.sasaran.total : totalItem;
+  const totalItem = items.reduce((subtotal, { id, menuItemId, jumlah }) => {
+    const menuTerpilih = menu.find((satu) => satu.id === menuItemId);
+    const itemLama = data.item[id];
+    const hargaKhusus = itemLama?.menu === menuTerpilih?.nama ? itemLama?.harga_satuan : null;
+    return subtotal + (hargaKhusus ?? menuTerpilih?.harga ?? 0) * Number(jumlah);
+  }, 0);
+  const total = !itemDiubah && asal.sasaran ? ringkasan?.total ?? asal.sasaran.total : totalItem;
   const dpValid = statusBayar !== "dp" || Boolean(nominal && nominal > 0 && (total === 0 || nominal < total));
   const kurangAsal = kekuranganDraf(asal);
   const isiKurang = (!itemsValid && (itemDiubah || kurangAsal.includes("item"))) || (asal.jenis === "pesanan_baru" && !tanggal);
@@ -195,7 +211,9 @@ export function KartuKeputusan({ draf, menu, judul, deskripsi, posisi, selesai, 
   return (
     <article aria-labelledby="judul-keputusan" className="min-w-0 pb-24 md:pb-0">
       <div className="md:mb-4 md:flex md:items-baseline md:justify-between md:gap-3">
-        <h2 id="judul-keputusan" className="sr-only text-card-title font-bold wrap-anywhere md:not-sr-only">{judulKartuDraf(judul, namaTampil, namaBelumJelas)}</h2>
+        <h2 id="judul-keputusan" className={cn("text-card-title font-bold wrap-anywhere", ringkasan ? "mb-3 md:mb-0" : "sr-only md:not-sr-only")}>
+          {ringkasan ? `Perubahan pesanan ${asal.sasaran?.namaTampil}` : judulKartuDraf(judul, namaTampil, namaBelumJelas)}
+        </h2>
         <span className="hidden shrink-0 text-caption text-muted-foreground md:block">{posisi}</span>
       </div>
       <PeringatanGanda pemeriksaan={asal.pemeriksaan} />
@@ -218,13 +236,33 @@ export function KartuKeputusan({ draf, menu, judul, deskripsi, posisi, selesai, 
               <SalinTeksTanya teksTanya={asal.teksTanya} />
             </div>
           )}
-          <fieldset disabled={memuat} className="grid min-w-0 grid-cols-2 gap-x-3 gap-y-5 md:gap-x-4">
+          {ringkasan && (
+            <>
+              <dl className="divide-y text-sm">
+                {ringkasan.baris.map(({ label, lama, baru }, indeks) => (
+                  <div key={`${label}-${indeks}`} className="grid min-w-0 gap-1 py-2 wrap-anywhere sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] sm:gap-4">
+                    <dt className="font-semibold">{label}</dt>
+                    <dd>{lama === baru
+                      ? <>{lama} <span className="text-muted-foreground">(tidak berubah)</span></>
+                      : <><span>{lama}</span>{" "}<span aria-hidden="true">→</span><span className="sr-only">menjadi</span>{" "}<strong>{baru}</strong></>}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+              <Button type="button" variant="secondary" className="my-4 h-touch md:h-9" aria-expanded={suntingUsulan}
+                aria-controls="isian-keputusan" onClick={() => setSuntingUsulan(!suntingUsulan)}>
+                {suntingUsulan ? "Tutup isian" : "Ubah usulan"}
+              </Button>
+            </>
+          )}
+          <fieldset id="isian-keputusan" disabled={memuat} hidden={Boolean(ringkasan && !suntingUsulan)}
+            className={cn("grid min-w-0 grid-cols-2 gap-x-3 gap-y-5 md:gap-x-4", ringkasan && !suntingUsulan && "hidden")}>
             <legend className="sr-only">Kolom pesanan</legend>
-            <Kolom id="nama-cek" label="Nama pelanggan" ragu={raguNama} bukti={ubah.namaPelanggan === undefined ? data.pelanggan.bukti : null} className="order-1 col-span-2 md:col-span-1">
+            {!ringkasan && <Kolom id="nama-cek" label="Nama pelanggan" ragu={raguNama} bukti={ubah.namaPelanggan === undefined ? data.pelanggan.bukti : null} className="order-1 col-span-2 md:col-span-1">
               <Input id="nama-cek" className={cn(kelasIsian, raguNama && kelasRagu)} value={nama}
                 aria-describedby={raguNama ? "nama-cek-ragu" : undefined}
                 onChange={(event) => kolomDiubah({ namaPelanggan: event.target.value })} />
-            </Kolom>
+            </Kolom>}
             {items.map((item, indeks) => {
               const pilihan = menu.find(({ id }) => id === item.menuItemId);
               const raguMenu = !itemDiubah ? raguPada(asal, "item") ?? raguPada(asal, "item." + indeks + ".menu") : undefined;
@@ -248,10 +286,13 @@ export function KartuKeputusan({ draf, menu, judul, deskripsi, posisi, selesai, 
                       <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-caption text-muted-foreground">{pilihan?.satuan ?? "box"}</span>
                     </div>
                     {!itemDiubah && <KutipanIsian bukti={data.item[item.id]?.bukti} />}
+                    {data.item[item.id]?.menu === pilihan?.nama && data.item[item.id]?.harga_satuan != null && (
+                      <p className="text-caption">Harga satuan {formatUang(data.item[item.id].harga_satuan!)}</p>
+                    )}
                     {items.length > 1 && (
                       <Button variant="ghost" type="button" className="h-touch justify-self-start px-1 text-gagal md:h-9"
                         onClick={() => itemBerubah(items.filter(({ id }) => id !== item.id))}>
-                        <X aria-hidden="true" /> Hapus menu
+                        <X aria-hidden="true" /> {ringkasan ? "Hapus usulan menu" : "Hapus menu"}
                       </Button>
                     )}
                   </Kolom>
@@ -287,9 +328,10 @@ export function KartuKeputusan({ draf, menu, judul, deskripsi, posisi, selesai, 
               </Kolom>
             )}
             {!kirimDiubah && <KutipanIsian bukti={data.kirim.bukti} className="order-6 col-span-2 -mt-3" />}
-            <Kolom id="bayar-cek" label="Pembayaran" ragu={raguBayar} bukti={bayarDiubah ? null : data.bayar.bukti} className="order-7 col-span-2 md:col-span-1">
+            <Kolom id="bayar-cek" label={ringkasan ? "Usulan pembayaran" : "Pembayaran"} ragu={raguBayar} bukti={bayarDiubah ? null : data.bayar.bukti} className="order-7 col-span-2 md:col-span-1">
               <PilihanBayar id="bayar-cek" bayar={statusBayar} nominal={nominal} total={total} ragu={Boolean(raguBayar)}
-                petunjuk={bayarPetunjuk} onChange={(statusBayar, nominal) => kolomDiubah({ statusBayar, nominal })} />
+                tanpaStatus={ringkasan ? "Tidak berubah" : undefined} petunjuk={bayarPetunjuk}
+                onChange={(statusBayar, nominal) => kolomDiubah({ statusBayar, nominal })} />
             </Kolom>
             {statusBayar === "dp" && nominal !== null && (
               <div className="order-7 col-span-2 self-center md:col-span-1">

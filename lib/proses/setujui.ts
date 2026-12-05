@@ -5,10 +5,12 @@ import { getDb, kueriAkun } from "@/lib/db";
 import { ambilMenuDraf, ambilPesanDraf, sumberDraf, teksPesanDraf } from "@/lib/layanan/konteks-draf";
 import { teksTotalKurang } from "@/lib/layanan/pesanan";
 import { hitungBayar } from "@/lib/layanan/pesanan-ringkas";
+import { TEKS_TANPA_PERUBAHAN } from "@/lib/wa/teks";
 import {
   cariMenu, samakan, saranJam, syaratSetujui, tanggalJakarta, tanyaSebelumSetujui, terapkanPerubahan, totalItem,
   type MenuAktif,
 } from "@/lib/periksa";
+import { itemSama } from "@/lib/periksa/perubahan";
 
 type HasilPutusan =
   | { status: "disetujui"; orderId: string; balas: boolean }
@@ -43,11 +45,11 @@ const TEKS_ITEM_KOSONG = "Perubahan ini menghapus semua menu, jadi tidak disimpa
 const belumLengkap = (pesan: string): HasilPutusan => ({ status: "belum_lengkap", pesan });
 
 /** Lunas berarti bayar penuh sebesar sisa; nominal diabaikan. */
-function jumlahPembayaran(data: EkstraksiV1, sisa: number) {
+function jumlahPembayaran(data: EkstraksiV1, sisa: number, dibayar = 0) {
   if (data.bayar.status === "belum_bayar") return 0;
   if (data.bayar.status === "lunas") return sisa;
   if (data.bayar.nominal !== null && (data.intent === "info_bayar" || data.bayar.status === "dp")) {
-    return data.bayar.nominal;
+    return data.bayar.kumulatif && data.intent === "ubah" ? Math.max(data.bayar.nominal - dibayar, 0) : data.bayar.nominal;
   }
   return 0;
 }
@@ -97,7 +99,8 @@ async function buatPesanan(konteks: Konteks): Promise<Perubahan | HasilPutusan> 
     const namaMenu = satu.menu ?? satu.teks;
     if (!namaMenu || !satu.jumlah) return [];
     const cocok = cariMenu(namaMenu, menu);
-    return [{ menuItemId: cocok?.id ?? null, namaMenu: cocok?.nama ?? namaMenu, jumlah: satu.jumlah, hargaSatuan: cocok?.harga ?? 0 }];
+    return [{ menuItemId: cocok?.id ?? null, namaMenu: cocok?.nama ?? namaMenu, jumlah: satu.jumlah,
+      hargaSatuan: satu.harga_satuan ?? cocok?.harga ?? 0 }];
   });
   const total = totalItem(item);
   const jumlah = jumlahPembayaran(draf.data, total);
@@ -149,7 +152,7 @@ async function ubahPesanan(konteks: Konteks, pesanan: Attributes<Order>): Promis
   };
 
   function ganti<K extends keyof Attributes<Order>>(kolom: K, nilai: Attributes<Order>[K] | null) {
-    if (nilai === null || nilai === pesanan[kolom]) return;
+    if (nilai === null || nilai === pesanan[kolom] || (kolom === "jamKirim" && nilai === pesanan.jamKirim?.slice(0, 5))) return;
     sebelum[kolom] = pesanan[kolom];
     sesudah[kolom] = nilai;
     ubah[kolom] = nilai;
@@ -169,14 +172,13 @@ async function ubahPesanan(konteks: Konteks, pesanan: Attributes<Order>): Promis
       const idMenu = new Map(lama.map(({ namaMenu, menuItemId }) => [samakan(namaMenu), menuItemId]));
       item = terapkanPerubahan(lama, draf.data.item, menu).map((satu) => ({
         ...satu,
-        menuItemId: idMenu.get(samakan(satu.namaMenu)) ?? cariMenu(satu.namaMenu, menu)?.id ?? null,
+        menuItemId: idMenu.has(samakan(satu.namaMenu)) ? idMenu.get(samakan(satu.namaMenu))! : cariMenu(satu.namaMenu, menu)?.id ?? null,
       }));
       const total = totalItem(item);
       if (!item.length) return belumLengkap(TEKS_ITEM_KOSONG);
       if (!jumlahSah(item, total)) return belumLengkap("Periksa jumlah dan total pesanan.");
       if (total < await ambilDibayar()) return belumLengkap(teksTotalKurang(total, await ambilDibayar()));
-      if (JSON.stringify(item) === JSON.stringify(lama.map(({ namaMenu, jumlah, hargaSatuan, menuItemId }) =>
-        ({ namaMenu, jumlah, hargaSatuan, menuItemId })))) {
+      if (itemSama(item, lama)) {
         item = undefined;
       } else {
         sebelum.item = lama;
@@ -192,7 +194,7 @@ async function ubahPesanan(konteks: Konteks, pesanan: Attributes<Order>): Promis
   if (draf.jenis === "info_bayar" || (draf.jenis === "ubah" && (draf.data.bayar.status || draf.data.bayar.nominal !== null))) {
     const dibayar = await ambilDibayar();
     const { sisa } = hitungBayar(ubah.total ?? pesanan.total, dibayar);
-    jumlah = jumlahPembayaran(draf.data, sisa);
+    jumlah = jumlahPembayaran(draf.data, sisa, dibayar);
     if (jumlah > sisa || jumlah < 0 || (draf.jenis === "info_bayar" && jumlah === 0)) {
       return belumLengkap("Periksa nominal dan sisa pembayaran.");
     }
@@ -202,7 +204,7 @@ async function ubahPesanan(konteks: Konteks, pesanan: Attributes<Order>): Promis
     }
   }
   if (draf.jenis === "ubah" && Object.keys(sesudah).length === 0) {
-    return belumLengkap("Isi perubahan yang ingin disimpan.");
+    return belumLengkap(TEKS_TANPA_PERUBAHAN);
   }
 
   if (Object.keys(ubah).length) await kueri.pesanan.update(ubah, { where: { id: orderId }, transaction });

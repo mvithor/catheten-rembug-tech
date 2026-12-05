@@ -1,16 +1,14 @@
 // Peringatan pesanan ganda (program, bukan AI). Fungsi murni.
 import { formatTanggal } from "@/lib/format";
-import type { EkstraksiV1 } from "@/lib/kontrak";
-import { rapikan, tanpaSapaan, type PesananAktif } from "./sasaran";
+import type { Draf, EkstraksiV1 } from "@/lib/kontrak";
+import { namaCocok, namaDalamBukti, rapikan, tanpaSapaan, type PesananAktif } from "./sasaran";
 
-export type DrafMenunggu = { id: string; data: EkstraksiV1 };
+export type DrafMenunggu = { id: string; data: EkstraksiV1; pemeriksaan?: Draf["pemeriksaan"] };
 
 type Calon = { nama: string[]; tanggal: string | null; item: { menu: string | null; jumlah: number | null }[] };
 
-const namaSama = (a: string[], b: string[]) => {
-  const inti = new Set(a.map(tanpaSapaan).filter(Boolean));
-  return b.some((n) => inti.has(tanpaSapaan(n)));
-};
+const namaTerisi = (daftar: (string | null)[]) => daftar.filter((nama): nama is string =>
+  Boolean(nama && tanpaSapaan(nama) && rapikan(nama) !== "tanpa nama"));
 
 /** Kunci himpunan menu dan jumlah; null bila ada item yang belum jelas. */
 function kunciItem(item: Calon["item"]): string | null {
@@ -24,13 +22,15 @@ const itemSama = (a: Calon, b: Calon) => {
 };
 
 /**
- * Tanggal sama: nama cocok ATAU menu dan jumlah sama.
+ * Tanggal sama: nama cocok, atau menu dan jumlah sama bila ada nama yang kosong.
  * Salah satu tanggal kosong: nama cocok DAN menu dan jumlah sama.
  * Kedua tanggal terisi dan berbeda: bukan ganda.
  */
 const mirip = (a: Calon, b: Calon) => {
-  if (a.tanggal && b.tanggal) return a.tanggal === b.tanggal && (namaSama(a.nama, b.nama) || itemSama(a, b));
-  return namaSama(a.nama, b.nama) && itemSama(a, b);
+  const namaKosong = !a.nama.length || !b.nama.length;
+  if (!namaKosong && !a.nama.some((nama) => namaCocok(nama, b.nama))) return false;
+  if (a.tanggal && b.tanggal) return a.tanggal === b.tanggal && (!namaKosong || itemSama(a, b));
+  return !namaKosong && itemSama(a, b);
 };
 
 const tulisItem = (item: Calon["item"]) => item.map((i) => `${i.menu ?? "menu ?"} ${i.jumlah ?? "?"}`).join(" + ");
@@ -45,13 +45,13 @@ export function cariGanda(masukan: {
   const { data, pesananAktif, drafMenunggu = [], drafId } = masukan;
   if (data.intent !== "pesanan_baru") return null;
   const ini: Calon = {
-    nama: data.pelanggan.nama ? [data.pelanggan.nama] : [],
+    nama: namaTerisi([data.pelanggan.nama]),
     tanggal: data.kirim.tanggal,
     item: data.item.map((i) => ({ menu: i.menu ?? i.teks, jumlah: i.jumlah })),
   };
 
   const aktif = pesananAktif.find((p) => mirip(ini, {
-    nama: [p.namaTampil, ...(p.namaLain ?? [])],
+    nama: namaTerisi([p.namaTampil, ...(p.namaLain ?? [])]),
     tanggal: p.tanggalKirim,
     item: p.item.map((i) => ({ menu: i.namaMenu, jumlah: i.jumlah })),
   }));
@@ -62,8 +62,11 @@ export function cariGanda(masukan: {
 
   for (const draf of drafMenunggu) {
     if (draf.id === drafId || draf.data.intent !== "pesanan_baru") continue;
+    if (draf.pemeriksaan?.some(({ kolom, lulus }) => kolom === "pelanggan.nama" && !lulus)
+      || draf.data.ragu.some(({ kolom }) => kolom === "pelanggan.nama")) continue;
+    const { nama, bukti } = draf.data.pelanggan;
     const lain: Calon = {
-      nama: draf.data.pelanggan.nama ? [draf.data.pelanggan.nama] : [],
+      nama: namaTerisi([nama && bukti ? namaDalamBukti(nama, bukti) ?? nama : nama]),
       tanggal: draf.data.kirim.tanggal,
       item: draf.data.item.map((i) => ({ menu: i.menu ?? i.teks, jumlah: i.jumlah })),
     };
