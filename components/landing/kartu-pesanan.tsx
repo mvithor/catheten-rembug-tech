@@ -49,7 +49,8 @@ export function KartuPesanan({ kartu, modeAnimasi, kunciAnimasi, heroKontrol }: 
 
           <span
             className={[
-              "hero-badge-status inline-flex items-center rounded-md bg-[#FFF4D6] px-2.5 py-1 text-[13px] font-semibold text-[#8A5300] transition-all duration-300",
+              "hero-badge-status inline-flex items-center rounded-md bg-[#FFF4D6] px-2.5 py-1 text-[13px] font-semibold text-[#8A5300] transition-all ease-out",
+              sedangPudar ? "duration-[600ms]" : "duration-300",
               lencanaAktif ? "scale-100 opacity-100" : "scale-95 opacity-0",
             ].join(" ")}
           >
@@ -61,6 +62,7 @@ export function KartuPesanan({ kartu, modeAnimasi, kunciAnimasi, heroKontrol }: 
         <dl className="divide-y divide-[#ECE6D0]">
           {kartu.baris.map((item, idx) => {
             const terisi = kurangiGerak || (idx < jumlahBarisTerisi && !sedangPudar);
+            const tampilkanKerangka = !kurangiGerak && !terisi && !sedangPudar;
             const sorotKuning = Boolean(item.perluDicek) && terisi;
             const lebarKerangka = LEBAR_KERANGKA[idx % LEBAR_KERANGKA.length];
 
@@ -70,7 +72,10 @@ export function KartuPesanan({ kartu, modeAnimasi, kunciAnimasi, heroKontrol }: 
                 ref={(el) => daftarRefBaris?.(el, idx)}
                 className={[
                   item.perluDicek
-                    ? "hero-baris-ragu my-1 rounded-xl border-b-0 px-3 py-2.5 transition-colors duration-300"
+                    ? [
+                        "hero-baris-ragu my-1 rounded-xl border-b-0 px-3 py-2.5 transition-colors ease-out",
+                        sedangPudar ? "duration-[600ms]" : "duration-300",
+                      ].join(" ")
                     : "px-3 py-2.5",
                   sorotKuning ? "bg-[#FFF4D6]" : "bg-transparent",
                   "flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-4",
@@ -94,8 +99,8 @@ export function KartuPesanan({ kartu, modeAnimasi, kunciAnimasi, heroKontrol }: 
                   {/* Kerangka saat baris belum terisi */}
                   <span
                     className={[
-                      "hero-kerangka col-start-1 row-start-1 flex flex-wrap items-center justify-between gap-2 transition-opacity",
-                      terisi ? "opacity-0 duration-100" : "opacity-100 delay-150 duration-200",
+                      "hero-kerangka col-start-1 row-start-1 flex flex-wrap items-center justify-between gap-2 transition-opacity ease-out",
+                      tampilkanKerangka ? "opacity-100 duration-300" : "opacity-0 duration-150",
                     ].join(" ")}
                   >
                     <span className={`block h-4 ${lebarKerangka} max-w-full rounded-md bg-[#ECE6D0]`} />
@@ -107,8 +112,10 @@ export function KartuPesanan({ kartu, modeAnimasi, kunciAnimasi, heroKontrol }: 
                     className={[
                       "hero-isi-baris col-start-1 row-start-1 flex flex-wrap items-center justify-between gap-2 transition-all ease-out",
                       terisi
-                        ? "translate-y-0 opacity-100 delay-75 duration-250"
-                        : "translate-y-1 opacity-0 duration-200",
+                        ? "translate-y-0 opacity-100 duration-[250ms]"
+                        : sedangPudar
+                          ? "translate-y-0 opacity-0 duration-[600ms]"
+                          : "translate-y-1 opacity-0 duration-[250ms]",
                     ].join(" ")}
                   >
                     <span>{item.nilai}</span>
@@ -129,7 +136,8 @@ export function KartuPesanan({ kartu, modeAnimasi, kunciAnimasi, heroKontrol }: 
         <div className="mt-4 grid grid-cols-2 gap-2 sm:flex sm:items-center">
           <span
             className={[
-              "hero-tombol-setujui col-span-2 inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-[10px] px-4 text-[15px] font-semibold transition-all duration-300",
+              "hero-tombol-setujui col-span-2 inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-[10px] px-4 text-[15px] font-semibold transition-all ease-out",
+              sedangPudar ? "duration-[600ms]" : "duration-300",
               tombolNyala ? "bg-[#4F5A3A] text-white opacity-100" : "bg-[#E2E6D7] text-[#585D4B] opacity-75",
             ].join(" ")}
           >
@@ -138,7 +146,8 @@ export function KartuPesanan({ kartu, modeAnimasi, kunciAnimasi, heroKontrol }: 
           </span>
           <span
             className={[
-              "hero-tombol-sekunder inline-flex min-h-11 items-center justify-center rounded-[10px] bg-[#F6F0D7] px-4 text-[15px] font-semibold transition-all duration-300",
+              "hero-tombol-sekunder inline-flex min-h-11 items-center justify-center rounded-[10px] bg-[#F6F0D7] px-4 text-[15px] font-semibold transition-all ease-out",
+              sedangPudar ? "duration-[600ms]" : "duration-300",
               tombolNyala ? "text-[#252A1C] opacity-100" : "text-[#585D4B] opacity-45",
             ].join(" ")}
           >
@@ -146,7 +155,8 @@ export function KartuPesanan({ kartu, modeAnimasi, kunciAnimasi, heroKontrol }: 
           </span>
           <span
             className={[
-              "hero-tombol-sekunder inline-flex min-h-11 items-center justify-center rounded-[10px] bg-[#FDE8E6] px-4 text-[15px] font-semibold text-[#B42318] transition-all duration-300",
+              "hero-tombol-sekunder inline-flex min-h-11 items-center justify-center rounded-[10px] bg-[#FDE8E6] px-4 text-[15px] font-semibold text-[#B42318] transition-all ease-out",
+              sedangPudar ? "duration-[600ms]" : "duration-300",
               tombolNyala ? "opacity-100" : "opacity-45",
             ].join(" ")}
           >
