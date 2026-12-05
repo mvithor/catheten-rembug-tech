@@ -35,11 +35,20 @@ describe("proxy", () => {
     const tanpaSesi = proxy(minta("/"));
     expect(tanpaSesi.status).toBe(200);
     expect(tanpaSesi.headers.get("location")).toBeNull();
-    expect(ditulisUlangKe(tanpaSesi)).toBe("https://contoh.example/beranda");
+    expect(ditulisUlangKe(tanpaSesi)).toBe("http://contoh.example/beranda");
 
     const setelahKeluar = proxy(minta("/", ""));
     expect(setelahKeluar.status).toBe(200);
-    expect(ditulisUlangKe(setelahKeluar)).toBe("https://contoh.example/beranda");
+    expect(ditulisUlangKe(setelahKeluar)).toBe("http://contoh.example/beranda");
+
+    const denganHeaderProxy = proxy(
+      new NextRequest("http://localhost:3100/", {
+        headers: { "x-forwarded-proto": "https", host: "catheten.abseninaja.com" },
+      }),
+    );
+    expect(denganHeaderProxy.status).toBe(200);
+    expect(denganHeaderProxy.headers.get("location")).toBeNull();
+    expect(ditulisUlangKe(denganHeaderProxy)).toBe("http://localhost:3100/beranda");
 
     const token = buatTokenSesi("akun-a");
     const denganSesi = proxy(minta("/", token));
