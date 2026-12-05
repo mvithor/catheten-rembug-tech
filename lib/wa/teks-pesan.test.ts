@@ -44,9 +44,7 @@ describe("kartu", () => {
       "*PERLU DICEK · Pesanan baru*
 
       *Desi*
-
       Paket A × *10 box*
-
       Ambil sendiri, *Minggu, 6 Des*
 
       Total *Rp350.000* · belum bayar
@@ -73,12 +71,10 @@ describe("kartu", () => {
       _Tanggal dan jumlah dari pesan suara, cek ulang._
 
       *Bu Rina*
-
       Paket A × *20 box*
       _dari: "paket a 20"_
       Nasi Liwet × *10 box* · Rp30.000
       _dari: "10 nasi liwet 30rb"_
-
       Diantar, *Minggu, 6 Des*, jam *11.00*
       _dari: "minggu jam 11 ke jl mawar 5"_
       Jl. Mawar 5
@@ -118,9 +114,7 @@ describe("kartu", () => {
         "*PERUBAHAN · Batalkan pesanan*
 
         *Bu Rina* · *Minggu, 6 Des*
-
         Paket A × *20 box* · Rp700.000
-
         Sudah DP *Rp300.000*
 
         Setelah disetujui, pesanan keluar dari daftar masak dan tagihan.
@@ -135,7 +129,6 @@ describe("kartu", () => {
       "*PERUBAHAN · Pembayaran*
 
       *Bu Rina* · *Minggu, 6 Des*
-
       Bayar *Rp400.000*
       Sisa: ~Rp400.000~ → *Rp0, lunas*
 
@@ -215,13 +208,11 @@ describe("kartu", () => {
       _Tanggal, jumlah, dan nominal dari pesan suara, cek ulang._
 
       *Bu Rina Wulandari Kusumawardani*
-
       Nasi Kotak Spesial Nomor 1 × *100 box* · Rp30.000
       Nasi Kotak Spesial Nomor 2 × *101 box* · Rp30.001
       Nasi Kotak Spesial Nomor 3 × *102 box* · Rp30.002
       Nasi Kotak Spesial Nomor 4 × *103 box* · Rp30.003
       Nasi Kotak Spesial Nomor 5 × *104 box* · Rp30.004
-
       Diantar, *Minggu, 6 Des*, jam *11.00*
       Jl. Mawar Merah Putih Nomor 5 RT 2 RW 3, Sleman
 
