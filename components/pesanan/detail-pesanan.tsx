@@ -202,7 +202,7 @@ function Isi({ pesanan }: { pesanan: PesananDetail }) {
 
       <div className="fixed inset-x-0 bottom-(--bottom-bar-height) z-30 flex gap-3 border-t bg-card px-5 py-3 md:hidden">
         <TombolTagihan pesanan={pesanan} label="Salin tagihan" className="min-w-0 flex-1" />
-        <TombolSegera className="min-w-0 flex-1 gap-1.5 px-2">{ubah}</TombolSegera>
+        <TombolSegera className="min-w-0 flex-1 flex-col gap-0.5 px-2">Ubah pesanan</TombolSegera>
       </div>
     </div>
   );
