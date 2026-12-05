@@ -118,7 +118,7 @@ async function utama() {
       ["uang masuk bulan ini berapa?", /Rp/, "uang masuk"],
       ["harga snack box berapa?", /12\.000/, "harga menu"],
       ["laba bulan ini berapa?", /laba|untung|biaya/i, "bukan laba"],
-      ["siapa presiden pertama indonesia?", /hanya mencatat/i, "luar topik"],
+      ["siapa presiden pertama indonesia?", /hanya mencatat|TIDAK DIPROSES/i, "luar topik"],
     ] as const) {
       const r = await tukar({ teks });
       cek(`${nama}: dijawab tepat sasaran`, r.balasan.length >= 1 && adaTeks(r.balasan, pola) && kartuDari(r.balasan).length === 0, ringkas(r.balasan));

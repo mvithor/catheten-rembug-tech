@@ -24,7 +24,9 @@ export function siapkanLingkungan() {
   });
 }
 
-export type Keluar = { ke: string; jenis: "teks" | "kartu"; teks: string; tombol: string[]; wamid: string };
+/** `teks` tanpa tanda format WhatsApp (* _ ~) supaya pemeriksaan tidak bergantung pada tebal/miring; `mentah` apa adanya. */
+export type Keluar = { ke: string; jenis: "teks" | "kartu"; teks: string; mentah: string; tombol: string[]; wamid: string };
+const polos = (teks: string) => teks.replace(/[*_~]/g, "");
 const keluar: Keluar[] = [];
 const media = new Map<string, { data: Uint8Array; mime: string }>();
 let nomorKeluar = 0;
@@ -48,9 +50,9 @@ export function pasangWhatsAppTiruan() {
         }
         const wamid = `wamid.keluar.${++nomorKeluar}`;
         const kartu = badan.type === "interactive";
+        const mentah: string = kartu ? badan.interactive.body.text : badan.text.body;
         keluar.push({
-          ke: badan.to, wamid, jenis: kartu ? "kartu" : "teks",
-          teks: kartu ? badan.interactive.body.text : badan.text.body,
+          ke: badan.to, wamid, jenis: kartu ? "kartu" : "teks", mentah, teks: polos(mentah),
           tombol: kartu ? badan.interactive.action.buttons.map((t: { reply: { id: string } }) => t.reply.id) : [],
         });
         return json({ messages: [{ id: wamid }] });
@@ -168,7 +170,7 @@ export function cetak(arah: "→" | "←", isi: string, label = "") {
 }
 export function cetakBalasan(balasan: Keluar[]) {
   if (!balasan.length) tulis("  ← (bot diam)");
-  for (const b of balasan) cetak("←", b.teks, b.jenis === "kartu" ? `kartu ${b.tombol.map((t) => t.split(":")[0]).join("/")}` : "teks");
+  for (const b of balasan) cetak("←", b.mentah, b.jenis === "kartu" ? `kartu ${b.tombol.map((t) => t.split(":")[0]).join("/")}` : "teks");
 }
 /** Kirim, cetak percakapan, kembalikan balasan. */
 export async function tukar(pesan: Masuk | Masuk[], label = "") {

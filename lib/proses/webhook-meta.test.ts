@@ -1,3 +1,4 @@
+import { TEKS_FORMAT_PESAN } from "@/lib/wa/teks";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PesanWa } from "@/lib/wa/payload";
 import { penanganWhatsApp } from "./penangan-whatsapp";
@@ -63,7 +64,7 @@ describe("webhook Meta", () => {
         pesan: [{ ...pesan, id: eventId, eventId, waMessageId: pesan.wamid, diterimaPada, percobaan: 1 }],
       }, rute);
     }
-    expect(kirimTeks.mock.calls).toEqual(jenis.map((tipe) => ["628000000001", "Kirim teks, voice note, atau foto pesanan.",
+    expect(kirimTeks.mock.calls).toEqual(jenis.map((tipe) => ["628000000001", TEKS_FORMAT_PESAN,
       `format-pesan:wamid.${tipe}.pn-kita`]));
     cariAkun.mockResolvedValue(null);
     await terimaWebhookMeta(body("pn-kita", "sticker"), new Headers());

@@ -25,7 +25,7 @@ it("menandai satuan di pesanan baru dan menyasar menu tunggal pada revisi jumlah
   }));
   expect(baru.data.item[0]).toMatchObject({ menu: null, teks: null, jumlah: 50 });
   expect(baru.pemeriksaan).toContainEqual({ kolom: "item.0.menu", lulus: false, pesan: "Menu belum disebut." });
-  expect(teksKartu({ ...baru, jenis: "pesanan_baru", menu: MENU })).toContain("Belum jelas: menu");
+  expect(teksKartu({ ...baru, jenis: "pesanan_baru", menu: MENU })).toContain("*Belum jelas*\n1. Menu yang mana?");
   const ubah = periksaUji("Bu Rina revisi jadi 35 porsi", ekstraksi({ intent: "ubah", pelanggan: nama("Bu Rina"),
     item: [item({ teks: "35 porsi", jumlah: 35, bukti: "35 porsi" })],
   }));
@@ -72,10 +72,11 @@ it("U4 kartu WhatsApp menunjukkan nilai lama dan perubahan tanpa kolom kosong", 
     intent: "ubah", pelanggan: nama("Bu Rina"), item: [jumlah(25)],
   }));
   const kartu = teksKartu({ ...hasil, jenis: "ubah", sasaran: rina, menu: MENU });
-  for (const baris of ["Perubahan pesanan Bu Rina", "Paket A: 20 → 25", "10.00 (tidak berubah)",
-    "Kirim (tidak berubah)", "Jl. Contoh (tidak berubah)", "DP Rp500.000 (tidak berubah)"]) {
+  // Hanya yang berubah; sisanya diringkas satu baris.
+  for (const baris of ["*PERUBAHAN · Bu Rina*", "Paket A: ~20~ → *25 box*", "Yang lain tetap."]) {
     expect(kartu).toContain(baris);
   }
+  for (const baris of ["(tidak berubah)", "Jl. Contoh", "DP Rp500.000"]) expect(kartu).not.toContain(baris);
 });
 
 it("U5 perintah dengan nama tanpa sasaran mendapat penjelasan tanpa kartu", () => {

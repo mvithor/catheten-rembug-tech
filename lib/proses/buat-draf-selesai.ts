@@ -6,15 +6,25 @@ import { ambilSasaranDraf, HARI_MUNDUR_SELESAI, tanggalMundur } from "@/lib/laya
 import {
   bedaSapaan, namaCocok, namaDalamBukti, rapikan, ringkasSasaran, saranSasaran, teksSaranSasaran, type PesananAktif,
 } from "@/lib/periksa/sasaran";
+import { baris, bersih, judulPesan, miring, poin, susunBlok, tebal } from "@/lib/wa/format-wa";
+import { tidakDiproses } from "@/lib/wa/teks-hasil";
 import { hariDari, hariDisebut, tanggalAngkaDisebut, tanggalCocok, tanggalJakarta } from "@/lib/periksa/tanggal";
 
 const CONTOH = "misalnya “pesanan Bu Rina sudah diantar”";
-export const TEKS_SELESAI_TANPA_NAMA = `Pesanan siapa yang sudah selesai? Kirim dengan nama pelanggan, ${CONTOH}.`;
+export const TEKS_SELESAI_TANPA_NAMA = susunBlok(
+  judulPesan("PERLU JAWABAN", "Nama"), "Pesanan siapa yang sudah selesai?", miring(`Kirim dengan nama pelanggan, ${CONTOH}.`),
+);
 export const TEKS_SELESAI_SATU_PER_SATU = `Tandai satu per satu dengan nama pelanggan, ${CONTOH}.`;
-export const TEKS_SELESAI_NAMA_BELUM_JELAS = "Pesanan itu atas nama siapa? Kirim ulang dengan nama pelanggan.";
-export const TEKS_SELESAI_MENDATANG =
-  "Pesanan dengan tanggal kirim yang belum tiba belum bisa ditandai selesai. Tandai setelah pesanan diantar atau diambil.";
-export const TEKS_SELESAI_TIDAK_JELAS = "Maksudnya pesanan sudah diantar atau diambil? Tulis misalnya: pesanan Bu Rina sudah diantar.";
+export const TEKS_SELESAI_NAMA_BELUM_JELAS = susunBlok(
+  judulPesan("PERLU JAWABAN", "Nama"), "Pesanan itu atas nama siapa?", miring("Kirim ulang dengan nama pelanggan."),
+);
+export const TEKS_SELESAI_MENDATANG = tidakDiproses(
+  "Belum waktunya", "Pesanan dengan tanggal kirim yang belum tiba belum bisa ditandai selesai.",
+  "Tandai setelah pesanan diantar atau diambil.",
+);
+export const TEKS_SELESAI_TIDAK_JELAS = susunBlok(
+  judulPesan("PERLU JAWABAN", "Selesai"), "Maksudnya pesanan sudah diantar atau diambil?", miring("Tulis misalnya: pesanan Bu Rina sudah diantar."),
+);
 
 // Isyarat serah terima. Tanpa isyarat ini (mis. "selesai dimasak", "sudah transfer") tidak ada kartu selesai.
 const ISYARAT_SERAH = /\b(?:di)?(?:antar|anter|kirim|ambil|jemput)(?:kan|nya)?\b|\b(?:terkirim|diterima)\b|\b(?:sampai|sampe|nyampe|tekan)\b/i;
@@ -39,9 +49,9 @@ export type HasilSelesai =
 const namaPesanan = (p: PesananAktif) => [p.namaTampil, ...(p.namaLain ?? [])];
 
 function daftarPilihan(judul: string, calon: PesananAktif[], penutup: string) {
-  const tampil = calon.slice(0, MAKS_DAFTAR).map((p) => `• ${ringkasSasaran(p, true).slice(0, 135)}`);
+  const tampil = calon.slice(0, MAKS_DAFTAR).map((p) => poin(ringkasSasaran(p, true).slice(0, 135)));
   if (calon.length > tampil.length) tampil.push(`dan ${calon.length - tampil.length} lainnya`);
-  return [judul, ...tampil, penutup].join("\n");
+  return susunBlok(baris(judulPesan("PERLU JAWABAN", "Pesanan yang mana"), judul), baris(...tampil), miring(penutup));
 }
 
 /** Tanggal pesanan yang ditunjuk. Nama hari berarti hari itu yang terakhir, sampai hari ini. */
@@ -94,7 +104,7 @@ export function pilihSasaranSelesai(data: EkstraksiV1, teks: string, daftar: Pes
   const namaAi = data.pelanggan.nama?.trim() || null;
   if (!namaAi) {
     if (!saring.disebut) return { pesan: TEKS_SELESAI_TANPA_NAMA };
-    if (!saring.calon.length) return { pesan: `Tidak ada pesanan aktif ${labelTanggal}.` };
+    if (!saring.calon.length) return { pesan: tidakDiproses("Pesanan tidak ditemukan", `Tidak ada pesanan aktif ${labelTanggal}.`) };
     if (saring.calon.length > 1) {
       return { pesan: daftarPilihan(`Ada ${saring.calon.length} pesanan aktif ${labelTanggal}:`, saring.calon, TEKS_SELESAI_SATU_PER_SATU) };
     }
@@ -119,15 +129,20 @@ export function pilihSasaranSelesai(data: EkstraksiV1, teks: string, daftar: Pes
 
   if (calon.length === 1) return kartu(data, calon[0]);
   if (calon.length > 1) {
-    return { pesan: daftarPilihan("Pesanan yang mana?", calon, "Kirim ulang dengan tanggal pesanan atau sebut “yang jam …”.") };
+    return { pesan: daftarPilihan(`Ada ${calon.length} pesanan atas nama ${bersih(namaAi)}:`, calon, "Kirim ulang dengan tanggal pesanan atau sebut “yang jam …”.") };
   }
   const selesai = saringTanggal(dalamRentang.filter((p) => p.status === "selesai"), data, isi, hariIni).calon;
-  if (cocokNama(selesai).length) return { pesan: `Pesanan ${namaAi} sudah ditandai selesai.` };
-  const pesan = [`Tidak ada pesanan aktif atas nama ${namaAi} sampai hari ini.`];
+  if (cocokNama(selesai).length) {
+    return { pesan: baris(judulPesan("SUDAH SELESAI", `Pesanan ${namaAi}`), "Pesanan ini sudah ditandai selesai.") };
+  }
   // saranSasaran membatasi tanggal mulai "sekarang"; di sini batasnya awal rentang selesai.
   const saran = saranSasaran(nama, null, aktif, new Date(`${dari}T00:00:00+07:00`));
-  if (saran.length) pesan.push(teksSaranSasaran(saran));
-  return { pesan: pesan.join("\n") };
+  const tidakAda = `Tidak ada pesanan aktif atas nama ${tebal(namaAi)} sampai hari ini.`;
+  return {
+    pesan: saran.length
+      ? susunBlok(judulPesan("PERLU JAWABAN", "Nama"), baris(tidakAda, teksSaranSasaran(saran)), miring("Balas dengan nama yang benar."))
+      : tidakDiproses("Pesanan tidak ditemukan", tidakAda),
+  };
 }
 
 function kartu(data: EkstraksiV1, sasaran: PesananAktif): HasilSelesai {

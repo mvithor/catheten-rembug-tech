@@ -155,3 +155,24 @@ function cariSasaranMentah(masukan: MasukanSasaran): PesananAktif[] {
   if (hari.length === 0) return calon;
   return calon.filter((p) => hari.includes(hariDari(p.tanggalKirim)));
 }
+
+/**
+ * Pesanan SELESAI yang cocok dengan nama (dan tanggal, bila disebut) pesan ubah atau batal. Hanya dipakai untuk
+ * menjawab "sudah selesai"; tidak pernah menjadi sasaran kartu. Aturan sasaran di atas tidak berubah.
+ */
+export function cariSasaranSelesai(masukan: {
+  ekstraksi: EkstraksiV1;
+  teks?: string | null;
+  selesai: PesananAktif[];
+  sekarang: Date;
+}): PesananAktif[] {
+  const { ekstraksi, teks, selesai, sekarang } = masukan;
+  // Untuk "ubah", kirim.tanggal adalah nilai baru, jadi bukan petunjuk pesanan lama.
+  const kirim = ekstraksi.intent === "batal" ? ekstraksi.kirim : { ...ekstraksi.kirim, tanggal: null };
+  return cariSasaran({
+    ekstraksi: { ...ekstraksi, intent: "info_bayar", kirim },
+    teks,
+    pesananAktif: selesai.filter((p) => p.status === "selesai"),
+    sekarang,
+  });
+}

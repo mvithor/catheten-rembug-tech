@@ -49,5 +49,5 @@ export function teksTanyaPelanggan(
   const pembuka = item ? `terima kasih pesanannya: ${item}${untuk}.` : `terima kasih pesanannya${untuk}.`;
   const awal = tanya[0]?.startsWith("alamat") ? "Boleh minta" : "Boleh tahu";
   const tanyaLain = tanya.length ? `${awal} ${gabungRapi(tanya)}?` : null;
-  return [`${sapaan}, ${pembuka}`, tanyaTanggal, tanyaLain].filter(Boolean).join("\n") + " 🙏";
+  return [`${sapaan}, ${pembuka}`, tanyaTanggal, tanyaLain].filter(Boolean).join("\n");
 }

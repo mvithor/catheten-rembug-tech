@@ -48,7 +48,7 @@ it("menampilkan angka yang hilang dari transkrip dan tetap memeriksa batas tamba
   }] });
   const kartu = teksKartu({ ...denganHarga, jenis: "ubah", sasaran: lama, menu: MENU });
   expect(kartu).toContain("Belum dipakai dari pesan: 150 box. Periksa sebelum setuju.");
-  expect(kartu).toContain("Tambah pembayaran Rp250.000 (total dibayar Rp550.000)");
+  expect(kartu).toContain("Bayar tambahan: *Rp250.000* (total dibayar Rp550.000)");
 });
 
 it("mendeteksi tambahan yang kebetulan sama dengan jumlah dan DP lama", () => {

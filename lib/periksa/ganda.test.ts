@@ -94,7 +94,7 @@ describe("peringatan pesanan ganda", () => {
     expect(cariGanda({ data: { ...baru("Sari"), intent: "ubah" }, pesananAktif: [aktif("Sari")] })).toBeNull();
   });
 
-  it("periksa menambah satu entri ganda tanpa pertanyaan, dan kartu menaruhnya paling atas", () => {
+  it("periksa menambah satu entri ganda tanpa pertanyaan, dan kartu menaruhnya di blok Cek dulu", () => {
     const hasil = periksa({
       ekstraksi: baru("Bu Sari"), teks, menu: MENU, pesananAktif: [{ ...aktif("Sari"), jamKirim: "10:00", cara: "diambil", statusBayar: "lunas" }], sekarang: SEKARANG,
     });
@@ -104,10 +104,12 @@ describe("peringatan pesanan ganda", () => {
     expect(hasil.pertanyaan).toEqual([]);
     const kartu = teksKartu({ jenis: "pesanan_baru", data: hasil.data, pemeriksaan: hasil.pemeriksaan });
     const baris = kartu.split("\n");
-    expect(baris[0]).toBe("Mungkin ganda. Mirip pesanan Sari, Jumat, 11 Des, Snack Box 25 (disetujui).");
-    expect(baris[1]).toBe("Pesanan baru");
+    // Peringatan ganda menjadi butir pertama di blok "Cek dulu", dan kartu berakhir dengan saran menolak.
+    expect(baris[0]).toBe("*PERLU DICEK · Pesanan baru*");
+    expect(baris).toContain("• *Mungkin ganda*. Mirip pesanan Sari, Jumat, 11 Des, Snack Box 25 (disetujui).");
+    expect(baris[baris.indexOf("*Cek dulu*") + 1]).toContain("*Mungkin ganda*");
     expect(kartu).not.toContain("Belum jelas");
-    expect(baris.at(-1)).toBe("Periksa, lalu ketuk tombol.");
+    expect(baris.at(-1)).toBe("_Bila sama dengan pesanan lama, ketuk Tolak._");
   });
 
   it("baris ganda tetap utuh saat kartu dipotong", () => {
@@ -115,6 +117,7 @@ describe("peringatan pesanan ganda", () => {
     const pesan = "Mungkin ganda. Mirip pesanan Sari, Jumat, 11 Des, Snack Box 25 (disetujui).";
     const kartu = teksKartu({ jenis: "pesanan_baru", data: panjang, pemeriksaan: [{ kolom: "ganda", lulus: false, pesan }] });
     expect(kartu.length).toBeLessThanOrEqual(1024);
-    expect(kartu.startsWith(`${pesan}\nPesanan baru`)).toBe(true);
+    expect(kartu).toContain("*Cek dulu*\n• *Mungkin ganda*. Mirip pesanan Sari, Jumat, 11 Des, Snack Box 25 (disetujui).");
+    expect(kartu.endsWith("_Bila sama dengan pesanan lama, ketuk Tolak._")).toBe(true);
   });
 });

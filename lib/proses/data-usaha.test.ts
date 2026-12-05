@@ -195,8 +195,8 @@ describe("data usaha dari WhatsApp sampai putusan", () => {
     await expect(putuskanDraf({ ...setujui, versiMenu: versiLama })).resolves.toEqual({ status: "kartu_basi" });
     await expect(putuskanDraf(setujui)).resolves.toEqual({ status: "kartu_basi" });
     await bukaKartuBasi();
-    expect(kirimKartu.mock.lastCall?.[1]).toContain("Paket A x 10 @ Rp37.000");
-    expect(kirimKartu.mock.lastCall?.[1]).toContain("Total: Rp370.000");
+    expect(kirimKartu.mock.lastCall?.[1]).toContain("Paket A × *10 box* · Rp37.000");
+    expect(kirimKartu.mock.lastCall?.[1]).toContain("Total *Rp370.000*");
     await expect(putuskanDraf({ ...setujui, konteksKartu: "wamid.kartu" })).resolves.toEqual({ status: "kartu_basi" });
     const kartuTerbaru = DrafSchema.parse((await daftarDraf(akun)).find(({ id }) => id === idDraf));
     const versiMenu = versiMenuDraf(kartuTerbaru.data, [uji.menu]);
@@ -212,7 +212,7 @@ describe("data usaha dari WhatsApp sampai putusan", () => {
     await expect(putuskanDraf({ ...setujui, draftId })).resolves.toMatchObject({ status: "disetujui" });
     expect(uji.menu.aktif).toBe(false);
     await bukaKartuBasi();
-    expect(kirimKartu.mock.lastCall?.[1]).toContain("Paket A x 10 @ Rp35.000");
+    expect(kirimKartu.mock.lastCall?.[1]).toContain("Paket A × *10 box* · Rp35.000");
     await expect(putuskanDraf({ ...setujui, konteksKartu: "wamid.baru" })).resolves.toMatchObject({ status: "disetujui" });
     expect(uji.itemPesanan[0]).toMatchObject({ menuItemId: idMenu, hargaSatuan: 35000 });
     await kirimPesan(pesanPesanan, isianPesanan);
@@ -242,7 +242,7 @@ describe("data usaha dari WhatsApp sampai putusan", () => {
     }
     const drafBaru = uji.draf.at(-1)!;
     expect(drafBaru).toMatchObject({ orderId, data: { item: [{ menu: "Paket A" }] } });
-    expect(kirimKartu.mock.lastCall?.[1]).toContain("Paket A: 10 → 15");
+    expect(kirimKartu.mock.lastCall?.[1]).toContain("Paket A: ~10~ → *15 box*");
     await expect(putuskanDraf({ ...setujui, draftId: String(drafBaru.id) })).resolves.toMatchObject({ status: "disetujui" });
     expect(uji.itemPesanan[0]).toMatchObject({ menuItemId: idMenu, hargaSatuan: 35000, jumlah: 15 });
   });
@@ -276,7 +276,7 @@ describe("data usaha dari WhatsApp sampai putusan", () => {
         menu: "Paket A", jumlah: 10, bukti: "Paket A 10 box", harga_satuan: 40000, bukti_harga: "harga 40rb",
       })] });
     expect(uji.draf[0].jenis).toBe("pesanan_baru");
-    expect(kirimKartu.mock.lastCall?.[1]).toContain("Paket A x 10 @ Rp40.000");
+    expect(kirimKartu.mock.lastCall?.[1]).toContain("Paket A × *10 box* · Rp40.000");
     await expect(putuskanDraf(setujui)).resolves.toMatchObject({ status: "disetujui" });
     expect(uji.itemPesanan[0]).toMatchObject({ menuItemId: idMenu, hargaSatuan: 40000 });
     expect(uji.menu.harga).toBe(35000);
@@ -284,7 +284,7 @@ describe("data usaha dari WhatsApp sampai putusan", () => {
 
   it("5 Paket-A cocok dengan Paket A, tambah nama yang bertabrakan dengan nama atau alias ditolak", async () => {
     await kirimPesan("Paket-A naik jadi 37rb", agendaHarga);
-    expect(kirimKartu.mock.lastCall?.[1]).toContain("Menu Paket A");
+    expect(kirimKartu.mock.lastCall?.[1]).toContain("*Paket A*");
     await expect(putuskanDraf(setujui)).resolves.toMatchObject({ status: "disetujui" });
     for (const nama of ["Paket-A", "pkt-a"]) {
       await kirimPesan(`tambah menu ${nama} 30rb per box`, ekstraksi({ intent: "ubah_menu",
@@ -295,9 +295,9 @@ describe("data usaha dari WhatsApp sampai putusan", () => {
   });
 
   it.each([
-    ["alamat Bu Rina sekarang Jl. Kenanga 5", alamat, { alamat: "Jl. Kenanga 5" }, "Jl. Mawar 5 → Jl. Kenanga 5"],
-    [`nomor Bu Rina ${nomorUji}`, { aksi: "telepon", nama: "Bu Rina", nilai: nomorUji, bukti: nomorUji }, { telepon: nomorUji }, `Belum diisi → ${nomorUji}`],
-    ["Rina juga dipanggil Bu Rin", { aksi: "nama_lain", nama: "Rina", nilai: "Bu Rin", bukti: "Bu Rin" }, { namaLain: ["Mbak Rin", "Bu Rin"] }, "Mbak Rin → Mbak Rin, Bu Rin"],
+    ["alamat Bu Rina sekarang Jl. Kenanga 5", alamat, { alamat: "Jl. Kenanga 5" }, "~Jl. Mawar 5~ → *Jl. Kenanga 5*"],
+    [`nomor Bu Rina ${nomorUji}`, { aksi: "telepon", nama: "Bu Rina", nilai: nomorUji, bukti: nomorUji }, { telepon: nomorUji }, `~Belum diisi~ → *${nomorUji}*`],
+    ["Rina juga dipanggil Bu Rin", { aksi: "nama_lain", nama: "Rina", nilai: "Bu Rin", bukti: "Bu Rin" }, { namaLain: ["Mbak Rin", "Bu Rin"] }, "~Mbak Rin~ → *Mbak Rin, Bu Rin*"],
   ] as const)("menulis data pelanggan hanya setelah Setujui pada %s", async (teks, isian, ubah, perbandingan) => {
     await kirim(teks, isian);
     const { model, pelanggan, orangLain } = uji;
@@ -317,8 +317,8 @@ describe("data usaha dari WhatsApp sampai putusan", () => {
   });
 
   it.each([
-    ["Paket A naik jadi 37rb", harga, { harga: 37000 }, "Rp35.000 per box → Rp37.000 per box"],
-    ["Paket A tidak dijual lagi", { aksi: "nonaktif", nama: "Paket A", bukti: "tidak dijual lagi" }, { aktif: false }, "Bisa dipesan → Tidak bisa dipesan"],
+    ["Paket A naik jadi 37rb", harga, { harga: 37000 }, "~Rp35.000~ → *Rp37.000* per box"],
+    ["Paket A tidak dijual lagi", { aksi: "nonaktif", nama: "Paket A", bukti: "tidak dijual lagi" }, { aktif: false }, "~Bisa dipesan~ → *Tidak bisa dipesan*"],
   ] as const)("mengubah menu tanpa menulis pesanan lama pada %s", async (teks, isian, ubah, perbandingan) => {
     await kirim(teks, isian);
     const { model, menu } = uji;
@@ -340,7 +340,7 @@ describe("data usaha dari WhatsApp sampai putusan", () => {
 
   it("menambah menu setelah Setujui dan retry tidak menambah baris", async () => {
     await kirim("tambah menu Nasi Kuning 30rb per box", { aksi: "tambah", nama: "Nasi Kuning", harga: 30000, satuan: "box", bukti: "30rb" });
-    expect(kirimKartu.mock.calls[0][1]).toContain("Belum ada di daftar menu → Rp30.000 per box, bisa dipesan");
+    expect(kirimKartu.mock.calls[0][1]).toContain("~Belum ada di daftar menu~ → *Rp30.000 per box, bisa dipesan*");
     const { model } = uji;
     expect(model.MenuItem.create).not.toHaveBeenCalled();
     await expect(putuskanDraf(setujui)).resolves.toMatchObject({ status: "disetujui", balas: true });
@@ -354,7 +354,8 @@ describe("data usaha dari WhatsApp sampai putusan", () => {
     await kirim("Menu Akun Lain naik jadi 37rb", { ...harga, nama: "Menu Akun Lain" });
     await kirim("Paket A naik jadi Rp500", { ...harga, nilai: 500, bukti: "Rp500" });
     expect(kirimTeks.mock.calls.map(([, teks]) => teks)).toEqual([
-      "Tidak ada menu bernama Menu Akun Lain.", "Tulis harga baru minimal Rp1.000, misalnya Rp37.000 atau 37rb.",
+      "*TIDAK DIPROSES · Perubahan data*\nTidak ada menu bernama Menu Akun Lain.",
+      "*TIDAK DIPROSES · Perubahan data*\nTulis harga baru minimal Rp1.000, misalnya Rp37.000 atau 37rb.",
     ]);
     expect(kirimKartu).not.toHaveBeenCalled();
     expect(uji.model.Draft.create).not.toHaveBeenCalled();
@@ -407,8 +408,8 @@ describe("data usaha dari WhatsApp sampai putusan", () => {
     await penanganWhatsApp.aksi_draf?.(kelompok, tombol);
     await penanganWhatsApp.aksi_draf?.({ ...kelompok, pesan: [{ ...klik, id: id(11) }] }, tombol);
     expect(kirimTeks.mock.calls.map(([, teks]) => teks)).toEqual([
-      "Perubahan menu disimpan. Lihat di https://example.test/masuk",
-      "Perubahan menu sudah tersimpan. Lihat di https://example.test/masuk",
+      "*TERSIMPAN · Menu*\n\nLihat di web: https://example.test/masuk",
+      "*SUDAH TERSIMPAN · Menu*\nSudah disimpan tadi. Tidak ada yang berubah.\n\nLihat di web: https://example.test/masuk",
     ]);
     expect(buatTautanMasuk).toHaveBeenCalledWith(akun, { tujuan: "/menu" });
     expect(uji.model.MenuItem.update).toHaveBeenCalledTimes(1);

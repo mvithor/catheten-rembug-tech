@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { KelompokPesan } from "@/lib/layanan/pesan-masuk";
-import { TEKS_BATAS_PEMAKAIAN, TEKS_PUTUSAN_DITUNDA } from "@/lib/wa/teks";
+import { TEKS_PUTUSAN_DITUNDA, TEKS_WA_BATAS_PEMAKAIAN } from "@/lib/wa/teks";
 import { penanganWhatsApp } from "./penangan-whatsapp";
 
-const { kueri, buatDraf, kirimTeks, ambilHariIni, buatTautanMasuk, putuskanDraf } = vi.hoisted(() => ({
+const { kueri, buatDraf, kirimTeks, ambilHariIni, buatTautanMasuk, putuskanDraf, ringkasSatu } = vi.hoisted(() => ({
   kueri: {
     panggilanAi: { count: vi.fn() },
     pesanMasuk: { update: vi.fn() },
@@ -11,14 +11,15 @@ const { kueri, buatDraf, kirimTeks, ambilHariIni, buatTautanMasuk, putuskanDraf 
     pesanan: { findOne: vi.fn() },
     menu: { findAll: vi.fn() },
   },
-  buatDraf: vi.fn(), kirimTeks: vi.fn(), ambilHariIni: vi.fn(), buatTautanMasuk: vi.fn(), putuskanDraf: vi.fn(),
+  buatDraf: vi.fn(), kirimTeks: vi.fn(), ambilHariIni: vi.fn(), buatTautanMasuk: vi.fn(), putuskanDraf: vi.fn(), ringkasSatu: vi.fn(),
 }));
 
-vi.mock("@/lib/db", () => ({ kueriAkun: () => kueri }));
+vi.mock("@/lib/db", () => ({ kueriAkun: () => kueri, getDb: () => ({}) }));
+vi.mock("@/lib/layanan/pembayaran", () => ({ ringkasSatu }));
 vi.mock("./buat-draf", () => ({ buatDrafDariWhatsApp: buatDraf, unduhLampiran: vi.fn() }));
 vi.mock("./setujui", () => ({ putuskanDraf }));
 vi.mock("@/lib/layanan/hari-ini", () => ({ ambilHariIni }));
-vi.mock("@/lib/layanan/masuk", () => ({ buatTautanMasuk }));
+vi.mock("@/lib/layanan/masuk", () => ({ buatTautanMasuk, UMUR_TAUTAN_MENIT: 30 }));
 vi.mock("@/lib/wa", async (asli) => ({
   ...await asli<typeof import("@/lib/wa")>(),
   buatKlienWa: () => ({ kirimTeks }),
@@ -61,7 +62,7 @@ describe("batas pemakaian AI di WhatsApp", () => {
         { status: "gagal", percobaan: 3, galat: "Batas pemakaian AI tercapai." },
         { where: { id: ["p1", "p2"], status: "diproses" } },
       );
-      expect(kirimTeks).toHaveBeenCalledExactlyOnceWith("628000000000", TEKS_BATAS_PEMAKAIAN, "batas-ai:p1");
+      expect(kirimTeks).toHaveBeenCalledExactlyOnceWith("628000000000", TEKS_WA_BATAS_PEMAKAIAN, "batas-ai:p1");
     },
   );
 
@@ -132,7 +133,7 @@ describe("tautan balasan menuju halaman terkait", () => {
     kueri.draf.findOne.mockResolvedValue({ get: () => ({ status: "menunggu", orderId: null }) });
     await penanganWhatsApp.aksi_draf!(tombol("ubah"), { jenis: "aksi_draf", aksi: "ubah", draftId });
     expect(buatTautanMasuk).toHaveBeenCalledExactlyOnceWith("akun-a", { tujuan: `/cek/${draftId}` });
-    expect(kirimTeks.mock.calls[0][1]).toBe("Buka tautan ini untuk membetulkan: https://contoh.invalid/masuk?t=abc");
+    expect(kirimTeks.mock.calls[0][1]).toBe("*UBAH · Kartu*\nBuka tautan ini untuk membetulkan: https://contoh.invalid/masuk?t=abc");
   });
 });
 
@@ -143,12 +144,13 @@ describe("balasan Tersimpan dipecah dua pesan", () => {
   const tumpeng = { id: "menu-tumpeng", nama: "Tumpeng Mini", alias: ["nasi kuning"], harga: 25000, satuan: "porsi", aktif: true };
   const paketA = { id: "menu-a", nama: "Paket A", alias: [], harga: 35000, satuan: "box", aktif: true };
   const baris = (id: string, namaTampil: string, item: { menuItemId?: string; namaMenu: string; jumlah: number }[]) =>
-    ({ id, namaTampil, item: item.map((i) => ({ ...i, hargaSatuan: 0 })), totalBox: item.reduce((n, i) => n + i.jumlah, 0) });
+    ({ id, namaTampil, item: item.map((i) => ({ ...i, hargaSatuan: 25000 })), totalBox: item.reduce((n, i) => n + i.jumlah, 0),
+      total: item.reduce((n, i) => n + i.jumlah * 25000, 0), sisa: item.reduce((n, i) => n + i.jumlah * 25000, 0), statusBayar: "belum_bayar" });
 
   function siapkan(jenis: string, tersimpan = baris(orderId, "Bang Bursah", [{ menuItemId: "menu-tumpeng", namaMenu: "Tumpeng Mini", jumlah: 10 }])) {
     putuskanDraf.mockResolvedValue({ status: "disetujui", orderId, balas: true });
     kueri.pesanan.findOne.mockResolvedValue({ getDataValue: () => "2026-12-07" });
-    kueri.draf.findOne.mockResolvedValue({ getDataValue: () => jenis });
+    kueri.draf.findOne.mockResolvedValue({ getDataValue: (kunci: string) => kunci === "jenis" ? jenis : { item: [], kirim: {}, bayar: {} } });
     kueri.menu.findAll.mockResolvedValue([tumpeng, paketA].map((m) => ({ get: () => m })));
     ambilHariIni.mockResolvedValue({ tanggal: "2026-12-07", jadwal: [
       baris("lain-1", "Bu Rina", [{ menuItemId: "menu-a", namaMenu: "Paket A", jumlah: 200 }]),
@@ -164,11 +166,14 @@ describe("balasan Tersimpan dipecah dua pesan", () => {
     expect(kirimTeks.mock.calls).toEqual([
       ["628000000000", "Baik Bang Bursah, pesanan Tumpeng Mini 10 porsi untuk Senin 7 Des sudah kami catat.", "setujui-pelanggan:p1"],
       ["628000000000", [
-        "Tersimpan: Bang Bursah, Tumpeng Mini 10 porsi, Senin 7 Des.",
+        "*TERSIMPAN · Pesanan Bang Bursah*",
+        "*Senin, 7 Des* · Tumpeng Mini × *10 porsi*",
+        "Total *Rp250.000* · belum bayar",
         "",
-        "Total Senin, 7 Des: 3 pesanan, 249 box, 10 porsi",
+        "Hari itu: 3 pesanan, 249 box, 10 porsi",
         "Lihat pesanan: https://contoh.invalid/masuk?t=abc",
-        "Pesan di atas bisa diteruskan ke pelanggan.",
+        "",
+        "_Pesan di atas bisa diteruskan ke pelanggan._",
       ].join("\n"), "setujui:p1"],
     ]);
     expect(kueri.menu.findAll).toHaveBeenCalledOnce();
@@ -213,12 +218,17 @@ describe("balasan Tersimpan dipecah dua pesan", () => {
   it("pesanan tanpa nama: ringkasan tanpa nama, teks pelanggan menyapa tanpa nama, menu dicocokkan lewat nama", async () => {
     siapkan("pesanan_baru", baris(orderId, "Tanpa nama", [{ namaMenu: "nasi kuning", jumlah: 10 }]));
     await penanganWhatsApp.aksi_draf!(tombol, { jenis: "aksi_draf", aksi: "setujui", draftId });
-    expect(kirimTeks.mock.calls[1][1]).toMatch(/^Tersimpan: nasi kuning 10 porsi, Senin 7 Des\.\n/);
+    expect(kirimTeks.mock.calls[1][1]).toMatch(/^\*TERSIMPAN · Pesanan\*\n\*Senin, 7 Des\* · nasi kuning × \*10 porsi\*\n/);
     expect(kirimTeks.mock.calls[0][1]).toBe("Baik, pesanan nasi kuning 10 porsi untuk Senin 7 Des sudah kami catat.");
   });
 
   it("perubahan pesanan hanya mengirim pesan 1", async () => {
     siapkan("ubah");
+    ringkasSatu.mockResolvedValue({
+      namaTampil: "Bu Rina", tanggalKirim: "2026-12-07", jamKirim: "11:00", alamat: null, dibayar: 0,
+      total: 625000, sisa: 625000, statusBayar: "belum_bayar",
+      item: [{ namaMenu: "Paket A", menuItemId: "menu-a", jumlah: 25, hargaSatuan: 25000 }],
+    });
     await penanganWhatsApp.aksi_draf!(tombol, { jenis: "aksi_draf", aksi: "setujui", draftId });
     expect(kirimTeks).toHaveBeenCalledOnce();
     expect(kirimTeks.mock.calls[0][1]).not.toContain("pelanggan");
@@ -253,7 +263,7 @@ describe("suara satu kata atas kartu aktif", () => {
     await penanganWhatsApp.jawaban_draf!(dua, { jenis: "jawaban_draf", draftId });
     expect(putuskanDraf).not.toHaveBeenCalled();
     expect(kirimTeks).toHaveBeenCalledExactlyOnceWith(
-      "628000000000", "Ada 2 kartu menunggu. Ketuk tombol pada kartu yang dimaksud.", "aksi-ambigu:p1",
+      "628000000000", "*PERLU JAWABAN · Kartu mana*\nAda 2 kartu menunggu.\n\n_Ketuk tombol pada kartu yang dimaksud._", "aksi-ambigu:p1",
     );
   });
 
@@ -281,7 +291,7 @@ describe("teks ya/tolak saat beberapa kartu menunggu", () => {
     await penanganWhatsApp.aksi_ambigu!(kelompok(), { jenis: "aksi_ambigu", jumlah: 3 });
     expect(putuskanDraf).not.toHaveBeenCalled();
     expect(kirimTeks).toHaveBeenCalledExactlyOnceWith(
-      "628000000000", "Ada 3 kartu menunggu. Ketuk tombol pada kartu yang dimaksud.", "aksi-ambigu:p1",
+      "628000000000", "*PERLU JAWABAN · Kartu mana*\nAda 3 kartu menunggu.\n\n_Ketuk tombol pada kartu yang dimaksud._", "aksi-ambigu:p1",
     );
   });
 });
@@ -300,9 +310,9 @@ describe("hari ini per satuan", () => {
     ] });
     await penanganWhatsApp.hari_ini!(kelompok(), { jenis: "hari_ini" });
     const [, teks] = kirimTeks.mock.calls[0];
-    expect(teks).toContain("2 pesanan, 20 box, 10 porsi");
-    expect(teks).toContain("Bang Bursah, Tumpeng Mini 10 porsi, lunas");
-    expect(teks).toContain("Bu Rina, Paket A 20, lunas");
+    expect(teks).toContain("*2 pesanan* · *20 box, 10 porsi*");
+    expect(teks).toContain("*Bang Bursah* · Tumpeng Mini × 10 porsi · lunas");
+    expect(teks).toContain("*Bu Rina* · Paket A × 20 · lunas");
     expect(kueri.menu.findAll).toHaveBeenCalledOnce();
   });
 });

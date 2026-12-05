@@ -356,7 +356,7 @@ describe("ubah draf dari web", () => {
     kueri.draf.findAll.mockResolvedValue([model({ id: "draf-1", data: lama }), model({ id: "draf-2", data: lama })]);
     const hasil = await ubahDraf("akun-a", "draf-1", { jamKirim: "10:00" }, SEKARANG);
     expect(hasil).toMatchObject({ status: "ok", draf: {
-      teksTanya: "Bu Uji, terima kasih pesanannya: Snack Box 25 box untuk Selasa, 8 Des.\nBoleh minta alamat lengkap pengirimannya? 🙏",
+      teksTanya: "Bu Uji, terima kasih pesanannya: Snack Box 25 box untuk Selasa, 8 Des.\nBoleh minta alamat lengkap pengirimannya?",
       pemeriksaan: expect.arrayContaining([{ kolom: "ganda", lulus: false, pesan: expect.stringContaining("(menunggu dicek)") }]),
     } });
     expect(kueri.draf.findAll).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({

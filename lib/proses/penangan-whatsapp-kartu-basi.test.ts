@@ -52,8 +52,9 @@ describe("tombol pada kartu yang sudah diperbarui", () => {
 
   it("tanpa konteks di payload: perilaku lama, tanpa membaca kartu", async () => {
     await penanganWhatsApp.aksi_draf!(tombol(null), { jenis: "aksi_draf", aksi: "setujui", draftId: DRAF });
-    expect(kueri.draf.findOne).not.toHaveBeenCalled();
+    // Kartu hanya dibaca setelah putusan (untuk nama pada balasan), tidak sebelumnya.
     expect(putuskanDraf).toHaveBeenCalledOnce();
+    expect(putuskanDraf.mock.invocationCallOrder[0]).toBeLessThan(kueri.draf.findOne.mock.invocationCallOrder[0]);
   });
 
   it("draf sudah diputus: diteruskan ke putusan agar dibalas teks kartu lama", async () => {

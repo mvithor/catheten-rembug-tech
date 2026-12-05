@@ -75,7 +75,7 @@ async function utama() {
       cek("kartu mbak Tika tidak ikut berubah", Boolean(dT?.jam?.startsWith("12")), `jam Tika=${dT?.jam}`);
       void jawab;
       const tengah = await tukar({ tombol: `setujui:${idDraf(kHendro)}`, balasKe: kHendro.wamid }, "ketuk Setujui pada kartu Pak Hendro (tengah)");
-      cek("Pak Hendro tersimpan", (await pesananBernama(akun, "Hendro")).length === 1 && tengah.balasan.some((b) => /Tersimpan/.test(b.teks)));
+      cek("Pak Hendro tersimpan", (await pesananBernama(akun, "Hendro")).length === 1 && tengah.balasan.some((b) => /tersimpan/i.test(b.teks)));
       cek("dua kartu lain tetap menunggu", (await drafMenunggu(akun)).length === 2);
       const tolak = await tukar({ tombol: `tolak:${idDraf(kTika)}`, balasKe: kTika.wamid }, "ketuk Tolak pada kartu mbak Tika");
       cek("mbak Tika dibuang, tidak jadi pesanan", (await pesananBernama(akun, "Tika")).length === 0 && tolak.balasan.length >= 1);

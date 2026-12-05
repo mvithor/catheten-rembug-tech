@@ -29,7 +29,7 @@ describe("batas panjang isian", () => {
     expect(hasil.pertanyaan).toContain("Atas nama siapa?");
 
     const kartu = teksKartu({ jenis: "pesanan_baru", data: hasil.data, pemeriksaan: hasil.pemeriksaan, menu: MENU });
-    expect(kartu).toContain("Belum jelas: nama.");
+    expect(kartu).toContain("*Belum jelas*\n1. Atas nama siapa?");
     expect(kartu).not.toContain("berbisik pelan");
   });
 
@@ -65,7 +65,7 @@ describe("batas panjang isian", () => {
     if (gagal) {
       expect(hasil.pertanyaan).toContain("Menu yang mana?");
       expect(teksKartu({ jenis: "pesanan_baru", data: hasil.data, pemeriksaan: hasil.pemeriksaan, menu: MENU }))
-        .toContain("Belum jelas: menu.");
+        .toContain("*Belum jelas*\n1. Menu yang mana?");
     }
   });
 

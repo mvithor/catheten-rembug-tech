@@ -44,7 +44,7 @@ async function utama() {
     const [p] = await pesanan(akun, "Bu Rina", "2026-12-06");
     cek("pesanan Bu Rina jadi 25 box, total 875.000, DP tetap 500.000", p?.item === "Paket A 25" && p?.total === 875000 && p?.bayar === 500000, JSON.stringify(p));
     cek("tidak ada pesanan Bu Rina ganda", (await pesanan(akun, "Bu Rina", "2026-12-06")).length === 1);
-    cek("balasan menyebut tersimpan", adaTeks(s.balasan, /[Tt]ersimpan/));
+    cek("balasan menyebut tersimpan", adaTeks(s.balasan, /tersimpan/i));
     const hari = await ambilHariIni(akun, "2026-12-06");
     cek("web Hari ini 6 Des: Bu Rina 25 box", hari.jadwal.some((j) => /Rina/.test(j.namaTampil) && j.totalBox === 25));
   }
