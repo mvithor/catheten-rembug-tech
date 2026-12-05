@@ -128,6 +128,11 @@ describe("kontrak tanya_pesanan", () => {
     expect(EkstraksiV1Schema.safeParse({ ...dasar, intent: "tanya" }).success).toBe(false);
   });
 
+  it("tanya_pesanan wajib berisi tanya", () => {
+    expect(EkstraksiV1Schema.safeParse({ ...dasar, intent: "tanya_pesanan" }).success).toBe(false);
+    expect(EkstraksiV1Schema.safeParse({ ...dasar, intent: "tanya_pesanan", tanya: null }).success).toBe(false);
+  });
+
   it("skema Gemini memuat intent baru dan objek tanya yang ketat", () => {
     const skema = SKEMA_KELUARAN as { properties: Record<string, unknown>; required: string[] };
     expect(JSON.stringify(skema.properties.intent)).toContain("tanya_pesanan");

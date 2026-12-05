@@ -26,6 +26,11 @@ const SKENARIO: [kode: string, kalimat: string, jenis: JenisTanya[]][] = [
   ["B9", "yang belum dicek apa saja?", ["belum_dicek"]],
   ["B10", "riwayat pesanan Bu Rina", ["riwayat"]],
   ["B11", "minta excel", ["excel"]],
+  ["B2", "jadwal mulai besok", ["jadwal", "pesanan"]],
+  ["B6", "penjualan Bu Rina bulan ini", ["penjualan"]],
+  ["laba", "untung bulan ini berapa?", ["penjualan"]],
+  ["batal", "pesanan yang dibatalkan apa saja?", ["pesanan"]],
+  ["ubah", "naikkan harga Paket A jadi 40rb", ["ubah_di_web"]],
 ];
 
 /** Pagar tambahan: skrip ini tidak boleh menulis apa pun ke database. */

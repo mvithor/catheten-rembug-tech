@@ -8,6 +8,10 @@ import { jamJakarta, tanggalJakarta } from "@/lib/periksa/tanggal";
 
 export const TEKS_TANYA_KOSONG = "Belum ada pesanan yang cocok.";
 export const TEKS_TAGIHAN_BERIKUT = "Teks tagihan di pesan berikut, siap diteruskan.";
+export const TEKS_TAGIHAN_PANJANG = "Teks tagihan terlalu panjang untuk chat. Salin dari halaman pesanan.";
+export const TEKS_BUKAN_LABA = "CATHETEN mencatat penjualan, bukan laba, karena biaya bahan belum dicatat.";
+export const TEKS_PESANAN_BATAL = "Pesanan yang dibatalkan tidak dirinci lewat chat. Lihat tab Semua di halaman Pesanan.";
+export const teksUbahDiWeb = (tautan: string) => `Belum bisa diubah lewat chat. Ubah di web: ${tautan}`;
 export const teksGagalJawab = (tautan: string) => `Maaf, belum bisa dijawab sekarang. Buka dasbor: ${tautan}`;
 
 const BATAS_JAWABAN = 1024;
@@ -32,8 +36,10 @@ function teksRentang(dari: string | null, sampai: string | null): string | null 
 }
 
 /** Baris pertama mengulang isi pencarian agar pemilik bisa memeriksa tafsiran AI. */
-function barisDicari({ nama, dari, sampai, statusBayar }: SaringTanya): string[] {
-  const bagian = [nama, teksRentang(dari, sampai), statusBayar && LABEL_SARING_BAYAR[statusBayar]].filter(Boolean);
+function barisDicari({ nama, dari, sampai, statusBayar, menu }: SaringTanya): string[] {
+  const bagian = [
+    nama, teksRentang(dari, sampai), statusBayar && LABEL_SARING_BAYAR[statusBayar], menu && `pesanan berisi ${menu}`,
+  ].filter(Boolean);
   return bagian.length ? [`Dicari: ${bagian.join("; ")}.`] : [];
 }
 
@@ -117,12 +123,21 @@ function barisDraf(draf: Draf): string {
 function jawabanPenjualan(j: Extract<Jawaban, { jenis: "penjualan" }>, tautan: string): string {
   const { data, topik } = j;
   const bulan = bulanTahun(j.bulan);
-  const catatan = j.sebagian ? ["Angka Penjualan dihitung per bulan, menurut tanggal kirim."] : [];
+  const milik = j.nama ? `${j.nama}, ${bulan}` : bulan;
+  const laba = topik === "laba" ? [TEKS_BUKAN_LABA] : [];
+  const catatan = [
+    ...(j.rentang === "lintas" ? [`Penjualan dihitung per bulan. Yang ditampilkan hanya ${bulan}, bulan tanggal akhir.`] : []),
+    ...(j.rentang === "sebagian" ? ["Angka Penjualan dihitung per bulan penuh, menurut tanggal kirim."] : []),
+    ...(j.menu ? ["Penjualan belum bisa disaring per menu. Angka ini untuk semua menu."] : []),
+  ];
   const tombol = "Lihat Penjualan";
-  if (!data.jumlahPesanan) return susun({ kepala: [`Belum ada penjualan ${bulan}.`, ...catatan], tombol }, tautan);
+  if (!data.jumlahPesanan) {
+    const kosong = j.nama ? `Belum ada penjualan ${bulan} dari ${j.nama}.` : `Belum ada penjualan ${bulan}.`;
+    return susun({ kepala: [...laba, kosong], ekor: catatan, tombol }, tautan);
+  }
   if (topik === "menu_terlaris") {
     return susun({
-      kepala: [`Menu terlaris ${bulan}:`],
+      kepala: [`Menu terlaris ${milik}:`],
       detail: data.menuTerlaris.map((m) => `- ${m.namaMenu}: ${m.jumlah} box, ${formatUang(m.nilai)}`),
       ekor: catatan,
       tombol,
@@ -131,7 +146,7 @@ function jawabanPenjualan(j: Extract<Jawaban, { jenis: "penjualan" }>, tautan: s
   if (topik === "pelanggan_terbesar") {
     const teratas = data.pelangganTerbesar.slice(0, MAKS_DETAIL);
     return susun({
-      kepala: [`Pelanggan terbesar ${bulan}:`],
+      kepala: [`Pelanggan terbesar ${milik}:`],
       detail: teratas.map((p) => `- ${p.nama}: ${formatUang(p.nilai)}, ${p.pesanan} pesanan`),
       ekor: catatan,
       tombol,
@@ -139,7 +154,8 @@ function jawabanPenjualan(j: Extract<Jawaban, { jenis: "penjualan" }>, tautan: s
   }
   return susun({
     kepala: [
-      `Penjualan ${bulan}: ${formatUang(data.penjualan)}`,
+      ...laba,
+      `Penjualan ${milik}: ${formatUang(data.penjualan)}`,
       `${data.jumlahPesanan} pesanan, ${data.jumlahBox} box`,
       `Uang masuk: ${formatUang(data.uangMasuk)}`,
       `Belum dibayar: ${formatUang(data.belumDibayar)}`,
@@ -157,7 +173,10 @@ function jawabanPelanggan(j: Extract<Jawaban, { jenis: "pelanggan" }>, tautan: s
     : ["Belum ada pesanan tercatat."];
   const telepon = p.telepon ? [`Telepon: ${p.telepon}`] : [];
   const kepala = j.topik === "alamat" ? [p.nama, alamat, ...telepon] : [p.nama, ...pesanan, alamat, ...telepon];
-  return susun({ kepala, tombol: "Lihat Pelanggan" }, tautan);
+  const ekor = j.sepanjangWaktu && j.topik !== "alamat"
+    ? ["Angka pelanggan dihitung dari semua waktu, bukan hanya tanggal yang disebut."]
+    : [];
+  return susun({ kepala, ekor, tombol: "Lihat Pelanggan" }, tautan);
 }
 
 function jawabanMenu(j: Extract<Jawaban, { jenis: "menu" }>, tautan: string): string {
@@ -176,7 +195,8 @@ function jawabanMenu(j: Extract<Jawaban, { jenis: "menu" }>, tautan: string): st
   }, tautan);
 }
 
-function pesanUtama(j: Jawaban, tautan: string): string {
+/** `teruskan`: banyaknya teks tagihan utuh yang muat di pesan kedua. */
+function pesanUtama(j: Jawaban, tautan: string, teruskan: number): string {
   switch (j.jenis) {
     case "tidak_ada": {
       const sebutan = j.subjek === "menu" ? `menu bernama ${j.nama}` : `${j.subjek} atas nama ${j.nama}`;
@@ -190,16 +210,20 @@ function pesanUtama(j: Jawaban, tautan: string): string {
       return susun({
         kepala: [`Ada ${j.pilihan.length} ${j.subjek} yang cocok dengan "${j.nama}":`],
         detail: j.pilihan.map((satu) => `- ${satu}`),
-        ekor: ["Tanyakan lagi dengan nama lengkapnya."],
-        tombol: "Lihat Pelanggan",
+        ekor: [j.senama
+          ? "Namanya sama. Buka halaman Pelanggan untuk melihat masing-masing."
+          : "Tanyakan lagi dengan nama lengkapnya."],
+        tombol: j.subjek === "menu" ? "Lihat Menu" : "Lihat Pelanggan",
       }, tautan);
     case "pesanan":
       return jawabanPesanan(j, tautan);
     case "belum_bayar":
       return susun({
         kepala: [
-          // Saringan tanggal atau "belum bayar sama sekali" diulang agar total tidak disalahartikan.
-          ...(j.saring.dari || j.saring.sampai || j.saring.statusBayar === "belum_bayar" ? barisDicari(j.saring) : []),
+          // Saringan tanggal, menu, atau "belum bayar sama sekali" diulang agar total tidak disalahartikan.
+          ...(j.saring.dari || j.saring.sampai || j.saring.menu || j.saring.statusBayar === "belum_bayar"
+            ? barisDicari(j.saring)
+            : []),
           j.total ? "Belum dibayar:" : "Tidak ada pesanan yang belum dibayar.",
         ],
         detail: j.pesanan.map((p) => `- ${formatTanggal(p.tanggalKirim)} ${p.namaTampil}: ${bayarRingkas(p)}`),
@@ -209,23 +233,34 @@ function pesanUtama(j: Jawaban, tautan: string): string {
       }, tautan);
     case "tagihan": {
       const rentang = teksRentang(j.dari, j.sampai);
-      const judul = rentang ? `${j.nama}, kirim ${rentang}` : j.nama;
+      const judul = [j.nama, rentang && `kirim ${rentang}`, j.menu && `berisi ${j.menu}`].filter(Boolean).join(", ");
       if (!j.total) {
         return susun({ kepala: [`Tidak ada sisa pembayaran untuk ${judul}.`], tombol: "Lihat daftar pesanan" }, tautan);
       }
+      // Teks yang tidak ikut selalu disebut; tidak ada tagihan yang hilang diam-diam.
+      const penanda = !teruskan
+        ? TEKS_TAGIHAN_PANJANG
+        : teruskan < j.total
+          ? `Teks tagihan di pesan berikut hanya untuk ${teruskan} dari ${j.total} pesanan. Sisanya salin dari halaman pesanan.`
+          : TEKS_TAGIHAN_BERIKUT;
       return susun({
         kepala: [`Tagihan ${judul}:`],
         detail: j.pesanan.map((p) =>
           `- ${formatTanggal(p.tanggalKirim)}: ${teksItem(p.item, " ").join(", ")}; total ${formatUang(p.total)}, ${bayarRingkas(p)}`),
         total: j.total,
-        ekor: [barisTotalSisa(j.totalSisa, j.total), TEKS_TAGIHAN_BERIKUT],
+        ekor: [barisTotalSisa(j.totalSisa, j.total), penanda],
         tombol: j.total === 1 ? "Buka pesanan" : "Lihat daftar pesanan",
       }, tautan);
     }
     case "jadwal": {
       const tanggal = formatTanggal(j.tanggal);
+      const kepala = j.total
+        ? j.menu
+          ? `${tanggal}: ${j.total} pesanan berisi ${j.menu}, ${j.totalBox} box ${j.menu}`
+          : `${tanggal}: ${j.total} pesanan, ${j.totalBox} box`
+        : `Belum ada kiriman ${j.menu ? `${j.menu} ` : ""}${tanggal}.`;
       return susun({
-        kepala: [j.total ? `${tanggal}: ${j.total} pesanan, ${j.totalBox} box` : `Belum ada kiriman ${tanggal}.`],
+        kepala: [kepala],
         detail: j.pesanan.map((p) =>
           `- ${p.jamKirim ? formatJam(p.jamKirim) : "jam ?"} ${p.namaTampil}, ${teksItem(p.item, " ").join(" + ")}, ${bayarRingkas(p)}`),
         total: j.total,
@@ -234,10 +269,13 @@ function pesanUtama(j: Jawaban, tautan: string): string {
     }
     case "daftar_masak": {
       const tanggal = formatTanggal(j.tanggal);
+      const menu = j.menu ? `, ${j.menu}` : "";
       return susun({
         kepala: [j.daftar.length
-          ? `Daftar masak ${tanggal}: ${j.totalBox} box`
-          : `Belum ada yang perlu dimasak ${tanggal}. Belum ada pesanan disetujui untuk tanggal itu.`],
+          ? `Daftar masak ${tanggal}${menu}: ${j.totalBox} box`
+          : j.menu
+            ? `Belum ada ${j.menu} yang perlu dimasak ${tanggal}.`
+            : `Belum ada yang perlu dimasak ${tanggal}. Belum ada pesanan disetujui untuk tanggal itu.`],
         detail: j.daftar.map((m) => `- ${m.namaMenu}: ${m.jumlah} box`),
         ekor: j.perHari ? ["Daftar masak dihitung per hari. Sebut tanggalnya untuk hari lain."] : [],
         tombol: "Lihat Hari ini",
@@ -269,17 +307,24 @@ function pesanUtama(j: Jawaban, tautan: string): string {
       }, tautan);
     case "menu":
       return jawabanMenu(j, tautan);
-    case "belum_dicek":
+    case "belum_dicek": {
+      const rentang = teksRentang(j.dari, j.sampai);
+      const untuk = rentang ? ` untuk kirim ${rentang}` : "";
       return susun({
-        kepala: [j.draf.length ? `${j.draf.length} perlu dicek:` : "Tidak ada yang perlu dicek."],
+        kepala: [j.draf.length ? `${j.draf.length} perlu dicek${untuk}:` : `Tidak ada yang perlu dicek${untuk}.`],
         detail: j.draf.map(barisDraf),
+        ekor: j.tanpaTanggal ? [`Ada ${j.tanpaTanggal} lagi yang belum punya tanggal kirim.`] : [],
         tombol: "Lihat Perlu dicek",
       }, tautan);
+    }
     case "riwayat":
       return susun({
-        kepala: [!j.total
-          ? `Belum ada riwayat${j.nama ? ` pesanan ${j.nama}` : " perubahan"}.`
-          : j.nama ? `Riwayat pesanan ${j.nama}:` : "Perubahan terbaru:"],
+        kepala: [
+          ...(j.tanggalDiabaikan ? ["Riwayat belum bisa disaring menurut tanggal. Berikut yang terbaru."] : []),
+          !j.total
+            ? `Belum ada riwayat${j.nama ? ` pesanan ${j.nama}` : " perubahan"}.`
+            : j.nama ? `Riwayat pesanan ${j.nama}:` : "Perubahan terbaru:",
+        ],
         detail: j.riwayat.map((r) => {
           const waktu = new Date(r.waktu);
           const kirim = r.tanggalKirim ? ` (kirim ${formatTanggal(r.tanggalKirim)})` : "";
@@ -288,6 +333,10 @@ function pesanUtama(j: Jawaban, tautan: string): string {
         total: j.total,
         tombol: j.tujuan === "/" ? "Lihat Hari ini" : "Buka pesanan",
       }, tautan);
+    case "ubah_di_web":
+      return teksUbahDiWeb(tautan);
+    case "pesanan_batal":
+      return susun({ kepala: [TEKS_PESANAN_BATAL], tombol: "Lihat daftar pesanan" }, tautan);
     case "excel": {
       const rentang = teksRentang(j.dari, j.sampai);
       return susun({
@@ -303,13 +352,12 @@ function pesanUtama(j: Jawaban, tautan: string): string {
 
 /** Satu balasan, kecuali tagihan: ringkasan lalu teks yang siap diteruskan pemilik ke pelanggan. */
 export function teksJawab(jawaban: Jawaban, tautan: string): string[] {
-  const utama = pesanUtama(jawaban, tautan);
-  if (jawaban.jenis !== "tagihan" || !jawaban.teks.length) return [utama];
-  // Hanya teks utuh yang ikut; tagihan tidak boleh terpotong di tengah kalimat.
-  let terusan = potong(jawaban.teks[0], BATAS_JAWABAN);
-  for (const teks of jawaban.teks.slice(1)) {
-    if (terusan.length + teks.length + 2 > BATAS_JAWABAN) break;
-    terusan += `\n\n${teks}`;
+  // Kalimat tagihan tidak pernah dipotong: yang tidak muat utuh tidak ikut, dan disebut di ringkasan.
+  const muat: string[] = [];
+  for (const teks of jawaban.jenis === "tagihan" ? jawaban.teks : []) {
+    if ([...muat, teks].join("\n\n").length > BATAS_JAWABAN) break;
+    muat.push(teks);
   }
-  return [utama, terusan];
+  const utama = pesanUtama(jawaban, tautan, muat.length);
+  return muat.length ? [utama, muat.join("\n\n")] : [utama];
 }

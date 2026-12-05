@@ -4,11 +4,12 @@ import { Op } from "sequelize";
 import type { ModelDb } from "@/db/models";
 import { kueriAkun } from "@/lib/db";
 
-export async function ambilUangMasuk(accountId: string, dari: string, sampai: string, model?: ModelDb) {
+/** `dari` null: semua pembayaran sampai `sampai`. */
+export async function ambilUangMasuk(accountId: string, dari: string | null, sampai: string, model?: ModelDb) {
   const kueri = kueriAkun(accountId, model);
   const bayar = (await kueri.pembayaran.findAll({
     attributes: ["orderId", "jumlah"],
-    where: { tanggal: { [Op.between]: [dari, sampai] } },
+    where: { tanggal: dari ? { [Op.between]: [dari, sampai] } : { [Op.lte]: sampai } },
     order: [["tanggal", "ASC"], ["createdAt", "ASC"]],
   })).map((baris) => baris.get({ plain: true }));
   const pesanan = new Map(bayar.length

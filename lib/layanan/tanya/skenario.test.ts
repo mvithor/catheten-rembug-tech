@@ -316,7 +316,8 @@ describe("B5 tagihan satu pelanggan", () => {
     const ganda = await jawab({ jenis: "tagihan", nama: "Sari" });
     expect(ganda.pesan).toHaveLength(1);
     expect(ganda.baris.slice(0, 4)).toEqual([
-      'Ada 2 pelanggan yang cocok dengan "Sari":', "- Pak Sari", "- Bu Sari", "Tanyakan lagi dengan nama lengkapnya.",
+      'Ada 2 pelanggan yang cocok dengan "Sari":', "- Pak Sari", "- Bu Sari (Jl. Kenanga 3)",
+      "Tanyakan lagi dengan nama lengkapnya.",
     ]);
   });
 });
@@ -470,6 +471,8 @@ const SEMUA_SKENARIO: Partial<TanyaPesanan>[] = [
   { jenis: "tagihan", nama: "Bu Rina" }, { jenis: "pesanan" }, { jenis: "pesanan", nama: "Bu Rina" },
   { jenis: "penjualan" }, { jenis: "pelanggan", nama: "Bu Rina" }, { jenis: "menu" }, { jenis: "belum_dicek" },
   { jenis: "riwayat" }, { jenis: "riwayat", nama: "Bu Rina" },
+  { jenis: "pesanan", menu: "Paket A" }, { jenis: "tagihan", nama: "Bu Rina", menu: "Paket A" },
+  { jenis: "jadwal", menu: "Paket A" }, { jenis: "penjualan", nama: "Bu Rina" },
 ];
 
 describe("isolasi akun dan jumlah kueri", () => {
@@ -491,5 +494,230 @@ describe("isolasi akun dan jumlah kueri", () => {
     // Data tambahan boleh memunculkan satu kueri lanjutan (hasil yang semula kosong), bukan per baris.
     expect(ramai).toBeLessThanOrEqual(sedikit + 2);
     expect(ramai).toBeLessThanOrEqual(8);
+  });
+});
+
+describe("temuan 1: nama sama dibedakan per pelanggan", () => {
+  const dua = [PELANGGAN[0], { id: uuid(4, 9), nama: "Bu Rina", namaLain: [], alamat: "Jl. Anggrek 7", telepon: null }];
+  const milikKedua = pesanan(9, 0, { customerId: uuid(4, 9), tanggalKirim: "2026-12-10" });
+  const isi = { pelanggan: dua, pesanan: [PESANAN[0], milikKedua] };
+
+  it.each(["tagihan", "pesanan", "riwayat", "pelanggan"] as const)("%s: pilihan dengan alamat, tidak digabung", async (jenis) => {
+    const { pesan, baris } = await jawab({ jenis, nama: "Bu Rina" }, isi);
+    expect(pesan).toHaveLength(1);
+    expect(baris.slice(0, 4)).toEqual([
+      'Ada 2 pelanggan yang cocok dengan "Bu Rina":', "- Bu Rina (Jl. Melati 12)", "- Bu Rina (Jl. Anggrek 7)",
+      "Namanya sama. Buka halaman Pelanggan untuk melihat masing-masing.",
+    ]);
+  });
+
+  it("tanpa alamat dibedakan lewat tanggal kiriman", async () => {
+    const polos = dua.map((p) => ({ ...p, alamat: null }));
+    const { teks } = await jawab({ jenis: "tagihan", nama: "Bu Rina" }, { ...isi, pelanggan: polos as typeof PELANGGAN });
+    expect(teks).toContain("- Bu Rina (kiriman terakhir Minggu, 6 Des)");
+    expect(teks).toContain("- Bu Rina (kiriman terakhir Kamis, 10 Des)");
+  });
+
+  it("pelanggan yang hanya punya pesanan batal tidak dicocokkan atau ditawarkan", async () => {
+    const batal = { pelanggan: dua, pesanan: [PESANAN[0], { ...milikKedua, status: "batal" as const }] };
+    const { baris, jawaban } = await jawab({ jenis: "tagihan", nama: "Bu Rina" }, batal);
+    expect(baris[0]).toBe("Tagihan Bu Rina:");
+    expect(jawaban).toMatchObject({ totalSisa: 200000 });
+    const hanyaBatal = await jawab({ jenis: "pesanan", nama: "Bu Rina" }, { pesanan: [PESANAN[4]] });
+    expect(hanyaBatal.baris.slice(0, 2)).toEqual(["Tidak ada pesanan atas nama Bu Rina.", `Lihat daftar pesanan: ${TAUTAN}`]);
+  });
+
+  it("saran mirip tetap jalan, tetapi bukan ke pelanggan tanpa pesanan aktif", async () => {
+    expect((await jawab({ jenis: "pesanan", nama: "Rini" })).baris[1]).toBe("Maksudnya Bu Rina? Tanyakan lagi dengan nama itu.");
+    expect((await jawab({ jenis: "pelanggan", nama: "Rini" })).baris[1]).toBe("Maksudnya Bu Rina? Tanyakan lagi dengan nama itu.");
+    for (const jenis of ["pesanan", "pelanggan"] as const) {
+      const { baris } = await jawab({ jenis, nama: "Rini" }, { pesanan: [PESANAN[4]] });
+      expect(baris.join("\n")).not.toContain("Maksudnya");
+    }
+  });
+
+  it("pesanan tanpa data pelanggan digabung ke satu pelanggan senama", async () => {
+    const lepas = pesanan(8, 0, { customerId: null });
+    const { jawaban } = await jawab({ jenis: "tagihan", nama: "Bu Rina" }, { pesanan: [PESANAN[0], lepas] });
+    expect(jawaban).toMatchObject({ jenis: "tagihan", total: 2, totalSisa: 900000 });
+  });
+
+  it("riwayat orang yang jelas tetap memuat pesanannya yang batal", async () => {
+    const { sql } = await jawab({ jenis: "riwayat", nama: "Bu Rina" });
+    expect(sql.find((p) => p.includes('"order_events"'))).toContain(uuid(2, 5));
+  });
+});
+
+describe("temuan 2: saringan menu", () => {
+  const besok = hari("2026-12-06");
+
+  it("pesanan, belum bayar, dan tagihan lewat alias", async () => {
+    const daftar = await jawab({ jenis: "pesanan", menu: "snek", ...besok });
+    expect(daftar.baris.slice(0, 2)).toEqual(["Dicari: Minggu, 6 Des; pesanan berisi Snack Box.", "Pak Sari"]);
+    const belum = await jawab({ jenis: "tagihan", menu: "pkt a" });
+    expect(belum.teks).toContain("Total belum dibayar: Rp200.000 dari 1 pesanan");
+    expect(belum.teks).toContain("pesanan berisi Paket A");
+    expect(belum.teks).not.toContain("Pak Sari");
+    const tagih = await jawab({ jenis: "tagihan", nama: "Bu Rina", menu: "Snack Box" });
+    expect(tagih.pesan).toHaveLength(1);
+    expect(tagih.baris[0]).toBe("Tidak ada sisa pembayaran untuk Bu Rina, berisi Snack Box.");
+  });
+
+  it("jadwal dan daftar masak hanya menghitung menu itu", async () => {
+    expect((await jawab({ jenis: "jadwal", menu: "Paket A", ...besok })).baris.slice(0, 2)).toEqual([
+      "Minggu, 6 Des: 1 pesanan berisi Paket A, 20 box Paket A", "- 10.00 Bu Rina, Paket A 20, DP, sisa Rp200.000",
+    ]);
+    expect((await jawab({ jenis: "daftar_masak", menu: "snek", ...besok })).baris.slice(0, 2))
+      .toEqual(["Daftar masak Minggu, 6 Des, Snack Box: 15 box", "- Snack Box: 15 box"]);
+  });
+
+  it("menu tidak dikenal atau tidak jelas tidak ditebak", async () => {
+    expect((await jawab({ jenis: "jadwal", menu: "Tumpeng" })).baris[0]).toBe("Tidak ada menu bernama Tumpeng.");
+    const sebagian = await jawab({ jenis: "pesanan", menu: "Box" });
+    expect(sebagian.baris.slice(0, 2)).toEqual([
+      "Tidak ada menu bernama Box.", "Maksudnya Snack Box? Tanyakan lagi dengan nama itu.",
+    ]);
+  });
+
+  it("penjualan menjelaskan bahwa menu belum bisa disaring", async () => {
+    const { teks, baris } = await jawab({ jenis: "penjualan", menu: "Paket A" });
+    expect(baris[0]).toBe("Penjualan Des 2026: Rp1.230.000");
+    expect(teks).toContain("Penjualan belum bisa disaring per menu. Angka ini untuk semua menu.");
+  });
+});
+
+describe("temuan 3: penjualan per orang dan per bulan", () => {
+  const rentang = (tanggal_dari: string, tanggal_sampai: string) => ({ jenis: "penjualan" as const, tanggal_dari, tanggal_sampai });
+
+  it("penjualan seseorang dihitung dalam bulan itu, bukan sepanjang masa", async () => {
+    const ini = await jawab({ ...rentang("2026-12-01", "2026-12-31"), nama: "Bu Rina" });
+    expect(ini.baris).toEqual([
+      "Penjualan Bu Rina, Des 2026: Rp700.000", "1 pesanan, 20 box", "Uang masuk: Rp500.000", "Belum dibayar: Rp200.000",
+      `Lihat Penjualan: ${TAUTAN}`,
+    ]);
+    expect((await jawab({ ...rentang("2026-11-01", "2026-11-30"), nama: "Bu Rina" })).baris[0])
+      .toBe("Penjualan Bu Rina, Nov 2026: Rp120.000");
+    expect((await jawab({ ...rentang("2027-01-01", "2027-01-31"), nama: "Bu Rina" })).baris[0])
+      .toBe("Belum ada penjualan Jan 2027 dari Bu Rina.");
+  });
+
+  it("rentang lintas bulan memakai bulan tanggal akhir dan menyebutkannya", async () => {
+    const { baris, teks } = await jawab(rentang("2026-11-20", "2026-12-05"));
+    expect(baris[0]).toBe("Penjualan Des 2026: Rp1.230.000");
+    expect(teks).toContain("Yang ditampilkan hanya Des 2026, bulan tanggal akhir.");
+    expect((await jawab({ jenis: "penjualan", tanggal_dari: "2026-11-01" })).teks).toContain("hanya Des 2026");
+  });
+
+  it.each([
+    ["2026-12-01", "2026-12-31", false], ["2027-02-01", "2027-02-28", false], ["2028-02-01", "2028-02-29", false],
+    ["2026-12-01", "2026-12-28", true], ["2028-02-01", "2028-02-28", true], ["2026-11-01", "2026-11-30", false],
+  ])("%s sampai %s, sebagian: %s", async (dari, sampai, sebagian) => {
+    expect((await jawab(rentang(dari, sampai))).jawaban).toMatchObject({ rentang: sebagian ? "sebagian" : null });
+  });
+
+  it("pelanggan dengan tanggal disebut menyatakan angkanya sepanjang waktu", async () => {
+    expect((await jawab({ jenis: "pelanggan", nama: "Bu Rina", ...hari("2026-12-05") })).teks)
+      .toContain("dihitung dari semua waktu");
+  });
+});
+
+describe("temuan 4: ubah di web, laba, dan pesanan batal", () => {
+  it.each([
+    [{ topik: "ubah_menu", menu: "Paket A" }, "/menu"],
+    [{ topik: "ubah_pelanggan", nama: "Bu Rina" }, "/pelanggan"],
+    [{ topik: "hapus" }, "/pesanan"],
+    [{ menu: "Paket A" }, "/menu"],
+  ] as const)("ubah di web %o menaut ke %s tanpa mengklaim apa pun", async (isian, tujuan) => {
+    const { pesan, jawaban, sql } = await jawab({ jenis: "ubah_di_web", ...isian });
+    expect(pesan).toEqual([`Belum bisa diubah lewat chat. Ubah di web: ${TAUTAN}`]);
+    expect(jawaban.tujuan).toBe(tujuan);
+    expect(sql).toHaveLength(0);
+  });
+
+  it("untung dijawab bukan laba, lalu angka penjualan", async () => {
+    const { baris } = await jawab({ jenis: "penjualan", topik: "laba" });
+    expect(baris.slice(0, 2)).toEqual([
+      "CATHETEN mencatat penjualan, bukan laba, karena biaya bahan belum dicatat.", "Penjualan Des 2026: Rp1.230.000",
+    ]);
+  });
+
+  it("pesanan batal diarahkan ke halaman Pesanan", async () => {
+    const { baris, jawaban } = await jawab({ jenis: "pesanan", topik: "batal" });
+    expect(baris).toEqual([
+      "Pesanan yang dibatalkan tidak dirinci lewat chat. Lihat tab Semua di halaman Pesanan.",
+      `Lihat daftar pesanan: ${TAUTAN}`,
+    ]);
+    expect(jawaban.tujuan).toBe("/pesanan");
+  });
+});
+
+describe("temuan 5: rentang satu ujung dan tanggal pada riwayat serta draf", () => {
+  it("jadwal mulai besok mencakup semua sesudahnya", async () => {
+    const { baris, sql } = await jawab({ jenis: "jadwal", tanggal_dari: "2026-12-06" });
+    expect(baris.slice(0, 2)).toEqual(["Dicari: mulai Minggu, 6 Des.", "3 pesanan cocok:"]);
+    expect(sql[0]).toContain(">= '2026-12-06'");
+    expect(sql[0]).not.toContain("<=");
+  });
+
+  it("jadwal sampai suatu hari dimulai hari ini", async () => {
+    expect((await jawab({ jenis: "jadwal", tanggal_sampai: "2026-12-06" })).baris[0])
+      .toBe("Dicari: Sabtu, 5 Des sampai Minggu, 6 Des.");
+  });
+
+  it("uang masuk sejak dan sampai", async () => {
+    expect((await jawab({ jenis: "uang_masuk", tanggal_dari: "2026-12-01" })).baris[0])
+      .toBe("Diterima Selasa, 1 Des sampai Sabtu, 5 Des (menurut tanggal bayar): Rp850.000");
+    expect((await jawab({ jenis: "uang_masuk", tanggal_sampai: "2026-12-04" })).baris[0])
+      .toBe("Diterima sampai Jumat, 4 Des (menurut tanggal bayar): Rp470.000");
+  });
+
+  it("daftar masak satu ujung dijawab per hari dengan keterangan", async () => {
+    const { jawaban, teks } = await jawab({ jenis: "daftar_masak", tanggal_dari: "2026-12-06" });
+    expect(jawaban).toMatchObject({ tanggal: "2026-12-06", perHari: true });
+    expect(teks).toContain("Daftar masak dihitung per hari.");
+  });
+
+  it("riwayat menyatakan saringan tanggal diabaikan", async () => {
+    expect((await jawab({ jenis: "riwayat", nama: "Bu Rina", ...hari("2026-12-05") })).baris.slice(0, 2)).toEqual([
+      "Riwayat belum bisa disaring menurut tanggal. Berikut yang terbaru.", "Riwayat pesanan Bu Rina:",
+    ]);
+  });
+
+  it("belum dicek disaring menurut tanggal kirim", async () => {
+    const draf = [DRAF[0], { ...DRAF[0], id: uuid(3, 2), nama: "Mas Tio", tanggal: null as unknown as string }];
+    const cocok = await jawab({ jenis: "belum_dicek", ...hari("2026-12-08") }, { draf });
+    expect(cocok.baris).toEqual([
+      "1 perlu dicek untuk kirim Selasa, 8 Des:", "- Pesanan baru: Mbak Ayu; Snack Box 25; Selasa, 8 Des",
+      "Ada 1 lagi yang belum punya tanggal kirim.", `Lihat Perlu dicek: ${TAUTAN}`,
+    ]);
+    expect((await jawab({ jenis: "belum_dicek", ...hari("2026-12-09") })).baris[0])
+      .toBe("Tidak ada yang perlu dicek untuk kirim Rabu, 9 Des.");
+  });
+});
+
+describe("temuan 6: urutan daftar masak dan pemotongan", () => {
+  it("daftar masak terbanyak dulu, seperti web", async () => {
+    const isi = { pesanan: [PESANAN[0], { ...PESANAN[1], jumlah: 50 }] };
+    expect((await jawab({ jenis: "daftar_masak", ...hari("2026-12-06") }, isi)).baris.slice(1, 3))
+      .toEqual(["- Snack Box: 50 box", "- Paket A: 20 box"]);
+  });
+
+  it("teks tagihan yang tidak muat utuh tidak ikut, dan disebut", async () => {
+    const panjang = banyak(5, { menu: "M".repeat(300), jumlah: 1 });
+    const { pesan, teks } = await jawab({ jenis: "tagihan", nama: "Bu Rina" }, { pesanan: panjang, bayar: [] });
+    const terusan = pesan[1].split("\n\n");
+    expect(terusan.length).toBeGreaterThan(0);
+    expect(terusan.length).toBeLessThan(5);
+    for (const satu of terusan) expect(satu.endsWith("Terima kasih.")).toBe(true);
+    expect(teks).toContain(`hanya untuk ${terusan.length} dari 5 pesanan`);
+    expect(teks.endsWith(TAUTAN)).toBe(true);
+  });
+
+  it("satu teks tagihan pun tidak muat: tidak dikirim terpotong", async () => {
+    const raksasa = banyak(1, { menu: "M".repeat(1100), jumlah: 1 });
+    const { pesan, teks } = await jawab({ jenis: "tagihan", nama: "Bu Rina" }, { pesanan: raksasa, bayar: [] });
+    expect(pesan).toHaveLength(1);
+    expect(teks).toContain("Teks tagihan terlalu panjang untuk chat. Salin dari halaman pesanan.");
+    expect(teks.endsWith(TAUTAN)).toBe(true);
   });
 });

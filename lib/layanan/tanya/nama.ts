@@ -2,6 +2,7 @@
 // Nama yang hanya mirip disarankan, tidak dipilih.
 import type { ModelDb } from "@/db/models";
 import { kueriAkun } from "@/lib/db";
+import { formatTanggal } from "@/lib/format";
 import { rapikan, tanpaSapaan } from "@/lib/periksa/sasaran";
 
 const MAKS_SARAN = 3;
@@ -65,43 +66,99 @@ export function pilihNama<T>(cari: string, calon: T[], namaDari: (satu: T) => st
   return { cocok, mirip };
 }
 
-export type Orang = { nama: string; semuaNama: string[]; idPesanan: string[] };
+/**
+ * Daftar pilihan dengan pembeda: alamat bila ada. Bila namanya sama dan alamat kosong, dipakai
+ * pembeda cadangan. `senama` berarti menyebut nama saja tidak cukup untuk memilih.
+ */
+export function labelPilihan<T>(
+  calon: T[],
+  nama: (satu: T) => string,
+  alamat: (satu: T) => string | null | undefined,
+  cadangan: (satu: T) => string,
+) {
+  const hitung = new Map<string, number>();
+  for (const satu of calon) hitung.set(rapikan(nama(satu)), (hitung.get(rapikan(nama(satu))) ?? 0) + 1);
+  const ganda = (satu: T) => hitung.get(rapikan(nama(satu)))! > 1;
+  return {
+    pilihan: calon.map((satu) => {
+      const pembeda = alamat(satu) || (ganda(satu) ? cadangan(satu) : null);
+      return pembeda ? `${nama(satu)} (${pembeda})` : nama(satu);
+    }),
+    senama: calon.some(ganda),
+  };
+}
+
+export type Orang = {
+  nama: string;
+  semuaNama: string[];
+  alamat: string | null;
+  telepon: string | null;
+  /** Pesanan yang tidak dibatalkan. */
+  idPesanan: string[];
+  /** Hanya untuk riwayat; tidak ikut dicocokkan. */
+  idBatal: string[];
+  kirimTerakhir: string;
+};
 
 export type HasilOrang =
   | { status: "satu"; orang: Orang }
-  | { status: "pilih"; pilihan: string[] }
+  | { status: "pilih"; pilihan: string[]; senama: boolean }
   | { status: "tidak_ada"; saran: string[] };
 
 /**
- * Pemilik pesanan yang dimaksud: pelanggan (nama dan nama lain) beserta nama yang tercatat di
- * pesanan, termasuk pesanan tanpa data pelanggan. Dua kueri, berapa pun barisnya.
+ * Pemilik pesanan yang dimaksud, dibedakan per pelanggan (customerId) seperti halaman Pelanggan.
+ * Pesanan tanpa data pelanggan digabung ke satu-satunya pelanggan senama, selain itu berdiri
+ * sendiri. Pelanggan yang tidak punya pesanan selain yang batal tidak dicocokkan atau disarankan.
+ * Dua kueri, berapa pun barisnya.
  */
 export async function cariOrang(accountId: string, cari: string, model?: ModelDb): Promise<HasilOrang> {
   const kueri = kueriAkun(accountId, model);
   const [barisPelanggan, barisPesanan] = await Promise.all([
-    kueri.pelanggan.findAll({ attributes: ["id", "nama", "namaLain"] }),
-    kueri.pesanan.findAll({ attributes: ["id", "namaTampil", "customerId"] }),
+    kueri.pelanggan.findAll({ attributes: ["id", "nama", "namaLain", "alamat", "telepon"] }),
+    kueri.pesanan.findAll({ attributes: ["id", "namaTampil", "customerId", "status", "tanggalKirim"] }),
   ]);
   const pelanggan = new Map(barisPelanggan.map((baris) => baris.get({ plain: true })).map((satu) => [satu.id, satu]));
+  const senama = new Map<string, string[]>();
+  for (const { id, nama } of pelanggan.values()) senama.set(rapikan(nama), [...senama.get(rapikan(nama)) ?? [], id]);
 
-  // Nama tampil yang sama dianggap orang yang sama.
+  const pesanan = barisPesanan.map((baris) => baris.get({ plain: true })).map((satu) => {
+    const sama = senama.get(rapikan(satu.namaTampil));
+    const idPelanggan = satu.customerId && pelanggan.has(satu.customerId)
+      ? satu.customerId
+      : sama?.length === 1 ? sama[0] : null;
+    return { ...satu, idPelanggan, kunci: idPelanggan ?? `nama:${rapikan(satu.namaTampil)}` };
+  });
+
   const orang = new Map<string, Orang>();
-  function catat(nama: string, lain: string[]) {
-    const kunci = rapikan(nama);
-    const ada = orang.get(kunci) ?? { nama, semuaNama: [nama], idPesanan: [] };
-    ada.semuaNama.push(...lain);
-    orang.set(kunci, ada);
-    return ada;
+  for (const { id, namaTampil, tanggalKirim, status, idPelanggan, kunci } of pesanan) {
+    if (status === "batal") continue;
+    const data = idPelanggan ? pelanggan.get(idPelanggan) : undefined;
+    const satu = orang.get(kunci) ?? {
+      nama: data?.nama ?? namaTampil,
+      semuaNama: data ? [data.nama, ...data.namaLain] : [],
+      alamat: data?.alamat ?? null,
+      telepon: data?.telepon ?? null,
+      idPesanan: [],
+      idBatal: [],
+      kirimTerakhir: tanggalKirim,
+    };
+    satu.semuaNama.push(namaTampil);
+    satu.idPesanan.push(id);
+    if (tanggalKirim > satu.kirimTerakhir) satu.kirimTerakhir = tanggalKirim;
+    orang.set(kunci, satu);
   }
-  for (const { nama, namaLain } of pelanggan.values()) catat(nama, namaLain);
-  for (const baris of barisPesanan) {
-    const { id, namaTampil, customerId } = baris.get({ plain: true });
-    const pemilik = customerId ? pelanggan.get(customerId) : undefined;
-    catat(pemilik?.nama ?? namaTampil, [namaTampil]).idPesanan.push(id);
+  for (const { id, status, kunci } of pesanan) {
+    if (status === "batal") orang.get(kunci)?.idBatal.push(id);
   }
 
   const { cocok, mirip } = pilihNama(cari, [...orang.values()], (satu) => satu.semuaNama);
   if (cocok.length === 1) return { status: "satu", orang: cocok[0] };
-  if (cocok.length) return { status: "pilih", pilihan: cocok.map((satu) => satu.nama) };
-  return { status: "tidak_ada", saran: mirip.map((satu) => satu.nama) };
+  if (cocok.length) {
+    return {
+      status: "pilih",
+      ...labelPilihan(cocok, (satu) => satu.nama, (satu) => satu.alamat,
+        (satu) => satu.telepon || `kiriman terakhir ${formatTanggal(satu.kirimTerakhir)}`),
+    };
+  }
+  return { status: "tidak_ada", saran: [...new Set(mirip.map((satu) => satu.nama))] };
 }

@@ -43,6 +43,8 @@ export const EkstraksiV1Schema = z.strictObject({
   pertanyaan: z.array(z.string()),
   /** Hanya untuk intent "tanya_pesanan". Opsional agar data draf lama tetap sah. */
   tanya: TanyaPesananSchema.nullable().optional(),
+}).refine(({ intent, tanya }) => intent !== "tanya_pesanan" || Boolean(tanya), {
+  path: ["tanya"], error: "Intent tanya_pesanan wajib berisi tanya.",
 });
 
 export type Intent = z.infer<typeof IntentSchema>;

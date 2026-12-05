@@ -8,12 +8,13 @@ import { daftarDraf } from "../draf";
 import { ambilHariIni } from "../hari-ini";
 import { daftarMenu } from "../menu";
 import { daftarPelanggan } from "../pelanggan";
-import { ambilPenjualan } from "../penjualan";
+import { ambilPenjualan, susunPenjualan } from "../penjualan";
 import { rapikanTanya, type Formulir } from "./formulir";
 import { MAKS_HASIL_TANYA, type Jawaban } from "./jawaban";
-import { namaCocok, pilihNama } from "./nama";
+import { labelPilihan, namaCocok, pilihNama } from "./nama";
 import {
-  jawabBelumBayar, jawabDaftarMasak, jawabJadwal, jawabPesanan, jawabRiwayat, jawabTagihan, type Konteks,
+  jawabBelumBayar, jawabDaftarMasak, jawabJadwal, jawabPesanan, jawabRiwayat, jawabTagihan, pesananOrang,
+  type Konteks,
 } from "./pesanan";
 import { ambilUangMasuk } from "./uang-masuk";
 
@@ -22,11 +23,12 @@ export * from "./jawaban";
 
 async function jawabUangMasuk({ accountId, sekarang, model }: Konteks, formulir: Formulir): Promise<Jawaban> {
   const hariIni = tanggalJakarta(sekarang);
-  const dari = formulir.dari ?? formulir.sampai ?? hariIni;
-  const sampai = formulir.sampai ?? dari;
+  // "Sejak X" berakhir hari ini; "sampai X" tanpa batas awal; tanpa tanggal berarti hari ini.
+  const sampai = formulir.sampai ?? (formulir.dari && formulir.dari > hariIni ? formulir.dari : hariIni);
+  const dari = formulir.dari ?? (formulir.sampai ? null : hariIni);
   const [{ jumlah, dariBatal, pembayaran }, harian] = await Promise.all([
     ambilUangMasuk(accountId, dari, sampai, model),
-    dari === sampai ? ambilHariIni(accountId, dari, model) : null,
+    dari === sampai ? ambilHariIni(accountId, sampai, model) : null,
   ]);
   const pesanan = new Set(pembayaran.map(({ orderId }) => orderId));
   const satuPesanan = pesanan.size === 1 ? `/pesanan/${[...pesanan][0]}` : "/pesanan";
@@ -45,20 +47,34 @@ async function jawabUangMasuk({ accountId, sekarang, model }: Konteks, formulir:
   };
 }
 
-async function jawabPenjualan({ accountId, sekarang, model }: Konteks, formulir: Formulir): Promise<Jawaban> {
+const hariTerakhir = (bulan: string) => {
+  const [tahun, nomor] = bulan.split("-").map(Number);
+  return new Date(Date.UTC(tahun, nomor, 0)).toISOString().slice(0, 10);
+};
+
+/** Penjualan per bulan, yaitu bulan tanggal akhir yang diminta. Dengan nama: pesanan orang itu saja. */
+async function jawabPenjualan(konteks: Konteks, formulir: Formulir): Promise<Jawaban> {
+  const { accountId, sekarang, model } = konteks;
   const { dari, sampai, topik } = formulir;
-  const bulan = (dari ?? sampai ?? tanggalJakarta(sekarang)).slice(0, 7);
-  // Penjualan dihitung per bulan. Rentang yang bukan sebulan penuh diberi keterangan.
-  const sebagian = Boolean(dari || sampai)
-    && !(dari === `${bulan}-01` && sampai?.startsWith(bulan) && sampai >= `${bulan}-28`);
-  return {
-    jenis: "penjualan",
+  const hariIni = tanggalJakarta(sekarang);
+  const bulan = (sampai ?? (dari && dari > hariIni ? dari : hariIni)).slice(0, 7);
+  const [awal, akhir] = [`${bulan}-01`, hariTerakhir(bulan)];
+  const lintas = dari ? !dari.startsWith(bulan) : Boolean(sampai);
+  const sebagian = Boolean(dari || sampai) && !(dari === awal && sampai === akhir);
+  const dasar = {
+    jenis: "penjualan" as const,
     bulan,
-    sebagian,
+    menu: formulir.menu,
+    rentang: lintas ? "lintas" as const : sebagian ? "sebagian" as const : null,
     topik,
-    data: await ambilPenjualan(accountId, bulan, model),
     tujuan: "/penjualan",
   };
+  if (!formulir.nama) return { ...dasar, nama: null, data: await ambilPenjualan(accountId, bulan, model) };
+
+  const orang = await pesananOrang(konteks, formulir.nama, { dari: awal, sampai: akhir });
+  if (orang.jawaban) return orang.jawaban;
+  // Hitungannya sama dengan halaman Penjualan, hanya pesanannya disaring ke orang ini.
+  return { ...dasar, nama: orang.nama, data: susunPenjualan(bulan, orang.pesanan) };
 }
 
 async function jawabPelanggan({ accountId, model }: Konteks, formulir: Formulir): Promise<Jawaban> {
@@ -68,13 +84,23 @@ async function jawabPelanggan({ accountId, model }: Konteks, formulir: Formulir)
   if (!nama) {
     return { jenis: "daftar_pelanggan", pelanggan: semua.slice(0, MAKS_HASIL_TANYA), total: semua.length, tujuan };
   }
-  const { cocok, mirip } = pilihNama(nama, semua, (satu) => [satu.nama, ...(satu.namaLain ?? [])]);
-  if (cocok.length === 1) return { jenis: "pelanggan", topik, pelanggan: cocok[0], tujuan };
-  if (cocok.length) {
-    const pilihan = cocok.map((satu) => (satu.alamat ? `${satu.nama} (${satu.alamat})` : satu.nama));
-    return { jenis: "pilih", subjek: "pelanggan", nama, pilihan, tujuan };
+  const namaDari = (satu: (typeof semua)[number]) => [satu.nama, ...(satu.namaLain ?? [])];
+  const { cocok } = pilihNama(nama, semua, namaDari);
+  // Yang tidak punya pesanan aktif tidak ditawarkan selama ada pilihan lain, dan tidak disarankan.
+  const berpesanan = cocok.filter((satu) => satu.pesanan > 0);
+  const terpilih = berpesanan.length ? berpesanan : cocok;
+  if (terpilih.length === 1) {
+    const sepanjangWaktu = Boolean(formulir.dari || formulir.sampai);
+    return { jenis: "pelanggan", topik, sepanjangWaktu, pelanggan: terpilih[0], tujuan };
   }
-  return { jenis: "tidak_ada", subjek: "pelanggan", nama, saran: mirip.map((satu) => satu.nama), tujuan };
+  if (terpilih.length) {
+    const label = labelPilihan(terpilih, (satu) => satu.nama, (satu) => satu.alamat,
+      (satu) => satu.telepon || `${satu.pesanan} pesanan`);
+    return { jenis: "pilih", subjek: "pelanggan", nama, ...label, tujuan };
+  }
+  const { mirip } = pilihNama(nama, semua.filter((satu) => satu.pesanan > 0), namaDari);
+  const saran = [...new Set(mirip.map((satu) => satu.nama))];
+  return { jenis: "tidak_ada", subjek: "pelanggan", nama, saran, tujuan };
 }
 
 async function jawabMenu({ accountId, model }: Konteks, formulir: Formulir): Promise<Jawaban> {
@@ -97,16 +123,40 @@ async function jawabMenu({ accountId, model }: Konteks, formulir: Formulir): Pro
 }
 
 async function jawabBelumDicek({ accountId, model }: Konteks, formulir: Formulir): Promise<Jawaban> {
+  const { dari, sampai } = formulir;
   const semua = await daftarDraf(accountId, model);
   const namaDraf = (satu: (typeof semua)[number]) =>
     [satu.data.pelanggan.nama, satu.sasaran?.namaTampil].filter((nama): nama is string => Boolean(nama));
   const pilihan = formulir.nama ? pilihNama(formulir.nama, semua, namaDraf) : null;
-  const draf = pilihan?.cocok ?? semua;
-  if (pilihan && !draf.length) {
+  const milik = pilihan?.cocok ?? semua;
+  if (pilihan && !milik.length) {
     const saran = [...new Set(pilihan.mirip.flatMap((satu) => namaDraf(satu).slice(0, 1)))];
     return { jenis: "tidak_ada", subjek: "pesanan", nama: formulir.nama!, saran, tujuan: "/cek" };
   }
-  return { jenis: "belum_dicek", draf, tujuan: draf.length === 1 ? `/cek/${draf[0].id}` : "/cek" };
+  // Tanggal yang disebut menyaring tanggal kirim draf.
+  const kirim = (satu: (typeof semua)[number]) => satu.data.kirim.tanggal ?? satu.sasaran?.tanggalKirim ?? null;
+  const berentang = Boolean(dari || sampai);
+  const draf = berentang
+    ? milik.filter((satu) => {
+      const tanggal = kirim(satu);
+      return tanggal !== null && (!dari || tanggal >= dari) && (!sampai || tanggal <= sampai);
+    })
+    : milik;
+  return {
+    jenis: "belum_dicek",
+    dari,
+    sampai,
+    draf,
+    tanpaTanggal: berentang ? milik.filter((satu) => kirim(satu) === null).length : 0,
+    tujuan: draf.length === 1 ? `/cek/${draf[0].id}` : "/cek",
+  };
+}
+
+function halamanUbah({ topik, menu, nama }: Formulir): string {
+  if (topik === "ubah_menu") return "/menu";
+  if (topik === "ubah_pelanggan") return "/pelanggan";
+  if (topik === "hapus") return "/pesanan";
+  return menu ? "/menu" : nama ? "/pelanggan" : "/pesanan";
 }
 
 /** Cari jawaban untuk satu formulir milik akun pengirim. */
@@ -119,8 +169,12 @@ export async function cariJawaban(
   const konteks: Konteks = { accountId, sekarang, model };
   const formulir = rapikanTanya(tanya);
   const { jenis, nama, dari, sampai, statusBayar, topik } = formulir;
-  // Topik penjualan menang atas jenis yang mirip ("menu terlaris", "pelanggan terbesar").
-  if (topik === "menu_terlaris" || topik === "pelanggan_terbesar") return jawabPenjualan(konteks, formulir);
+  if (jenis === "ubah_di_web") return { jenis, tujuan: halamanUbah(formulir) };
+  if (topik === "batal") return { jenis: "pesanan_batal", tujuan: "/pesanan" };
+  // Topik penjualan menang atas jenis yang mirip ("menu terlaris", "pelanggan terbesar", "untung").
+  if (topik === "menu_terlaris" || topik === "pelanggan_terbesar" || topik === "laba") {
+    return jawabPenjualan(konteks, formulir);
+  }
 
   switch (jenis) {
     case "pesanan":
@@ -129,17 +183,21 @@ export async function cariJawaban(
         : jawabPesanan(konteks, formulir);
     case "tagihan":
       return nama ? jawabTagihan(konteks, formulir, nama) : jawabBelumBayar(konteks, formulir);
-    case "jadwal":
+    case "jadwal": {
       // Jadwal seseorang, yang disaring status bayarnya, atau beberapa hari dijawab dari daftar pesanan.
-      return nama || statusBayar || (dari && sampai && dari !== sampai)
-        ? jawabPesanan(konteks, formulir)
-        : jawabJadwal(konteks, formulir);
+      const beberapaHari = Boolean(dari || sampai) && dari !== sampai;
+      if (!nama && !statusBayar && !beberapaHari) return jawabJadwal(konteks, formulir);
+      // "Jadwal sampai Jumat" dimulai hari ini, bukan dari pesanan lama.
+      const hariIni = tanggalJakarta(sekarang);
+      const mulaiHariIni = !dari && sampai && sampai >= hariIni;
+      return jawabPesanan(konteks, mulaiHariIni ? { ...formulir, dari: hariIni } : formulir);
+    }
     case "daftar_masak":
       return nama ? jawabPesanan(konteks, formulir) : jawabDaftarMasak(konteks, formulir);
     case "uang_masuk":
       return nama ? jawabPesanan(konteks, { ...formulir, topik: "bayar" }) : jawabUangMasuk(konteks, formulir);
     case "penjualan":
-      return nama ? jawabPelanggan(konteks, formulir) : jawabPenjualan(konteks, formulir);
+      return jawabPenjualan(konteks, formulir);
     case "pelanggan":
       return jawabPelanggan(konteks, formulir);
     case "menu":

@@ -6,10 +6,18 @@ import { StatusBayarSchema, TanggalSchema } from "./data";
 export const JenisTanyaSchema = z.enum([
   "pesanan", "jadwal", "daftar_masak", "uang_masuk", "tagihan", "penjualan",
   "pelanggan", "menu", "belum_dicek", "riwayat", "excel",
+  /** Permintaan ubah yang belum didukung lewat chat. */
+  "ubah_di_web",
 ]);
 /** "belum_lunas" mencakup belum bayar dan DP. */
 export const StatusBayarTanyaSchema = z.enum([...StatusBayarSchema.options, "belum_lunas"]);
-export const TopikTanyaSchema = z.enum(["isi", "bayar", "jadwal", "alamat", "menu_terlaris", "pelanggan_terbesar"]);
+export const TopikTanyaSchema = z.enum([
+  "isi", "bayar", "jadwal", "alamat", "menu_terlaris", "pelanggan_terbesar",
+  /** Ditanya untung atau laba, atau tentang pesanan yang dibatalkan. */
+  "laba", "batal",
+  /** Hanya untuk "ubah_di_web". */
+  "ubah_menu", "ubah_pelanggan", "hapus",
+]);
 
 export const TanyaPesananSchema = z.strictObject({
   jenis: JenisTanyaSchema,

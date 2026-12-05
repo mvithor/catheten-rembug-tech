@@ -10,9 +10,10 @@ export type SaringTanya = {
   sampai: string | null;
   statusBayar: StatusBayarTanya | null;
   topik: TopikTanya | null;
+  menu: string | null;
 };
 
-export type Formulir = SaringTanya & { jenis: JenisTanya; menu: string | null };
+export type Formulir = SaringTanya & { jenis: JenisTanya };
 
 /** Satu baris tanpa tanda format WhatsApp; null bila tidak ada huruf atau angka. */
 function rapikanSebutan(teks: string | null | undefined): string | null {
