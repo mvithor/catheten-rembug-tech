@@ -1,3 +1,5 @@
+import { GalatApiSchema, MasukDemoSchema } from "@/lib/kontrak";
+
 type OpsiApiWeb = {
   metode?: "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
   isi?: unknown;
@@ -13,6 +15,33 @@ export class ApiWebError extends Error {
     super(pesan);
     this.name = "ApiWebError";
   }
+}
+
+export async function masukDemo(kode: string): Promise<void> {
+  const masukan = MasukDemoSchema.safeParse({ kode });
+  if (!masukan.success) throw new Error("Isi kode akun demo.");
+
+  let respons: Response;
+  try {
+    respons = await fetch("/api/masuk/demo", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify(masukan.data),
+    });
+  } catch {
+    throw new Error("Server belum bisa dihubungi. Coba lagi.");
+  }
+  if (respons.ok) return;
+  if (respons.status === 404 || respons.status === 405) {
+    throw new Error("Layanan masuk demo belum tersedia. Buka dasbor contoh untuk melanjutkan.");
+  }
+  const hasil = GalatApiSchema.safeParse(await respons.json().catch(() => null));
+  throw new ApiWebError(
+    hasil.success ? hasil.data.pesan : "Masuk belum berhasil. Periksa kode dan coba lagi.",
+    respons.status,
+    hasil.success ? hasil.data.galat : undefined,
+  );
 }
 
 /** Jalur relatif terhadap /api/web, misalnya "pesanan?hal=1". */

@@ -1,22 +1,16 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { EmptyState } from "@/components/dashboard/states";
+import { FormMasuk } from "./form-masuk";
 
 export const metadata: Metadata = { title: "Masuk" };
 
 export default function Page() {
   return (
-    <>
-      <h1 className="mt-6 mb-4 text-title font-bold">Masuk</h1>
-      <EmptyState
-        title="Segera"
-        description="Masuk lewat WhatsApp dan kode demo belum tersedia."
-        action={
-          <Link href="/" className="inline-flex min-h-touch items-center rounded-md font-semibold text-primary underline underline-offset-4 hover:text-zaitun-800">
-            Buka dasbor contoh
-          </Link>
-        }
-      />
-    </>
+    <section className="rounded-2xl bg-card p-5 md:p-7">
+      <h1 className="text-title font-bold">Masuk</h1>
+      <p className="mt-2 text-tinta-700">
+        Untuk masuk sebagai pemilik, ketik WEB ke kontak CATHETEN. Bot mengirim tautan yang berlaku 30 menit.
+      </p>
+      <FormMasuk />
+    </section>
   );
 }
