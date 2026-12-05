@@ -93,10 +93,13 @@ async function isiDataDemo(kueri: KueriDemo, data: DataDemo, dasar: string, tran
   })), opsi);
 }
 
-export async function jalankanDemo(sequelize: Sequelize, model: ModelDb, operasi: OperasiDemo) {
-  const nomorWa = process.env.SEED_OWNER_WA;
+export async function jalankanDemo(sequelize: Sequelize, model: ModelDb, operasi: OperasiDemo, lingkungan = {
+  nomorWa: process.env.SEED_OWNER_WA,
+  tanggalDasar: process.env.SEED_BASE_DATE,
+}) {
+  const { nomorWa, tanggalDasar } = lingkungan;
   if (!nomorWa || !polaNomorWa.test(nomorWa)) throw new GalatDemo("SEED_OWNER_WA wajib berupa angka dengan awalan 62.");
-  const tanggal = TanggalSchema.safeParse(process.env.SEED_BASE_DATE || hariIniWib(new Date()));
+  const tanggal = TanggalSchema.safeParse(tanggalDasar || hariIniWib(new Date()));
   if (!tanggal.success) throw new GalatDemo("SEED_BASE_DATE harus berupa tanggal YYYY-MM-DD yang sah.");
 
   try {
