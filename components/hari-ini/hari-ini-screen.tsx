@@ -146,7 +146,7 @@ export function HariIniScreen() {
         <>
           <PitaHari pita={terakhir.pita} tanggal={hari ?? terakhir.tanggal} hariIni={hariIni} gantiTanggal={gantiTanggal} />
           <p className="text-muted-foreground">Jadwal terakhir, {formatTanggal(terakhir.tanggal)}</p>
-          <DaftarMasak daftar={terakhir.daftarMasak} />
+          <DaftarMasak daftar={terakhir.daftarMasak} kapasitas={terakhir.kapasitasBoxHarian} />
           {terakhir.jadwal.length > 0 && <JadwalHarian jadwal={terakhir.jadwal} />}
         </>
       )}
@@ -182,7 +182,7 @@ export function HariIniScreen() {
                 <div className="order-2 xl:order-none"><JadwalHarian jadwal={data.jadwal} berikutnyaId={berikutnya?.id} /></div>
               </div>
               <div className="contents xl:grid xl:gap-4">
-                <div className="order-1 xl:order-none"><DaftarMasak daftar={data.daftarMasak} tanggalAlat={galat ? undefined : data.tanggal} /></div>
+                <div className="order-1 xl:order-none"><DaftarMasak daftar={data.daftarMasak} tanggalAlat={galat ? undefined : data.tanggal} kapasitas={data.kapasitasBoxHarian} /></div>
                 <div className="order-3 xl:order-none"><PembayaranHarian pembayaran={data.pembayaran} /></div>
                 <div className="order-4 xl:order-none"><PerubahanHarian perubahan={data.perubahan} /></div>
               </div>

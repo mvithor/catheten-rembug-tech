@@ -18,12 +18,14 @@ import type {
 } from "../../lib/kontrak";
 import { kolomTabel } from "./kolom-k1";
 import { kolomTabelNomor, kolomTambahanNomor } from "./kolom-nomor";
+import { kolomTambahanKapasitas } from "./kolom-kapasitas";
 import { JenisDrafSchema } from "../../lib/kontrak/data";
 
 // Kolom model = skema G1 ditambah kolom dari migrasi sesudahnya.
 const kolomModel = {
   ...kolomTabel,
   ...kolomTabelNomor,
+  accounts: { ...kolomTabel.accounts, ...kolomTambahanKapasitas.accounts },
   drafts: {
     ...kolomTabel.drafts,
     ...kolomTambahanNomor.drafts,
@@ -44,7 +46,8 @@ export type Account = ModelTabel<{
   nomorWa: string;
   kota: string | null;
   demo: boolean;
-}, "demo">;
+  kapasitasBoxHarian: number | null;
+}, "demo" | "kapasitasBoxHarian">;
 
 export type MenuItem = ModelTabel<{
   accountId: string;

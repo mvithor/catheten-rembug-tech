@@ -18,11 +18,14 @@ export type IsiJawaban =
     jenis: "tagihan"; nama: string; menu: string | null; dari: string | null; sampai: string | null;
     pesanan: PesananRingkas[]; total: number; totalSisa: number; teks: string[];
   }
-  /** Dengan `menu`, `totalBox` hanya box menu itu. */
-  | { jenis: "jadwal"; tanggal: string; menu: string | null; pesanan: PesananRingkas[]; total: number; totalBox: number }
+  /** Dengan `menu`, `totalBox` hanya box menu itu. `kapasitas` null bila tidak dipakai atau disaring menu. */
+  | {
+    jenis: "jadwal"; tanggal: string; menu: string | null; pesanan: PesananRingkas[]; total: number; totalBox: number;
+    kapasitas?: number | null;
+  }
   | {
     jenis: "daftar_masak"; tanggal: string; perHari: boolean; menu: string | null;
-    daftar: HariIni["daftarMasak"]; totalBox: number;
+    daftar: HariIni["daftarMasak"]; totalBox: number; kapasitas?: number | null;
   }
   /**
    * `jumlah` menurut tanggal bayar. `kiriman` menurut tanggal kirim, sama dengan halaman Hari ini;

@@ -11,7 +11,11 @@ export function GET(permintaan: NextRequest) {
 export function PATCH(permintaan: NextRequest) {
   return layaniWeb(permintaan, async (accountId) => {
     const isi = kontrakWeb["PATCH pengaturan"].body.safeParse(await bacaIsi(permintaan));
-    if (!isi.success) return balasGalat(400, "isian_salah", "Isi nama usaha dan nama pemilik.");
+    if (!isi.success) {
+      return isi.error.issues.some(({ path }) => path[0] === "kapasitasBoxHarian")
+        ? balasGalat(400, "kapasitas_salah", "Kapasitas masak per hari diisi bilangan bulat 1 sampai 10000 box, atau dikosongkan.")
+        : balasGalat(400, "isian_salah", "Isi nama usaha dan nama pemilik.");
+    }
     return tangkapGalat(() => ubahPengaturan(accountId, isi.data));
   });
 }

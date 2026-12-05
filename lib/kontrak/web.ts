@@ -19,6 +19,7 @@ import { DataDrafSchema } from "./ekstraksi";
 const RupiahSchema = z.int().nonnegative();
 const HitunganSchema = z.int().nonnegative();
 const JumlahPositifSchema = z.int().positive();
+export const KapasitasBoxHarianSchema = z.int().min(1).max(10000);
 const TeksIsianSchema = z.string().trim().min(1);
 const BulanSchema = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/);
 export const MAKS_NAMA_MENU_LAIN = 60;
@@ -121,6 +122,8 @@ export const HariIniSchema = z.strictObject({
     keterangan: z.string(),
     waktu: WaktuSchema,
   })),
+  /** Batas masak per hari dalam box; null bila tidak dipakai. */
+  kapasitasBoxHarian: KapasitasBoxHarianSchema.nullable().optional(),
 });
 
 export const RingkasSchema = z.strictObject({ menunggu: HitunganSchema });
@@ -295,6 +298,8 @@ export const UbahPengaturanSchema = z.strictObject({
   namaUsaha: TeksIsianSchema,
   namaPemilik: TeksIsianSchema,
   kota: z.string().nullable(),
+  /** Batas masak per hari dalam box; null = tidak dipakai. Tidak dikirim = tidak berubah. */
+  kapasitasBoxHarian: KapasitasBoxHarianSchema.nullable().optional(),
 });
 export const PengaturanSchema = UbahPengaturanSchema.extend({
   demo: z.boolean(),
