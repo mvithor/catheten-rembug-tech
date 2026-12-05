@@ -156,6 +156,11 @@
   transition: background-color 150ms, color 150ms;
 }
 
+/* Kelas outline-none pada Button mematikan gaya garis, sehingga cincin fokusnya tidak tampak. */
+[data-slot="button"]:focus-visible {
+  outline-style: solid;
+}
+
 [data-slot="drawer-content"].more-drawer,
 [data-slot="drawer-overlay"].more-overlay {
   animation: none !important;
