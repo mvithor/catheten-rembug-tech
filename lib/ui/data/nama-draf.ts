@@ -18,3 +18,11 @@ export function namaTampilDraf(
   if (namaDitandai(draf.pemeriksaan)) return NAMA_BELUM_JELAS;
   return draf.data.pelanggan.nama?.trim() || draf.sasaran?.namaTampil || cadangan;
 }
+
+/**
+ * Judul kartu keputusan. Nama yang ditandai tidak dibaca seperti nama orang:
+ * "Pesanan baru · nama belum jelas", bukan "Pesanan baru dari Nama belum jelas".
+ */
+export function judulKartuDraf(judul: string, nama: string, namaBelumJelas: boolean): string {
+  return namaBelumJelas ? `${judul} · nama belum jelas` : `${judul} dari ${nama}`;
+}

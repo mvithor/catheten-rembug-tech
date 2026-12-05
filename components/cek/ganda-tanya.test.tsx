@@ -48,6 +48,18 @@ const renderKartu = (draf: Draf) => renderToStaticMarkup(
   <KartuKeputusan draf={draf} menu={menu as never} judul="Pesanan baru" deskripsi="" posisi="1 dari 1" selesai={() => {}} onUrungkan={() => {}} />,
 );
 
+describe("judul kartu", () => {
+  it("nama ditandai: titik tengah dan huruf kecil, bukan 'dari Nama belum jelas'", () => {
+    const html = renderKartu(buatDraf({ pemeriksaan: [{ kolom: "pelanggan.nama", lulus: false, pesan: "Nama belum jelas." }] }));
+    expect(html).toContain("Pesanan baru · nama belum jelas</h2>");
+    expect(html).not.toContain("dari Nama belum jelas");
+  });
+
+  it("nama jelas: 'Pesanan baru dari Ayu'", () => {
+    expect(renderKartu(buatDraf())).toContain("Pesanan baru dari Ayu</h2>");
+  });
+});
+
 describe("peringatan pesanan ganda", () => {
   const ganda = { kolom: "ganda", lulus: false, pesan: PESAN_GANDA };
 

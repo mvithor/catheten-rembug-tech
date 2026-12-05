@@ -10,7 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { HARIAN_MEMAKAI_CONTOH, tanggalDemo, kekuranganDraf, ubahDraf } from "@/lib/ui/data/harian";
-import { namaTampilDraf } from "@/lib/ui/data/nama-draf";
+import { judulKartuDraf, namaDitandai, namaTampilDraf } from "@/lib/ui/data/nama-draf";
 import { tanggalAcuanPesanan } from "@/lib/ui/data/pesanan";
 import { usePutusanDraf, type PutusanDraf } from "@/hooks/use-putusan-draf";
 import { CaraKirimSchema, type Draf, type Menu, type UbahDraf } from "@/lib/kontrak";
@@ -96,6 +96,7 @@ export function KartuKeputusan({ draf, menu, judul, deskripsi, posisi, selesai, 
   const { data, saran } = asal;
   const nama = ubah.namaPelanggan ?? data.pelanggan.nama ?? "";
   // Nama yang ditandai program tidak menjadi judul sampai pemilik membetulkannya.
+  const namaBelumJelas = ubah.namaPelanggan === undefined && namaDitandai(asal.pemeriksaan);
   const namaTampil = ubah.namaPelanggan === undefined
     ? namaTampilDraf(asal, "pelanggan")
     : nama.trim() || asal.sasaran?.namaTampil || "pelanggan";
@@ -189,7 +190,7 @@ export function KartuKeputusan({ draf, menu, judul, deskripsi, posisi, selesai, 
   return (
     <article aria-labelledby="judul-keputusan" className="min-w-0 pb-24 md:pb-0">
       <div className="md:mb-4 md:flex md:items-baseline md:justify-between md:gap-3">
-        <h2 id="judul-keputusan" className="sr-only text-card-title font-bold wrap-anywhere md:not-sr-only">{judul} dari {namaTampil}</h2>
+        <h2 id="judul-keputusan" className="sr-only text-card-title font-bold wrap-anywhere md:not-sr-only">{judulKartuDraf(judul, namaTampil, namaBelumJelas)}</h2>
         <span className="hidden shrink-0 text-caption text-muted-foreground md:block">{posisi}</span>
       </div>
       <PeringatanGanda pemeriksaan={asal.pemeriksaan} />
