@@ -23,7 +23,7 @@ Server Ubuntu 24.04 (2 vCPU, RAM sekitar 2 GB, swap 2 GB), Node 24, npm 11, pm2,
 
 | Kode | Fase | Tugas | Selesai bila |
 |---|---|---|---|
-| OPS-1 | 1, sampai 10.00 | `create-next-app` (TypeScript, App Router, Tailwind), `shadcn init`, dependensi: sequelize, pg, pg-hstore, sequelize-cli, zod, klien Gemini resmi, pustaka xlsx. Kerangka folder, skrip, `.env.example`, `output: standalone`. Cabang `sprint`, basis worktree Orca ke `sprint` | Komit fondasi, `build` lolos |
+| OPS-1 | 1, sampai 10.00 | `create-next-app` (TypeScript, App Router, Tailwind), `shadcn init`, dependensi: sequelize, pg, pg-hstore, sequelize-cli, zod, klien Gemini resmi, pustaka xlsx. Kerangka folder, skrip, `.env.example`, `output: standalone`. **Jangan menimpa `.gitignore`, `AGENTS.md`, `CLAUDE.md`, `DESIGN.md`, dan isi `docs/`**: bila `create-next-app` membuat `.gitignore` sendiri, gabungkan dengan yang ada, jangan ganti. Sebelum komit fondasi, jalankan `git status` dan pastikan tidak ada berkas env atau rekaman ikut. Cabang `sprint`, basis worktree Orca ke `sprint` | Komit fondasi, `build` lolos |
 | OPS-2 | 1, sampai 10.40 | `/api/sehat` (cek database), skrip deploy, deploy pertama, ganti nama variabel `KIRIMCHAT_*` ke `KIRIMDEV_*`, ambil `PHONE_ID`, pilih `GEMINI_MODEL` | Alamat publik menjawab 200 |
 | OPS-3 | 1 sampai 2 | Buat langganan webhook setelah rute penyaring ter-deploy. *Secret* langsung ditulis ke berkas env server tanpa ditampilkan | Pesan dari nomor acak tidak menambah baris |
 | OPS-4 | 2 | Uji kirim teks dan tombol ke HP pemilik. Catat bentuk nyata payload tombol, suara, dan pesan terusan ke Spek 04 | Contoh payload tercatat tanpa data pribadi |

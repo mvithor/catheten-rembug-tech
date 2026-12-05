@@ -1,7 +1,33 @@
-.playwright-mcp/
+# Rahasia. Hanya .env.example (tanpa nilai) yang boleh dikomit.
 .env*
+!.env.example
+*.env
+*.pem
+*.key
+
+# Dependensi dan hasil build
 node_modules/
 .next/
-.DS_Store
+out/
+coverage/
+*.tsbuildinfo
+next-env.d.ts
+.vercel/
+
+# Log dan hasil uji lokal
+*.log
+eval/out/
+
+# Data pribadi: rekaman suara tim tidak masuk repo
 docs/data/media/
-!.env.example
+*.ogg
+*.opus
+*.m4a
+*.mp3
+*.wav
+
+# Alat lokal
+.DS_Store
+.playwright-mcp/
+.claude/settings.local.json
+.claude/.cc-writes/
