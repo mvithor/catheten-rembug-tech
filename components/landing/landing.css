@@ -1,0 +1,261 @@
+.landing-root {
+  color: #252a1c;
+  background-color: #252a1c;
+  overflow-x: clip;
+}
+
+.landing-bintik {
+  background-color: #252a1c;
+  background-image: radial-gradient(color-mix(in srgb, #89986d 28%, transparent) 1px, transparent 1.5px);
+  background-size: 22px 22px;
+  color: #f6f0d7;
+}
+
+.landing-root :where(button:not(:disabled), a[href], summary, [role="tab"]) {
+  cursor: pointer;
+}
+
+.landing-root :where(button:disabled) {
+  cursor: not-allowed;
+}
+
+.landing-root :where(a[href], button, summary, input, select):focus-visible {
+  outline: 2px solid #4f5a3a;
+  outline-offset: 2px;
+}
+
+.landing-bintik :where(a[href], button, summary, input, select):focus-visible {
+  outline: 2px solid #c5d89d;
+  outline-offset: 2px;
+}
+
+.landing-tombol {
+  transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;
+}
+
+.landing-stabilo-judul {
+  display: inline-block;
+  border-radius: 10px;
+  background-color: #c5d89d;
+  color: #252a1c;
+  padding: 0.04em 0.34em 0.1em;
+}
+
+.landing-stabilo-kata {
+  display: inline;
+  border-radius: 6px;
+  padding: 0.01em 0.28em;
+  background-color: #c5d89d;
+  color: #252a1c;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
+/* Penyingkap akordeon native agar rapi tanpa panah bawaan browser */
+.landing-faq-summary {
+  list-style: none;
+}
+
+.landing-faq-summary::-webkit-details-marker {
+  display: none;
+}
+
+.landing-faq-item[open] .landing-faq-ikon {
+  transform: rotate(45deg);
+}
+
+.landing-faq-ikon {
+  transition: transform 150ms ease, background-color 150ms ease;
+}
+
+/* Gelombang voice note */
+.landing-gelombang-bar {
+  transform-origin: center center;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes landing-naik {
+    from {
+      opacity: 0;
+      transform: translateY(16px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  @keyframes landing-baris {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  @keyframes landing-stabilo-nyala {
+    from {
+      background-color: transparent;
+    }
+    to {
+      background-color: #c5d89d;
+    }
+  }
+
+  @keyframes landing-garis {
+    from {
+      stroke-dashoffset: 100;
+      opacity: 0.35;
+    }
+    to {
+      stroke-dashoffset: 0;
+      opacity: 1;
+    }
+  }
+
+  @keyframes landing-denyut-sekali {
+    0% {
+      transform: scale(1);
+    }
+    45% {
+      transform: scale(1.08);
+    }
+    100% {
+      transform: scale(1);
+    }
+  }
+
+  @keyframes landing-penanda {
+    from {
+      opacity: 0;
+      transform: scale(0.84);
+    }
+    to {
+      opacity: 1;
+      transform: scale(1);
+    }
+  }
+
+  @keyframes landing-tab-masuk {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  @keyframes landing-kata-muncul {
+    from {
+      opacity: 0;
+      transform: translateY(3px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  @keyframes landing-gelombang-gerak {
+    0%,
+    100% {
+      transform: scaleY(0.45);
+    }
+    50% {
+      transform: scaleY(1);
+    }
+  }
+
+  /* Hero langsung berjalan saat halaman dimuat dan tetap terbaca walau JS mati */
+  .hero-muncul {
+    animation: landing-naik 480ms cubic-bezier(0.22, 1, 0.36, 1) var(--delay, 0ms) both;
+  }
+
+  .hero-stabilo-anim {
+    animation: landing-stabilo-nyala 360ms ease-out var(--delay, 0ms) both;
+  }
+
+  .hero-garis-anim {
+    stroke-dasharray: 100;
+    stroke-dashoffset: 100;
+    animation: landing-garis 580ms cubic-bezier(0.22, 1, 0.36, 1) var(--delay, 900ms) both;
+  }
+
+  .hero-baris-anim {
+    animation: landing-baris 360ms cubic-bezier(0.22, 1, 0.36, 1) var(--delay, 1300ms) both;
+  }
+
+  .hero-badge-denyut {
+    animation: landing-denyut-sekali 480ms ease-in-out 2150ms 1 both;
+  }
+
+  /* Bagian gulir: hanya tersembunyi bila JS aktif dan elemen belum masuk layar */
+  [data-anim="tunggu"] .anim-naik,
+  [data-anim="tunggu"] .anim-baris,
+  [data-anim="tunggu"] .anim-penanda {
+    opacity: 0;
+  }
+
+  [data-anim="tunggu"] .anim-garis {
+    stroke-dasharray: 100;
+    stroke-dashoffset: 100;
+    opacity: 0;
+  }
+
+  [data-anim="tampil"] .anim-naik {
+    animation: landing-naik 520ms cubic-bezier(0.22, 1, 0.36, 1) var(--delay, 0ms) both;
+  }
+
+  [data-anim="tampil"] .anim-baris {
+    animation: landing-baris 340ms cubic-bezier(0.22, 1, 0.36, 1) var(--delay, 0ms) both;
+  }
+
+  [data-anim="tampil"] .anim-penanda {
+    animation: landing-penanda 380ms cubic-bezier(0.22, 1, 0.36, 1) var(--delay, 0ms) both;
+  }
+
+  [data-anim="tampil"] .anim-garis {
+    stroke-dasharray: 100;
+    stroke-dashoffset: 100;
+    animation: landing-garis 520ms cubic-bezier(0.22, 1, 0.36, 1) var(--delay, 160ms) both;
+  }
+
+  [data-anim="tampil"] .anim-stabilo {
+    animation: landing-stabilo-nyala 340ms ease-out var(--delay, 0ms) both;
+  }
+
+  .tab-panel-masuk {
+    animation: landing-tab-masuk 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .kata-transkrip-anim {
+    animation: landing-kata-muncul 240ms ease-out var(--delay, 0ms) both;
+  }
+
+  .gelombang-aktif .landing-gelombang-bar {
+    animation: landing-gelombang-gerak 540ms ease-in-out var(--bar-delay, 0ms) 4 alternate both;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .landing-root *,
+  .landing-root *::before,
+  .landing-root *::after {
+    animation: none !important;
+    transition-duration: 0.01ms !important;
+  }
+
+  [data-anim] .anim-naik,
+  [data-anim] .anim-baris,
+  [data-anim] .anim-penanda,
+  [data-anim] .anim-garis {
+    opacity: 1 !important;
+    transform: none !important;
+    stroke-dashoffset: 0 !important;
+  }
+}

@@ -36,7 +36,7 @@ describe("proxy", () => {
   });
 
   it("membuka jalur publik dan aset statis", () => {
-    for (const jalur of ["/masuk", "/api/masuk/demo", "/api/webhooks/kirimdev", "/api/sehat", "/favicon.ico", "/_next/static/a.js"]) {
+    for (const jalur of ["/beranda", "/masuk", "/api/masuk/demo", "/api/webhooks/kirimdev", "/api/sehat", "/favicon.ico", "/_next/static/a.js"]) {
       expect(diteruskan(proxy(minta(jalur))), jalur).toBe(true);
     }
   });
