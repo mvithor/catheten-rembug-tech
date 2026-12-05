@@ -186,6 +186,27 @@ async function utama() {
     cek("setelah Setujui, jam jadi 14:00", (await pesanan(akun, "Salma"))[0]?.jam_kirim?.startsWith("14:00") === true, JSON.stringify((await pesanan(akun, "Salma"))[0]));
   }
 
+  if (jalan("K9")) {
+    skenario("K9 Koreksi berlapis pada kartu tersimpan, lalu Setujui; lunas lewat web");
+    const r = await tukar({ teks: "Bu Wening pesan Paket A 12 box Jumat 18 Des jam 10 ambil sendiri", diteruskan: true });
+    const k = kartuDari(r.balasan)[0];
+    await setujui(k);
+    const satu = await tukar({ teks: "jumlahnya jadi 15 box ya", balasKe: k?.wamid }, "geser kartu tersimpan: jumlah");
+    const k1 = kartuDari(satu.balasan)[0];
+    const dua = await tukar({ teks: "jamnya jadi jam 11", balasKe: k1?.wamid }, "geser kartu perubahan: jam");
+    const k2 = kartuDari(dua.balasan).at(-1) ?? k1;
+    const s = await setujui(k2, "Setujui kartu perubahan berlapis");
+    const [p] = await pesanan(akun, "Wening");
+    cek("koreksi berlapis tersimpan: 15 box jam 11.00", p?.item === "Paket A 15" && p?.jam_kirim?.startsWith("11:00") === true, `${JSON.stringify(p)} | ${ringkas(s.balasan)}`);
+    if (p) {
+      const lunas = await tukar({ teks: "bu wening sudah lunas" }, "kabar lunas 1");
+      const kl = kartuDari(lunas.balasan)[0];
+      if (kl) await setujui(kl);
+      const lagi = await tambahDariTeks(akun, "Bu Wening sudah lunas");
+      cek("kabar lunas ulang di Tambah web tidak membuat draf", (lagi as { status: string }).status === "tanpa_sasaran" || (lagi as { status: string }).status === "bukan_pesanan", JSON.stringify(lagi).slice(0, 160));
+    }
+  }
+
   await tutup();
 }
 

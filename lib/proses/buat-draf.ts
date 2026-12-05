@@ -354,6 +354,9 @@ async function buatDraf(
         menu: katalog, itemDrafLama: lama.data, pesananAktif: sasaranLama, drafMenunggu, drafId: lama.id, sekarang, janganAlihkan: true,
         sumberMedia: sumberMediaDraf([...pesanLama, ...pesan]),
         sasaranTerpilih, pelanggan, kapasitas: await kapasitasUntuk(lama.jenis, kueri, sekarang, transaction),
+        // Nama yang diisi dari pesanan yang dituju (kartu dari balasan kartu tersimpan) tidak punya bukti di pesan.
+        namaManual: !lama.data.pelanggan.bukti && !jawaban.pelanggan.nama && Boolean(lama.data.pelanggan.nama)
+          && !lama.pemeriksaan?.some((satu) => satu.kolom === "pelanggan.nama" && !satu.lulus),
       });
       const { pemeriksaan, pertanyaan, orderId } = hasilPeriksa;
       const data = { ...hasilPeriksa.data, ...(lama.data.menuDiperbarui && { menuDiperbarui: lama.data.menuDiperbarui }) };
@@ -412,7 +415,7 @@ async function buatDraf(
       return;
     }
     const kartu = await simpanKartu(kueri, pesan, hasil, { ...cek, jenis: "selesai" }, media[0]?.id, sekarang, kelompok);
-    await kirimKartu(kelompok, kueri, kartu, [], [cek.sasaran]);
+    await kirimKartu(kelompok, kueri, kartu, menu, [cek.sasaran]);
     return { status: "ok", draftId: kartu.id } as const;
   }
 
@@ -457,6 +460,7 @@ async function buatDraf(
     // Kartu dari balasan pada kartu tersimpan tidak menyebut nama: pakai nama pesanan yang dituju,
     // supaya Perlu dicek dan Hari ini tidak menampilkan "tanpa nama".
     const data = sasaranTerpilih && orderId === sasaranTerpilih.id && !cek.data.pelanggan.nama
+      && sasaranTerpilih.namaTampil !== "Tanpa nama"
       ? { ...cek.data, pelanggan: { ...cek.data.pelanggan, nama: sasaranTerpilih.namaTampil } } : cek.data;
     const jenis = data.intent;
     if (jenis === "bukan_pesanan" || jenis === "tanya_pesanan") return;
@@ -468,10 +472,13 @@ async function buatDraf(
     }
     // Kabar bayar untuk pesanan yang sudah lunas: dijawab apa adanya, tanpa kartu yang tidak bisa disetujui.
     const dibayarPenuh = jenis === "info_bayar" && orderId
-      ? (sasaranBayar ?? pesananAktif).find((p) => p.id === orderId && p.dibayar != null && p.total > 0 && p.dibayar >= p.total)
+      ? (sasaranBayar ?? pesananAktif).find((p) => p.id === orderId
+        && (p.statusBayar === "lunas" || (p.dibayar != null && p.dibayar >= p.total)))
       : undefined;
     if (!penjelasan && dibayarPenuh) penjelasan = penjelasanSudahLunas(dibayarPenuh);
-    if (penjelasan && (kelompok || (!orderId && !cek.pilihanSasaran.length && jenis !== "pesanan_baru"))) {
+    // Di web, pesanan lunas atau tanpa perubahan juga dijawab tanpa draf yang tidak bisa disetujui.
+    const tanpaDraf = Boolean(dibayarPenuh) || cek.tanpaPerubahan;
+    if (penjelasan && (kelompok || tanpaDraf || (!orderId && !cek.pilihanSasaran.length && jenis !== "pesanan_baru"))) {
       await kueri.panggilanAi.create(catatanAi(hasil, null), { transaction });
       return { status: "tanpa_sasaran", pesan: kelompok ? penjelasan.wa : penjelasan.web } as const;
     }
