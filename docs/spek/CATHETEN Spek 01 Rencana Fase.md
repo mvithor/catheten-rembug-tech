@@ -28,6 +28,7 @@ Satu alur berjalan langsung tanpa galat. Pemilik meneruskan chat pesanan ke kont
 - Semua pertanyaan, izin, dan keputusan lewat Utama.
 - Worker Codex paling banyak 2 serentak untuk semua koordinator: Slot A Backend, Slot B Frontend. DevOps meminjam lewat Utama.
 - Peninjau: Claude `claude-sonnet-5-5` high, dua kali (14.30 dan Minggu 08.45).
+- **Tugas ringan** boleh memakai Gemini: `--agent antigravity --model gemini-4-hydrogen-high --effort high`, paling banyak satu per koordinator, di luar slot Codex. Spek diawali "Baca AGENTS.md lebih dulu". Ringan = halaman sederhana (Pelanggan, Menu, Pengaturan, halaman "Segera"), data contoh, teks antarmuka dan bot, README dan dokumen. **Bukan untuk** webhook, transaksi, isolasi akun, migrasi, adapter AI, masuk, deploy, atau apa pun yang menyentuh kunci atau server. Hasilnya tetap diverifikasi koordinator.
 - Jatah Claude: 75% tutup koordinator Frontend dan DevOps; 90% hentikan semua dan tulis serah terima.
 - Komit berbahasa Indonesia tanpa baris atribusi. Worker tanpa push, tanpa `--no-verify`, tanpa subagen.
 
