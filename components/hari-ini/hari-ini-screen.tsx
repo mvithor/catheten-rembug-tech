@@ -1,36 +1,22 @@
 "use client";
 
-import { CalendarDays, ChevronRight, Copy, Plus } from "lucide-react";
+import { CalendarDays, ChevronRight, Phone, Plus } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
-import { toast } from "sonner";
 import { cn } from "cn";
 import { EmptyState, ErrorState, LoadingState } from "@/components/dashboard/states";
 import { OwnerAvatar } from "@/components/dashboard/shell";
-import { Wordmark } from "@/components/dashboard/wordmark";
+import { DialogTagihan } from "@/components/pesanan/dialog-tagihan";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useData } from "@/hooks/use-data";
 import { INTERVAL_HARIAN_MS, usePerubahanHarian } from "@/hooks/use-harian";
-import type { HariIni, PesananRingkas } from "@/lib/kontrak";
+import type { HariIni } from "@/lib/kontrak";
 import { ambilHariIni, ambilTeksTagihan, geserTanggal, HARIAN_MEMAKAI_CONTOH } from "@/lib/ui/data/harian";
 import { waktuWib } from "@/lib/ui/data/pesanan";
 import { formatJam, formatTanggal } from "@/lib/ui/format";
 import { AlatDapur, DaftarMasak, JadwalHarian, PembayaranHarian, PerubahanHarian } from "./panel-harian";
 import { PitaHari } from "./pita-hari";
-
-async function salinTagihan(pesanan: PesananRingkas) {
-  try {
-    const teks = await ambilTeksTagihan(pesanan);
-    await navigator.clipboard.writeText(teks);
-    toast.success("Teks tagihan disalin", { description: "Tempel teks di chat pelanggan." });
-  } catch {
-    toast.error("Teks tagihan belum tersalin", {
-      description: "Periksa izin papan klip di browser.",
-      action: { label: "Coba lagi", onClick: () => void salinTagihan(pesanan) },
-    });
-  }
-}
 
 function PerluTindakan({ data, gantiTanggal }: { data: HariIni; gantiTanggal: (tanggal: string) => void }) {
   const cek = data.perluTindakan.filter(({ jenis }) => jenis === "cek");
@@ -79,10 +65,10 @@ function PerluTindakan({ data, gantiTanggal }: { data: HariIni; gantiTanggal: (t
                   <p className="font-bold wrap-anywhere">{judul}</p>
                   <p className="text-caption text-muted-foreground">{keterangan}</p>
                 </div>
-                {pesanan ? (
-                  <Button type="button" variant="secondary" className="h-touch min-w-touch bg-transparent px-2 md:h-9 md:bg-secondary md:px-3" onClick={() => void salinTagihan(pesanan)}>
-                    <Copy aria-hidden="true" /> <span className="sr-only md:not-sr-only">Salin teks tagihan</span>
-                  </Button>
+                {pesanan && pesanan.sisa > 0 ? (
+                  <DialogTagihan pesanan={pesanan} teksTagihan={ambilTeksTagihan(pesanan)}
+                    className="min-w-touch bg-transparent px-2 md:bg-secondary md:px-3"
+                    label={<span className="sr-only md:not-sr-only">Salin teks tagihan</span>} />
                 ) : baris.jenis === "besok" ? (
                   <Button type="button" variant="ghost" className="h-touch min-w-touch px-2 md:h-9 md:px-3" onClick={() => gantiTanggal(besok)}>
                     <CalendarDays aria-hidden="true" /> <span className="sr-only md:not-sr-only">Lihat {formatTanggal(besok).split(",")[0]}</span>
@@ -99,16 +85,19 @@ function PerluTindakan({ data, gantiTanggal }: { data: HariIni; gantiTanggal: (t
 
 export function HariIniScreen() {
   const [pilihan, setPilihan] = useState<{ tanggal: string; hariIni: string }>();
+  const [terakhir, setTerakhir] = useState<HariIni>();
   const tanggal = pilihan?.tanggal;
   const { data, memuat, galat, muatUlang } = useData(
     (signal) => ambilHariIni(tanggal, signal),
     { kunci: tanggal ?? "hari-ini", segarkanMs: INTERVAL_HARIAN_MS },
   );
+  if (data && data !== terakhir) setTerakhir(data);
+
   usePerubahanHarian(muatUlang);
-  const hari = data?.tanggal ?? tanggal;
+  const hari = data?.tanggal ?? tanggal ?? terakhir?.tanggal;
   const judul = hari ? formatTanggal(hari) : "Hari ini";
   const sekarang = waktuWib(new Date().toISOString());
-  const hariIni = pilihan?.hariIni ?? data?.tanggal;
+  const hariIni = pilihan?.hariIni ?? data?.tanggal ?? terakhir?.tanggal;
   const pertama = data?.jadwal.find(({ cara, jamKirim }) => cara === "diantar" && jamKirim);
   const berikutnya = hari && hariIni && hari >= hariIni ? data?.jadwal.find(({ status, jamKirim }) =>
     status === "aktif" && jamKirim && (HARIAN_MEMAKAI_CONTOH || hari > hariIni || jamKirim >= sekarang.jam),
@@ -120,10 +109,9 @@ export function HariIniScreen() {
   }
 
   return (
-    <div className="hari-screen grid gap-7 md:gap-5">
+    <div className="hari-screen grid min-w-0 gap-7 md:gap-5">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <Wordmark className="mb-1 w-22 md:hidden print:hidden" />
           <h1 className="hari-judul text-mobile-title font-bold md:text-title">{judul}</h1>
           {HARIAN_MEMAKAI_CONTOH && <p className="text-caption text-muted-foreground md:hidden">Dapur Bu Sari · Data contoh</p>}
           {data && (
@@ -135,7 +123,7 @@ export function HariIniScreen() {
           )}
         </div>
         {HARIAN_MEMAKAI_CONTOH && <div className="md:hidden print:hidden"><OwnerAvatar /></div>}
-        {data && data.jadwal.length > 0 && <AlatDapur tanggal={data.tanggal} className="hidden flex-wrap gap-2 md:flex print:hidden" />}
+        {!galat && data && data.jadwal.length > 0 && <AlatDapur tanggal={data.tanggal} className="hidden flex-wrap gap-2 md:flex print:hidden" />}
       </header>
       {memuat && (
         <LoadingState className="bg-transparent p-0 md:bg-transparent md:p-0" message={hari ? "Memuat jadwal " + judul + "…" : "Memuat jadwal…"}>
@@ -153,24 +141,28 @@ export function HariIniScreen() {
           </div>
         </LoadingState>
       )}
-      {galat && <ErrorState message="Jadwal belum bisa dimuat. Periksa sambungan lalu coba lagi." onRetry={muatUlang} />}
-      {galat && data?.daftarMasak.length ? (
+      {galat && <ErrorState message={"Jadwal belum bisa dimuat. " + (terakhir ? "Periksa sambungan. Data terakhir tetap tampil." : "Periksa sambungan lalu coba lagi.")} onRetry={muatUlang} />}
+      {galat && !data && terakhir && hariIni && (
         <>
-          <p className="text-muted-foreground">Daftar masak terakhir yang dimuat</p>
-          <DaftarMasak daftar={data.daftarMasak} />
+          <PitaHari pita={terakhir.pita} tanggal={hari ?? terakhir.tanggal} hariIni={hariIni} gantiTanggal={gantiTanggal} />
+          <p className="text-muted-foreground">Jadwal terakhir, {formatTanggal(terakhir.tanggal)}</p>
+          <DaftarMasak daftar={terakhir.daftarMasak} />
+          {terakhir.jadwal.length > 0 && <JadwalHarian jadwal={terakhir.jadwal} />}
         </>
-      ) : null}
-      {!galat && data && hariIni && (
+      )}
+      {data && hariIni && (
         <>
           <PitaHari pita={data.pita} tanggal={data.tanggal} hariIni={hariIni} gantiTanggal={gantiTanggal} />
           {data.jadwal.length === 0 ? (
             <div className="grid gap-7">
               <div className="text-center [&>div]:py-10 [&_p]:mx-auto">
-                <EmptyState title={"Belum ada pesanan untuk " + judul} description="Teruskan pesan pelanggan ke kontak CATHETEN. Pesanan muncul di jadwal setelah disetujui."
+                <EmptyState title={"Belum ada pesanan untuk " + judul} description="Teruskan chat pesanan, voice note, atau foto nota ke kontak CATHETEN. Pesanan muncul di jadwal setelah disetujui."
                   action={
                     <div className="flex flex-wrap justify-center gap-2">
                       <Button asChild variant="secondary" className="h-touch md:h-9">
-                        <Link href="/cek">Buka Perlu dicek</Link>
+                        {HARIAN_MEMAKAI_CONTOH
+                          ? <Link href="/cek">Buka Perlu dicek</Link>
+                          : <Link href="/pengaturan#sambungan-whatsapp"><Phone aria-hidden="true" /> Sambungan WhatsApp</Link>}
                       </Button>
                       {!HARIAN_MEMAKAI_CONTOH && (
                         <Button asChild variant="ghost" className="h-touch md:h-9">
@@ -190,7 +182,7 @@ export function HariIniScreen() {
                 <div className="order-2 xl:order-none"><JadwalHarian jadwal={data.jadwal} berikutnyaId={berikutnya?.id} /></div>
               </div>
               <div className="contents xl:grid xl:gap-4">
-                <div className="order-1 xl:order-none"><DaftarMasak daftar={data.daftarMasak} tanggalAlat={data.tanggal} /></div>
+                <div className="order-1 xl:order-none"><DaftarMasak daftar={data.daftarMasak} tanggalAlat={galat ? undefined : data.tanggal} /></div>
                 <div className="order-3 xl:order-none"><PembayaranHarian pembayaran={data.pembayaran} /></div>
                 <div className="order-4 xl:order-none"><PerubahanHarian perubahan={data.perubahan} /></div>
               </div>

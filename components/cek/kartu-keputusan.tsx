@@ -40,7 +40,7 @@ export function pesanRagu(draf: Draf) {
   for (const { kolom, lulus, pesan } of draf.pemeriksaan) {
     if (!lulus) cek.set(kolom, pesan);
   }
-  return [...new Set(cek.values())];
+  return [...cek.values()];
 }
 
 function Kolom({ id, label, ragu, children, className }: {
@@ -63,13 +63,14 @@ function Kolom({ id, label, ragu, children, className }: {
   );
 }
 
-export function KartuKeputusan({ draf, menu, judul, deskripsi, posisi, selesai }: {
+export function KartuKeputusan({ draf, menu, judul, deskripsi, posisi, selesai, onUrungkan }: {
   draf: Draf;
   menu: Menu[];
   judul: string;
   deskripsi: string;
   posisi: string;
   selesai: (status: PutusanDraf) => void;
+  onUrungkan: (id: string) => void;
 }) {
   const [asal, setAsal] = useState(draf);
   const [drafTerakhir, setDrafTerakhir] = useState(draf);
@@ -78,7 +79,7 @@ export function KartuKeputusan({ draf, menu, judul, deskripsi, posisi, selesai }
   const [menyimpan, setMenyimpan] = useState(false);
   const kunciSimpan = useRef(false);
   const [galat, setGalat] = useState("");
-  const [konfirmasi, setKonfirmasi] = useState(false);
+  const [konfirmasi, setKonfirmasi] = useState({ buka: false, pesan: [] as string[] });
   const [items, setItems] = useState(() => isianItem(draf, menu));
 
   const adaPerubahan = itemDiubah || Object.keys(ubah).length > 0;
@@ -90,7 +91,7 @@ export function KartuKeputusan({ draf, menu, judul, deskripsi, posisi, selesai }
   const { data, saran } = asal;
   const nama = ubah.namaPelanggan ?? data.pelanggan.nama ?? "";
   const namaTampil = nama || asal.sasaran?.namaTampil || "pelanggan";
-  const { sibuk, putuskan } = usePutusanDraf(draf.id, namaTampil, selesai);
+  const { sibuk, putuskan } = usePutusanDraf(draf.id, namaTampil, selesai, onUrungkan);
   const memuat = menyimpan || sibuk;
   const tanggal = ubah.tanggalKirim ?? data.kirim.tanggal;
   const jam = ubah.jamKirim ?? data.kirim.jam;
@@ -156,7 +157,9 @@ export function KartuKeputusan({ draf, menu, judul, deskripsi, posisi, selesai }
         setGalat("Lengkapi menu, jumlah, dan tanggal kirim sebelum menyetujui.");
         return;
       }
-      setKonfirmasi(true);
+      const masihRagu = pesanRagu(simpanan);
+      if (masihRagu.length > 0) setKonfirmasi({ buka: true, pesan: masihRagu });
+      else await putuskan();
     });
   }
 
@@ -293,8 +296,9 @@ export function KartuKeputusan({ draf, menu, judul, deskripsi, posisi, selesai }
           </Button>
         </div>
       </div>
-      <KonfirmasiSetujui nama={namaTampil} pesan={pesan} deskripsi={deskripsi}
-        open={konfirmasi} onOpenChange={setKonfirmasi} onSetujui={() => void putuskan()} />
+      <KonfirmasiSetujui pesan={konfirmasi.pesan} deskripsi={deskripsi}
+        open={konfirmasi.buka} onOpenChange={(buka) => setKonfirmasi((sebelum) => ({ ...sebelum, buka }))}
+        onSetujui={() => void putuskan()} />
     </article>
   );
 }

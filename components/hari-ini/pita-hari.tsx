@@ -11,9 +11,11 @@ export function PitaHari({ pita, tanggal, hariIni, gantiTanggal }: {
   hariIni: string;
   gantiTanggal: (tanggal: string) => void;
 }) {
+  const posisi = pita.findIndex((hari) => hari.tanggal === tanggal);
+  const awal = Math.max(0, Math.min(posisi - 1, pita.length - 5));
   return (
-    <nav aria-label="Pilih hari jadwal" className="hari-pita -mx-5 flex gap-2 overflow-x-auto px-5 py-1 md:mx-0 md:flex-wrap md:overflow-visible md:px-0">
-      {pita.map((hari) => {
+    <nav aria-label="Pilih hari jadwal" className="hari-pita -mx-5 flex min-w-0 gap-2 overflow-x-auto px-5 py-1 md:mx-0 md:flex-wrap md:overflow-visible md:px-0">
+      {pita.slice(awal, awal + 5).map((hari) => {
         const [nama, tanggalBulan] = formatTanggal(hari.tanggal).split(", ");
         const aktif = tanggal === hari.tanggal;
         return (

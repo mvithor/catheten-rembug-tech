@@ -66,6 +66,15 @@ describe("data pesanan", () => {
     expect(fetch).toHaveBeenCalledTimes(1);
   });
 
+  it("membedakan kegagalan pembacaan dari teks yang bukan pesanan", async () => {
+    const fetch = vi.fn()
+      .mockResolvedValueOnce(Response.json({ galat: "gagal_baca", pesan: "Teks belum bisa dibaca." }, { status: 500 }))
+      .mockResolvedValueOnce(Response.json({ galat: "bukan_pesanan", pesan: "Periksa teks yang ditempel." }, { status: 400 }));
+    vi.stubGlobal("fetch", fetch);
+    await expect(tambahPesanan("Pesan snack 10")).rejects.toMatchObject({ status: 500, galat: "gagal_baca" });
+    await expect(tambahPesanan("Terima kasih")).rejects.toMatchObject({ status: 400, galat: "bukan_pesanan" });
+  });
+
   it("menghitung rentang cepat melewati batas bulan", () => {
     expect(rentangCepat("tujuh_hari", "2026-12-29")).toEqual({ dari: "2026-12-29", sampai: "2027-01-04" });
     expect(rentangCepat("bulan_lalu", "2026-12-06")).toEqual({ dari: "2026-11-01", sampai: "2026-11-30" });

@@ -55,7 +55,9 @@ describe("alur pesanan demo", () => {
   });
 
   it("mengembalikan pesanan ke antrean dan menghapusnya dari jadwal ketika diurungkan", async () => {
-    const { ambilDraf, ambilHariIni, ambilRingkas, setujuiDraf, urungkanPersetujuan } = await demo();
+    const { ambilDraf, ambilHariIni, ambilRingkas, langgananHarian, setujuiDraf, urungkanPersetujuan } = await demo();
+    const kabar = vi.fn();
+    const berhenti = langgananHarian(kabar);
     const [ayu] = (await ambilDraf()).draf;
     const tanggal = ayu.data.kirim.tanggal!;
     await setujuiDraf(ayu.id);
@@ -63,6 +65,8 @@ describe("alur pesanan demo", () => {
     await urungkanPersetujuan(ayu.id);
     expect((await ambilRingkas()).menunggu).toBe(2);
     expect((await ambilHariIni(tanggal)).jadwal).toEqual([]);
+    expect(kabar).toHaveBeenCalledTimes(2);
+    berhenti();
   });
 });
 

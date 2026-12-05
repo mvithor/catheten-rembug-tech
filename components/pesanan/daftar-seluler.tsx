@@ -11,7 +11,7 @@ export function DaftarSeluler({ baris, total, memuat, onMuatLagi }: {
   baris: PesananRingkas[];
   total: number;
   memuat: boolean;
-  onMuatLagi: () => void;
+  onMuatLagi?: () => void;
 }) {
   const kelompok = kelompokPerTanggal(baris);
   const masihAda = baris.length < total;
@@ -38,10 +38,10 @@ export function DaftarSeluler({ baris, total, memuat, onMuatLagi }: {
                     {pesanan.jamKirim ? formatJam(pesanan.jamKirim) : <span aria-label="Jam belum diisi">?</span>}
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block font-bold break-words">{pesanan.namaTampil}</span>
-                    <span className="block text-caption text-muted-foreground">{isiPesanan(pesanan.item, " box")}</span>
+                    <span className="block truncate font-bold">{pesanan.namaTampil}</span>
+                    <span className="block text-caption text-muted-foreground wrap-anywhere">{isiPesanan(pesanan.item, " box")}</span>
                   </span>
-                  <ChipBayar pesanan={pesanan} className="shrink-0 flex-col items-end" />
+                  <ChipBayar pesanan={pesanan} className="shrink-0" />
                 </Link>
               </li>
             ))}
@@ -52,7 +52,7 @@ export function DaftarSeluler({ baris, total, memuat, onMuatLagi }: {
         <p role="status" className="text-caption text-muted-foreground">
           {memuat ? "Memuat pesanan berikutnya…" : `Menampilkan ${baris.length} dari ${total} pesanan`}
         </p>
-        {masihAda && (
+        {masihAda && onMuatLagi && (
           <Button type="button" variant="ghost" disabled={memuat} className={`${tombolKedua} mt-3 w-full bg-card`} onClick={onMuatLagi}>
             Muat 10 lagi
           </Button>

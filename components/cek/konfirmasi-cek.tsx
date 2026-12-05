@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, CircleX, TriangleAlert, X } from "lucide-react";
+import { CircleX, TriangleAlert, X } from "lucide-react";
 import { useId, useState } from "react";
 import { cn } from "cn";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
@@ -13,15 +13,13 @@ const kelasDialog = "max-h-[calc(100dvh-2rem)] w-[calc(100%-2.5rem)] max-w-[350p
 const kelasKaki = "flex flex-col-reverse gap-2 md:flex-row md:justify-end";
 const kelasTombol = "h-touch w-full md:h-9 md:w-auto";
 
-export function KonfirmasiSetujui({ nama, pesan, deskripsi, onSetujui, open, onOpenChange }: {
-  nama: string;
+export function KonfirmasiSetujui({ pesan, deskripsi, onSetujui, open, onOpenChange }: {
   pesan: string[];
   deskripsi: string;
   onSetujui: () => void;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
-  const Icon = pesan.length > 0 ? TriangleAlert : Check;
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogContent className={kelasDialog} onCloseAutoFocus={(event) => {
@@ -29,22 +27,22 @@ export function KonfirmasiSetujui({ nama, pesan, deskripsi, onSetujui, open, onO
         document.getElementById("setujui-draf")?.focus();
       }}>
         <div className="flex items-start gap-3">
-          <Icon aria-hidden="true" className={cn("mt-0.5 size-5 shrink-0", pesan.length > 0 ? "text-perlu-cek" : "text-lunas")} />
+          <TriangleAlert aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-perlu-cek" />
           <div className="min-w-0">
             <AlertDialogTitle className="text-section font-bold wrap-anywhere">
-              {pesan.length > 0 ? "Setujui dengan " + pesan.length + " kolom belum dicek?" : "Setujui pesanan " + nama + "?"}
+              Setujui dengan {pesan.length} kolom belum dicek?
             </AlertDialogTitle>
             <AlertDialogDescription className="mt-1 text-tinta-700">
               {deskripsi}
             </AlertDialogDescription>
-            {pesan.length > 0 && <ul className="mt-3 grid gap-2">{pesan.map((teks) => (
-              <li className="flex items-start gap-2" key={teks}><TriangleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-perlu-cek" />{teks}</li>
-            ))}</ul>}
+            <ul className="mt-3 grid gap-2">{pesan.map((teks, indeks) => (
+              <li className="flex items-start gap-2" key={indeks}><TriangleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-perlu-cek" />{teks}</li>
+            ))}</ul>
           </div>
         </div>
         <div className={kelasKaki}>
           <AlertDialogCancel variant="secondary" className={kelasTombol}>Kembali mengecek</AlertDialogCancel>
-          <AlertDialogAction className={kelasTombol} onClick={onSetujui}>{pesan.length > 0 ? "Tetap setujui" : "Setujui"}</AlertDialogAction>
+          <AlertDialogAction className={kelasTombol} onClick={onSetujui}>Tetap setujui</AlertDialogAction>
         </div>
       </AlertDialogContent>
     </AlertDialog>

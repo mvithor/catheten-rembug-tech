@@ -297,7 +297,7 @@ export async function ambilHariIni(tanggal?: string, signal?: AbortSignal): Prom
   });
 }
 
-export async function ambilTeksTagihan(pesanan: PesananRingkas) {
+export function ambilTeksTagihan(pesanan: PesananRingkas) {
   if (!pesanan.sisa) throw new ApiWebError("Sisa pembayaran tidak ditemukan.", 404);
   return "Halo " + pesanan.namaTampil + ", sisa pembayaran pesanan untuk " +
     formatTanggal(pesanan.tanggalKirim) + " sebesar " + formatUang(pesanan.sisa) + ". Terima kasih.";

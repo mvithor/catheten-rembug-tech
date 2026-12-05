@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { ApiWebError } from "@/lib/ui/api";
-import { setujuiDraf, tolakDraf } from "@/lib/ui/data/harian";
+import { HARIAN_MEMAKAI_CONTOH, setujuiDraf, tolakDraf, urungkanPersetujuan } from "@/lib/ui/data/harian";
 
 export type PutusanDraf = "disetujui" | "ditolak";
 
@@ -11,6 +11,7 @@ export function usePutusanDraf(
   id: string,
   nama: string,
   selesai: (status: PutusanDraf) => void,
+  onUrungkan: (id: string) => void,
 ) {
   const [sibuk, setSibuk] = useState(false);
   const terkunci = useRef(false);
@@ -35,7 +36,22 @@ export function usePutusanDraf(
     try {
       if (alasan) await tolakDraf(id, { alasan });
       else await setujuiDraf(id);
-      toast.success("Pesanan " + nama + " " + status);
+      const bisaUrungkan = !alasan && HARIAN_MEMAKAI_CONTOH;
+      toast.success("Pesanan " + nama + " " + status, {
+        duration: 5_000,
+        action: bisaUrungkan ? {
+          label: "Urungkan",
+          onClick: async () => {
+            try {
+              await urungkanPersetujuan(id);
+              onUrungkan(id);
+              toast.success("Persetujuan diurungkan", { description: "Pesanan kembali ke Perlu dicek." });
+            } catch (sebab) {
+              toast.error(sebab instanceof ApiWebError ? sebab.message : "Persetujuan belum bisa diurungkan.");
+            }
+          },
+        } : undefined,
+      });
       if (aktif.current) selesai(status);
     } catch (sebab) {
       if (!aktif.current) return;

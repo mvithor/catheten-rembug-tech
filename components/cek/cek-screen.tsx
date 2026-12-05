@@ -8,6 +8,7 @@ import { cn } from "cn";
 import { EmptyState, ErrorState, LoadingState, PageTitle } from "@/components/dashboard/states";
 import { StatusChip } from "@/components/dashboard/status-chip";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { useData } from "@/hooks/use-data";
 import { INTERVAL_HARIAN_MS, usePerubahanHarian } from "@/hooks/use-harian";
 import type { PutusanDraf } from "@/hooks/use-putusan-draf";
@@ -113,12 +114,40 @@ export function CekScreen() {
     }
   }
 
+  function urungkan(idDraf: string) {
+    setDiputus((sebelum) => {
+      const berikut = new Set(sebelum);
+      berikut.delete(idDraf);
+      return berikut;
+    });
+    setTerakhir((sebelum) => sebelum?.draf.id === idDraf ? undefined : sebelum);
+  }
+
   return (
     <>
       <PageTitle>Perlu dicek</PageTitle>
       <p className="-mt-2 mb-5 hidden text-muted-foreground md:block">Pesanan masuk jadwal setelah disetujui.</p>
-      {memuat && <LoadingState message="Memuat pesanan yang perlu dicek…" />}
-      {galat && <ErrorState message="Pesanan belum bisa dimuat. Periksa sambungan lalu coba lagi." onRetry={muatUlang} />}
+      {memuat && (
+        <LoadingState message="Memuat pesanan yang perlu dicek…" className="bg-transparent p-0 md:bg-transparent md:p-0">
+          <div className="grid gap-5 lg:grid-cols-[minmax(10rem,15rem)_minmax(0,1fr)]">
+            <div className="grid grid-cols-2 content-start gap-2 lg:grid-cols-1">
+              <Skeleton className="h-14 animate-none rounded-xl bg-card md:bg-muted" />
+              <Skeleton className="h-14 animate-none rounded-xl bg-card md:bg-muted" />
+            </div>
+            <div className="grid grid-cols-2 gap-3 rounded-2xl bg-card p-5 md:bg-muted">
+              <Skeleton className="col-span-2 h-24 animate-none bg-secondary" />
+              <Skeleton className="h-11 animate-none bg-secondary" />
+              <Skeleton className="h-11 animate-none bg-secondary" />
+              <Skeleton className="col-span-2 h-11 animate-none bg-secondary" />
+            </div>
+          </div>
+        </LoadingState>
+      )}
+      {galat && (
+        <div className="mb-5">
+          <ErrorState message={"Antrean belum bisa dimuat. " + (data ? "Periksa sambungan. Antrean terakhir tetap tampil." : "Periksa sambungan lalu coba lagi.")} onRetry={muatUlang} />
+        </div>
+      )}
       {data && (
         <div ref={isi} tabIndex={-1} aria-label="Hasil pemeriksaan pesanan">
           {pilihan?.status === "menunggu" ? (
@@ -126,7 +155,7 @@ export function CekScreen() {
               <Antrean antrean={antrean} terpilih={pilihan.id} />
               <KartuKeputusan key={pilihan.id} draf={pilihan} menu={data.menu}
                 judul={labelJenis[pilihan.jenis]} deskripsi={deskripsiSetujui[pilihan.jenis]}
-                posisi={(indeks + 1) + " dari " + antrean.length} selesai={selesai} />
+                posisi={(indeks + 1) + " dari " + antrean.length} selesai={selesai} onUrungkan={urungkan} />
             </div>
           ) : pilihan ? (
             <EmptyState

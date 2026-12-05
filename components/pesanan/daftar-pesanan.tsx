@@ -51,6 +51,7 @@ export function DaftarPesanan() {
   }
 
   const disaring = Boolean(saringan.cari || saringan.status || saringan.dari || saringan.cara);
+  const rentang = saringan.dari && saringan.sampai ? { dari: saringan.dari, sampai: saringan.sampai } : undefined;
 
   return (
     <>
@@ -59,7 +60,7 @@ export function DaftarPesanan() {
           <PageTitle>Pesanan</PageTitle>
           <p className="hidden text-muted-foreground md:-mt-3 md:mb-5 md:block">Diurutkan menurut hari kirim.</p>
         </div>
-        <DialogUnduhExcel className="mb-4 md:mb-0" awal={saringan.dari && saringan.sampai ? { dari: saringan.dari, sampai: saringan.sampai } : undefined} />
+        <DialogUnduhExcel className="hidden md:inline-flex" awal={rentang} />
       </div>
 
       <div className="mb-7 flex flex-col gap-4 md:mb-4 md:flex-row md:flex-wrap md:items-center md:justify-between md:gap-3">
@@ -77,8 +78,10 @@ export function DaftarPesanan() {
       </div>
 
       {galat ? (
-        <ErrorState message={`Daftar pesanan belum bisa dimuat. ${galat.message}`} onRetry={() => muatUlang()} />
-      ) : !hasil ? (
+        <div className="mb-5"><ErrorState message={`Daftar pesanan belum bisa dimuat. ${galat.message}`} onRetry={muatUlang} /></div>
+      ) : null}
+      {!hasil ? (
+        galat ? null :
         <LoadingState message="Memuat pesanan…" />
       ) : hasil.total === 0 ? (
         disaring ? (
@@ -107,7 +110,7 @@ export function DaftarPesanan() {
           />
         )
       ) : mobile ? (
-        <DaftarSeluler baris={hasil.baris} total={hasil.total} memuat={memuat} onMuatLagi={() => setBanyakSeluler((n) => n + 10)} />
+        <DaftarSeluler baris={hasil.baris} total={hasil.total} memuat={memuat} onMuatLagi={galat ? undefined : () => setBanyakSeluler((n) => n + 10)} />
       ) : (
         <div className="hidden md:block">
           <TabelPesanan baris={hasil.baris} />
@@ -122,6 +125,9 @@ export function DaftarPesanan() {
             }}
           />
         </div>
+      )}
+      {mobile && hasil && hasil.total > 0 && (
+        <DialogUnduhExcel className="mt-4 w-full" awal={rentang} />
       )}
     </>
   );
