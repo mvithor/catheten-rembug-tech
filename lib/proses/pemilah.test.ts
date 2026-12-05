@@ -43,4 +43,10 @@ describe("pilahPesan", () => {
     expect(pilahPesan({ tipe: "teks", isi: "tolak:draf-aktif" }, null, sekarang)).toEqual({ jenis: "draf_baru" });
     expect(pilahPesan({ tipe: "tombol", isi: "tolak:" }, null, sekarang)).toEqual({ jenis: "draf_baru" });
   });
+
+  it("jawaban pelanggan yang diteruskan pemilik masuk sebagai jawaban draf yang menanyakan alamat", () => {
+    const drafAlamat = { id: "draf-alamat", pertanyaan: ["Diantar ke alamat mana?"], dibuatPada: new Date(sekarang.getTime() - 5 * 60_000) };
+    expect(pilahPesan({ tipe: "teks", isi: "Alamatnya Jl. Contoh 12 ya" }, drafAlamat, sekarang))
+      .toEqual({ jenis: "jawaban_draf", draftId: "draf-alamat" });
+  });
 });

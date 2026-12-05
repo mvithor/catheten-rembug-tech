@@ -4,8 +4,11 @@ import type { Draft, InboxMessage, ModelDb } from "@/db/models";
 import type { Draf, UbahDraf } from "@/lib/kontrak";
 import { getDb, kueriAkun } from "@/lib/db";
 import { cariMenu, periksa, terapkanPerubahan, totalItem, type MenuAktif, type PesananAktif } from "@/lib/periksa";
-import { ambilMenuDraf, ambilPesanDraf, ambilSasaranDraf, sumberDraf, teksPesanDraf } from "./konteks-draf";
+import {
+  ambilDrafMenunggu, ambilMenuDraf, ambilPesanDraf, ambilSasaranDraf, sumberDraf, teksPesanDraf,
+} from "./konteks-draf";
 import { ambilPesananRingkas } from "./pesanan-ringkas";
+import { teksTanyaPelanggan } from "./teks-tanya";
 
 type BarisDraf = Attributes<Draft> & { pesan?: Attributes<InboxMessage>[] };
 
@@ -35,6 +38,7 @@ function bentukDraf(baris: BarisDraf, sasaran: Draf["sasaran"], saran = saranDra
     pertanyaan: baris.pertanyaan.slice(0, 3),
     saran,
     sasaran,
+    teksTanya: teksTanyaPelanggan(baris.jenis, baris.data),
   };
 }
 
@@ -130,7 +134,11 @@ export async function ubahDraf(accountId: string, draftId: string, isi: UbahDraf
     if (lama.status !== "menunggu") return { status: "sudah_diputus" };
 
     const menu = await ambilMenuDraf(kueri, transaction);
-    const calon = lama.jenis === "pesanan_baru" ? [] : await ambilSasaranDraf(kueri, sekarang, transaction);
+    const baru = lama.jenis === "pesanan_baru";
+    // Pesanan baru: pesanan aktif dan draf lain hanya dipakai untuk peringatan ganda, bukan sasaran.
+    const pesananAktif = await ambilSasaranDraf(kueri, sekarang, transaction);
+    const calon = baru ? [] : pesananAktif;
+    const drafMenunggu = baru ? await ambilDrafMenunggu(kueri, transaction) : [];
     const idSasaran = isi.orderId === undefined ? lama.orderId : isi.orderId;
     const dipilih = calon.find(({ id }) => id === idSasaran);
     if (isi.orderId && !dipilih) return { status: "isian_salah", pesan: "Pilih pesanan aktif yang tersedia." };
@@ -138,7 +146,7 @@ export async function ubahDraf(accountId: string, draftId: string, isi: UbahDraf
     if (!ubah) return { status: "isian_salah", pesan: "Pilih menu yang masih aktif." };
     const pesan = await ambilPesanDraf(kueri, draftId, transaction);
     const cek = periksa({
-      ekstraksi: ubah.data, teks: teksPesanDraf(pesan), menu, pesananAktif: calon, sekarang,
+      ekstraksi: ubah.data, teks: teksPesanDraf(pesan), menu, pesananAktif, drafMenunggu, drafId: draftId, sekarang,
     });
     if (isi.tanggalKirim && !cek.data.kirim.tanggal) {
       return { status: "isian_salah", pesan: "Pilih tanggal kirim yang belum lewat." };

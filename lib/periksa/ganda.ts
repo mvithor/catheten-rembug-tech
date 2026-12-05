@@ -1,0 +1,70 @@
+// Peringatan pesanan ganda (program, bukan AI). Fungsi murni.
+import { formatTanggal } from "@/lib/format";
+import type { EkstraksiV1 } from "@/lib/kontrak";
+import { rapikan, tanpaSapaan, type PesananAktif } from "./sasaran";
+
+export type DrafMenunggu = { id: string; data: EkstraksiV1 };
+
+type Calon = { nama: string[]; tanggal: string | null; item: { menu: string | null; jumlah: number | null }[] };
+
+const namaSama = (a: string[], b: string[]) => {
+  const inti = new Set(a.map(tanpaSapaan).filter(Boolean));
+  return b.some((n) => inti.has(tanpaSapaan(n)));
+};
+
+/** Kunci himpunan menu dan jumlah; null bila ada item yang belum jelas. */
+function kunciItem(item: Calon["item"]): string | null {
+  if (item.length === 0 || item.some((i) => !i.menu?.trim() || i.jumlah === null)) return null;
+  return item.map((i) => `${rapikan(i.menu!)}|${i.jumlah}`).sort().join(";");
+}
+
+const mirip = (a: Calon, b: Calon) => {
+  if (!a.tanggal || a.tanggal !== b.tanggal) return false;
+  if (namaSama(a.nama, b.nama)) return true;
+  const kunci = kunciItem(a.item);
+  return kunci !== null && kunci === kunciItem(b.item);
+};
+
+const tulisItem = (item: Calon["item"]) => item.map((i) => `${i.menu ?? "menu ?"} ${i.jumlah ?? "?"}`).join(", ");
+
+/** Pesan peringatan bila pesanan baru mirip pesanan aktif atau draf menunggu lain. */
+export function cariGanda(masukan: {
+  data: EkstraksiV1;
+  pesananAktif: PesananAktif[];
+  drafMenunggu?: DrafMenunggu[];
+  drafId?: string | null;
+}): string | null {
+  const { data, pesananAktif, drafMenunggu = [], drafId } = masukan;
+  if (data.intent !== "pesanan_baru") return null;
+  const ini: Calon = {
+    nama: data.pelanggan.nama ? [data.pelanggan.nama] : [],
+    tanggal: data.kirim.tanggal,
+    item: data.item.map((i) => ({ menu: i.menu ?? i.teks, jumlah: i.jumlah })),
+  };
+
+  const aktif = pesananAktif.find((p) => mirip(ini, {
+    nama: [p.namaTampil, ...(p.namaLain ?? [])],
+    tanggal: p.tanggalKirim,
+    item: p.item.map((i) => ({ menu: i.namaMenu, jumlah: i.jumlah })),
+  }));
+  if (aktif) {
+    const item = aktif.item.map((i) => ({ menu: i.namaMenu, jumlah: i.jumlah }));
+    return teksGanda(aktif.namaTampil, aktif.tanggalKirim, item, "disetujui");
+  }
+
+  for (const draf of drafMenunggu) {
+    if (draf.id === drafId || draf.data.intent !== "pesanan_baru") continue;
+    const lain: Calon = {
+      nama: draf.data.pelanggan.nama ? [draf.data.pelanggan.nama] : [],
+      tanggal: draf.data.kirim.tanggal,
+      item: draf.data.item.map((i) => ({ menu: i.menu ?? i.teks, jumlah: i.jumlah })),
+    };
+    if (mirip(ini, lain)) return teksGanda(lain.nama[0] ?? null, lain.tanggal!, lain.item, "menunggu dicek");
+  }
+  return null;
+}
+
+function teksGanda(nama: string | null, tanggal: string, item: Calon["item"], status: string): string {
+  const bagian = [nama, formatTanggal(tanggal), tulisItem(item)].filter(Boolean).join(", ");
+  return `Mungkin ganda. Sudah ada pesanan ${bagian} (${status}).`;
+}

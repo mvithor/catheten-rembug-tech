@@ -84,6 +84,8 @@ export const DrafSchema = z.strictObject({
   pertanyaan: z.array(z.string()).max(3),
   saran: z.strictObject({ jamKirim: JamSchema.optional() }),
   sasaran: PesananRingkasSchema.nullable(),
+  /** Teks tanya untuk pelanggan, dihitung dari data saat ini dan tidak disimpan. */
+  teksTanya: z.string().nullable().optional(),
 });
 
 export const QueryHariIniSchema = z.strictObject({ tanggal: TanggalQuerySchema });

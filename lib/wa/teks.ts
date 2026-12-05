@@ -8,6 +8,7 @@ export const TEKS_TOLAK = "Draf dibuang. Tidak ada yang disimpan.";
 export const TEKS_BUKAN_PESANAN = "Ini sepertinya bukan pesanan, jadi tidak saya catat.";
 export const TEKS_GAGAL_BACA = "Maaf, pesan belum berhasil dibaca. Coba kirim ulang.";
 export const TEKS_HARI_INI_KOSONG = "Hari ini belum ada kiriman.";
+export const TEKS_JUDUL_TANYA = "Teruskan pesan berikut ke pelanggan:";
 export const teksUbah = (tautan: string) => `Buka tautan ini untuk membetulkan: ${tautan}`;
 
 const BATAS_KARTU = 1024;
@@ -101,7 +102,10 @@ export function teksKartu(masukan: {
   const { jenis, data, pemeriksaan, sasaran, menu } = masukan;
   const { kirim, bayar } = data;
   const namaTampil = `Atas nama: ${data.pelanggan.nama ?? sasaran?.namaTampil ?? "belum disebut"}`;
+  // Peringatan ganda menjadi baris paling atas; pemotongan hanya memangkas bagian bawah.
+  const ganda = pemeriksaan.find((p) => p.kolom === "ganda" && !p.lulus);
   const baris: Baris[] = [
+    ...(ganda ? [polos(ganda.pesan)] : []),
     polos(JUDUL[jenis]),
     jenis === "pesanan_baru" ? dengan(namaTampil, data.pelanggan.bukti) : polos(namaTampil),
   ];
@@ -161,7 +165,7 @@ export function teksKartu(masukan: {
     .filter((label) => label !== null);
   if (belumJelas.length) baris.push(polos(`Belum jelas: ${belumJelas.join(", ")}.`));
 
-  const penutup = pemeriksaan.some((p) => !p.lulus)
+  const penutup = pemeriksaan.some((p) => !p.lulus && p.kolom !== "ganda")
     ? "Balas dengan jawabannya, atau ketuk tombol."
     : "Periksa, lalu ketuk tombol.";
   const susun = (pakaiKutipan: boolean) =>

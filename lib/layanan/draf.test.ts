@@ -4,7 +4,7 @@ import { ubahDraf } from "./draf";
 
 const { kueri, transaction } = vi.hoisted(() => ({
   kueri: {
-    draf: { findOne: vi.fn(), update: vi.fn() },
+    draf: { findOne: vi.fn(), update: vi.fn(), findAll: vi.fn() },
     menu: { findAll: vi.fn() },
     pesanMasuk: { findAll: vi.fn() },
     pesanan: { findAll: vi.fn() },
@@ -32,6 +32,7 @@ beforeEach(() => {
   kueri.menu.findAll.mockResolvedValue(MENU.map(model));
   kueri.pesanMasuk.findAll.mockResolvedValue([]);
   kueri.pesanan.findAll.mockResolvedValue([]);
+  kueri.draf.findAll.mockResolvedValue([]);
 });
 
 describe("ubah draf dari web", () => {
@@ -88,5 +89,24 @@ describe("ubah draf dari web", () => {
     }));
     await expect(ubahDraf("akun-a", "draf-1", { namaPelanggan: "Bu Uji" }, SEKARANG))
       .resolves.toMatchObject({ status: "ok", draf: { data: { kirim: { bukti: "besok jam sepuluh" } } } });
+  });
+
+  it("memuat teks tanya dan peringatan ganda dari draf lain, bukan dari dirinya", async () => {
+    const lama = ekstraksi({
+      pelanggan: { nama: "Bu Uji", bukti: null }, item: [{ menu: "Snack Box", teks: null, jumlah: 25, selisih: null, bukti: null }],
+      kirim: kirim({ tanggal: "2026-12-08", cara: "diantar" }),
+    });
+    kueri.draf.findOne.mockResolvedValue(model({
+      id: "draf-1", status: "menunggu", jenis: "pesanan_baru", orderId: null, createdAt: SEKARANG, data: lama,
+    }));
+    kueri.draf.findAll.mockResolvedValue([model({ id: "draf-1", data: lama }), model({ id: "draf-2", data: lama })]);
+    const hasil = await ubahDraf("akun-a", "draf-1", { jamKirim: "10:00" }, SEKARANG);
+    expect(hasil).toMatchObject({ status: "ok", draf: {
+      teksTanya: "Bu Uji, terima kasih pesanannya: Snack Box 25 box untuk Selasa, 8 Des.\nBoleh minta alamat lengkap pengirimannya? 🙏",
+      pemeriksaan: expect.arrayContaining([{ kolom: "ganda", lulus: false, pesan: expect.stringContaining("(menunggu dicek)") }]),
+    } });
+    expect(kueri.draf.findAll).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      where: { status: "menunggu", jenis: "pesanan_baru" }, transaction,
+    }));
   });
 });

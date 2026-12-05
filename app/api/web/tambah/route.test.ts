@@ -8,7 +8,7 @@ const { kueri, kueriAkun, ekstrak, transaksi, klienWa } = vi.hoisted(() => ({
   kueri: {
     menu: { findAll: vi.fn() },
     pesanan: { findAll: vi.fn() },
-    draf: { create: vi.fn(), findOne: vi.fn() },
+    draf: { create: vi.fn(), findOne: vi.fn(), findAll: vi.fn() },
     pesanMasuk: { create: vi.fn(), update: vi.fn() },
     panggilanAi: { create: vi.fn() },
   },
@@ -47,6 +47,7 @@ beforeEach(() => {
   }));
   kueri.menu.findAll.mockResolvedValue(MENU.map((menu) => ({ get: () => menu })));
   kueri.pesanan.findAll.mockResolvedValue([]);
+  kueri.draf.findAll.mockResolvedValue([]);
   kueri.draf.create.mockResolvedValue({ getDataValue: () => draftId });
   ekstrak.mockResolvedValue({ ...catatan, berhasil: true, data, galat: null });
 });
