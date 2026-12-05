@@ -6,6 +6,7 @@ import { POST } from "./route";
 
 const { kueri, kueriAkun, ekstrak, transaksi, klienWa } = vi.hoisted(() => ({
   kueri: {
+    akun: { findOne: vi.fn() },
     menu: { findAll: vi.fn() },
     pelanggan: { findAll: vi.fn() },
     pesanan: { findAll: vi.fn() },
@@ -28,7 +29,7 @@ const data = ekstraksi({
   kirim: kirim({ frasa_tanggal: "besok", bukti: "besok" }),
 });
 const catatan = { model: "uji", latensiMs: 1, tokenMasuk: 5, tokenKeluar: 10, percobaan: 1 };
-const transaction = {};
+const transaction = { LOCK: { NO_KEY_UPDATE: "NO KEY UPDATE" } };
 
 function permintaan(body: string, masuk = true) {
   return new NextRequest("http://localhost/api/web/tambah", {

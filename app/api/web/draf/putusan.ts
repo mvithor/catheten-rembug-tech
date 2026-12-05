@@ -8,7 +8,7 @@ export function balasPutusanDraf(hasil: Awaited<ReturnType<typeof putuskanDraf>>
     case "tidak_ada": return balasGalat(404, "draf_tidak_ada", "Draf tidak ditemukan.");
     case "belum_lengkap": return balasGalat(409, "draf_belum_lengkap", hasil.pesan);
     case "kartu_belum_dilihat":
-    case "kartu_basi": return balasGalat(409, "draf_belum_lengkap", "Kartu ini sudah diperbarui.");
+    case "kartu_basi": return balasGalat(409, "kartu_diperbarui", "Kartu ini sudah diperbarui. Periksa sebelum menyetujui.");
     case "sudah_diputus": return balasGalat(409, "draf_sudah_diputus", "Draf ini sudah diputuskan.");
   }
 }

@@ -5,7 +5,10 @@ import { bacaAngka, hargaJawabanSah, hargaPesanSah } from "./angka";
 import { KOLOM_ANGKA_BELUM_DIPAKAI, periksaBatas } from "./batas";
 import { cariGanda, PERINGATAN_SASARAN_GANDA, type DrafMenunggu } from "./ganda";
 import { peringatanKelengkapanAngka, PESAN_ANGKA_COCOK, type AngkaSebelumnya } from "./kelengkapan-angka";
-import { cariMenu, gabungItem, itemSama, samakan, sebutanMenu, terapkanPerubahan, totalItem, totalItemDraf, type MenuAktif } from "./perubahan";
+import {
+  cariMenu, gabungItem, itemSama, menuUntukDraf, PESAN_MENU_NONAKTIF, samakan, sebutanMenu, terapkanPerubahan,
+  totalItem, totalItemDraf, type MenuAktif,
+} from "./perubahan";
 import { adaTandaBayarTambahan, PESAN_LEBIH_SISA, rencanaBayarDraf } from "./rencana-bayar";
 import { cariSasaran, namaDalamBukti, saranSasaran, sasaranPesananLengkap, teksSaranSasaran, type PesananAktif } from "./sasaran";
 import {
@@ -34,6 +37,8 @@ export type MasukanPeriksa = {
   /** Pemeriksaan ulang tanpa jawaban tanggal baru. Pertahankan pertanyaan tanggal yang belum dijawab. */
   tanggalSebelumnya?: { masalah?: { pesan: string; tanya: string } };
   menu: MenuAktif[];
+  /** Item yang sudah ada di draf sebelum menu dinonaktifkan. */
+  itemDrafLama?: Pick<EkstraksiV1, "item">;
   pesananAktif: PesananAktif[];
   /** Draf menunggu milik akun yang sama, untuk peringatan ganda. */
   drafMenunggu?: DrafMenunggu[];
@@ -125,8 +130,10 @@ export function periksa(masukan: MasukanPeriksa): HasilPeriksa {
   const { data } = hasil;
   const nama = kunciNama(data, masukan);
   if (masukan.janganAlihkan || data.intent !== "pesanan_baru" || !nama || !data.item.length) return hasil;
+  const kolomMenuNonaktif = new Set(hasil.pemeriksaan.filter(({ kolom, lulus, pesan }) =>
+    !lulus && pesan === PESAN_MENU_NONAKTIF && /^item\.\d+\.menu$/.test(kolom)).map(({ kolom }) => kolom));
   // Hanya isian yang ditemukan di pesan boleh mengalihkan pesanan baru ke pesanan lama.
-  if (hasil.pemeriksaan.some(({ kolom, lulus }) => !lulus && (
+  if (hasil.pemeriksaan.some(({ kolom, lulus }) => !lulus && !kolomMenuNonaktif.has(kolom) && (
     kolom === "pelanggan.nama" || kolom === "kirim" || kolom === "bayar"
     || (kolom === "kirim.tanggal" && (masukan.ekstraksi.kirim.tanggal || masukan.ekstraksi.kirim.frasa_tanggal
       || tanyaTanggalKirim(hasil.pemeriksaan)))
@@ -135,6 +142,13 @@ export function periksa(masukan: MasukanPeriksa): HasilPeriksa {
     || kolom === KOLOM_SARAN_PELANGGAN
   ))) return hasil;
   const calon = sasaranPesananLengkap(nama, data.kirim.tanggal, masukan.pesananAktif, masukan.sekarang);
+  if (kolomMenuNonaktif.size) {
+    // Pesan pesanan lengkap hanya boleh dialihkan bila satu sasaran bernama sama sudah memakai menu itu.
+    if (calon.length !== 1) return hasil;
+    const menuSasaran = menuUntukDraf(masukan.menu, masukan.itemDrafLama, calon[0].item);
+    if (data.item.some(({ menu, teks }, i) =>
+      kolomMenuNonaktif.has(`item.${i}.menu`) && !cariMenu(menu ?? teks, menuSasaran))) return hasil;
+  }
   if (!calon.length) {
     const saranNama = saranSasaran(nama, data.kirim.tanggal, masukan.pesananAktif, masukan.sekarang);
     if (saranNama.length) hasil.pemeriksaan.push({ kolom: "saran.nama", lulus: false, pesan: teksSaranSasaran(saranNama) });
@@ -163,7 +177,7 @@ function adaPerubahanPesanan(data: EkstraksiV1, sasaran: PesananAktif, menu: Men
 }
 
 function periksaIsian(masukan: MasukanPeriksa): HasilPeriksa {
-  const { menu, pesananAktif, sekarang } = masukan;
+  const { menu: katalog, pesananAktif, sekarang } = masukan;
   const data: EkstraksiV1 = structuredClone(masukan.ekstraksi);
   data.transkrip = kosongkan(data.transkrip) ?? kosongkan(masukan.transkrip ?? null);
   data.pelanggan.nama = kosongkan(data.pelanggan.nama);
@@ -217,6 +231,14 @@ function periksaIsian(masukan: MasukanPeriksa): HasilPeriksa {
   const { kirim, bayar } = data;
   cekBukti("kirim", kirim.bukti, [kirim.tanggal, kirim.jam, kirim.bagian_hari, kirim.cara, kirim.alamat].some((v) => v !== null));
   cekBukti("bayar", bayar.bukti, bayar.status !== null || bayar.nominal !== null);
+  const nama = kunciNama(data, masukan);
+  const namaValid = nama && pemeriksaan.get("pelanggan.nama")?.lulus !== false
+    && !data.ragu.some(({ kolom }) => kolom === "pelanggan.nama");
+  const cariCalon = () => masukan.sasaranTerpilih ? [masukan.sasaranTerpilih]
+    : namaValid ? cariSasaran({ ekstraksi: { ...data, pelanggan: { ...data.pelanggan, nama } },
+      teks: masukan.teks, pesananAktif, sekarang }) : [];
+  const calonUbah = ubah ? cariCalon() : [];
+  const menu = menuUntukDraf(katalog, masukan.itemDrafLama, calonUbah.length === 1 ? calonUbah[0].item : []);
 
   // 6. Angka di bukti, ditulis dengan kata atau digit, harus sama dengan isian.
   const cekAngka = (kolom: string, bukti: string | null, nilai: number | null, uang = false) => {
@@ -237,6 +259,7 @@ function periksaIsian(masukan: MasukanPeriksa): HasilPeriksa {
       // Sebutan asli pelanggan disimpan di `teks`, dipakai saat bertanya.
       const sebutan = sebutanMenu({ menu: item.teks, teks: item.menu });
       const cocok = cariMenu(item.menu, menu) ?? cariMenu(item.teks, menu);
+      const nonaktif = !cocok && (cariMenu(item.menu, katalog) ?? cariMenu(item.teks, katalog))?.aktif === false;
       item.menu = cocok?.nama ?? null;
       item.teks = sebutan;
       // Pada "ubah", item tanpa sebutan menu merujuk item tunggal di pesanan lama.
@@ -244,13 +267,17 @@ function periksaIsian(masukan: MasukanPeriksa): HasilPeriksa {
       // Salah ketik satu huruf dari menu daftar disarankan, bukan dianggap menu lain.
       const mirip = !cocok && sebutan ? menuMirip(sebutan, menu) : null;
       // Pesanan baru boleh memuat menu di luar daftar; harganya diperiksa di bawah.
-      const menuLain = baru && !cocok && !mirip && sebutan ? namaMenuLain(item) : null;
+      const menuLain = baru && !cocok && !nonaktif && !mirip && sebutan ? namaMenuLain(item) : null;
       if (menuLain) item.teks = menuLain;
       // Perubahan boleh menyebut menu di luar daftar yang sudah tercatat di pesanan aktif.
       const barisLain = ubah && !cocok && sebutan && (masukan.sasaranTerpilih ? [masukan.sasaranTerpilih] : pesananAktif)
         .some((p) => p.item.some((r) => !r.menuItemId && samakan(r.namaMenu) === samakan(sebutan)));
       if (cocok) lulus(`item.${i}.menu`, "Menu ada di daftar.");
       else if (barisLain) lulus(`item.${i}.menu`, "Menu ada di pesanan.");
+      else if (nonaktif) {
+        gagal(`item.${i}.menu`, PESAN_MENU_NONAKTIF);
+        bertanya(URUTAN.item, "Pilih menu yang masih bisa dipesan.");
+      }
       else if (mirip) {
         gagal(`item.${i}.menu`, tanyaMenuMirip(mirip));
         bertanya(URUTAN.item, tanyaMenuMirip(mirip));
@@ -410,12 +437,8 @@ function periksaIsian(masukan: MasukanPeriksa): HasilPeriksa {
   let sasaran: PesananAktif | null = null;
   let pilihanSasaran: PesananAktif[] = [];
   let saranNama: PesananAktif[] = [];
-  const nama = kunciNama(data, masukan);
   if (!baru) {
-    const namaValid = nama && pemeriksaan.get("pelanggan.nama")?.lulus !== false
-      && !data.ragu.some(({ kolom }) => kolom === "pelanggan.nama");
-    const calon = masukan.sasaranTerpilih ? [masukan.sasaranTerpilih]
-      : namaValid ? cariSasaran({ ekstraksi: { ...data, pelanggan: { ...data.pelanggan, nama } }, teks: masukan.teks, pesananAktif, sekarang }) : [];
+    const calon = ubah ? calonUbah : cariCalon();
     if (calon.length === 1) {
       sasaran = calon[0];
       lulus("sasaran", "Pesanan ditemukan.");

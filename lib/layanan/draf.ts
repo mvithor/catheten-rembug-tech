@@ -2,10 +2,11 @@
 import { Op, type Attributes } from "sequelize";
 import type { Draft, InboxMessage, ModelDb } from "@/db/models";
 import type { Draf, UbahDraf } from "@/lib/kontrak";
+import { jenisDrafUsaha } from "@/lib/kontrak";
 import { getDb, kueriAkun } from "@/lib/db";
 import { cariMenu, periksa, terapkanPerubahan, totalItem, type MenuAktif, type PesananAktif } from "@/lib/periksa";
 import { hargaPesanSah } from "@/lib/periksa/angka";
-import { samakan } from "@/lib/periksa/perubahan";
+import { menuUntukDraf, samakan } from "@/lib/periksa/perubahan";
 import { buktiHargaManual } from "@/lib/periksa/menu-lain";
 import { gagalBatas, pesanAngkaBelumDipakai, tanyaSebelumSetujui } from "@/lib/periksa/batas";
 import { masalahTanggalKirim } from "@/lib/periksa/tanggal";
@@ -30,7 +31,7 @@ export function hitungDrafMenunggu(accountId: string, model?: ModelDb): Promise<
   return kueriAkun(accountId, model).draf.count({ where: { status: "menunggu" } });
 }
 
-function bentukDraf(baris: BarisDraf, sasaran: Draf["sasaran"], menu: MenuAktif[], saran = saranDraf(baris.data)): Draf {
+function bentukDraf(baris: BarisDraf, sasaran: Draf["sasaran"], menu: MenuAktif[], saran?: Draf["saran"]): Draf {
   const pesan = (baris.pesan ?? [])
     .filter(({ tipe }) => tipe !== "tombol")
     .sort((a, b) => a.diterimaPada.getTime() - b.diterimaPada.getTime());
@@ -45,9 +46,9 @@ function bentukDraf(baris: BarisDraf, sasaran: Draf["sasaran"], menu: MenuAktif[
     data: baris.data,
     pemeriksaan: baris.pemeriksaan,
     pertanyaan: baris.pertanyaan.slice(0, 3),
-    saran,
+    saran: saran ?? (jenisDrafUsaha(baris.jenis) ? {} : saranDraf(baris.data)),
     sasaran,
-    teksTanya: teksTanyaPelanggan(baris.jenis, baris.data, menu, baris.pemeriksaan),
+    teksTanya: teksTanyaPelanggan(baris.jenis, baris.data, menuUntukDraf(menu, baris.data, sasaran?.item), baris.pemeriksaan),
   };
 }
 
@@ -103,7 +104,7 @@ function ubahData(data: Draf["data"], isi: UbahDraf, menu: MenuAktif[], lunasKur
         return { menu: null, teks: satu.namaMenu.trim(), jumlah, selisih: null, bukti: null,
           harga_satuan: satu.hargaSatuan, bukti_harga: buktiHargaManual(satu.hargaSatuan), harga_manual: true };
       }
-      // ID menu yang tidak aktif atau milik akun lain ditolak, tidak mewarisi harga baris lain.
+      // Hanya menu aktif atau yang sudah dipakai draf/sasaran disediakan pemanggil.
       const cocok = menuId.get(satu.menuItemId);
       if (!cocok) return null;
       const nama = cocok.nama;
@@ -176,13 +177,17 @@ type HasilUbah =
 export async function ubahDraf(accountId: string, draftId: string, isi: UbahDraf, sekarang = new Date()): Promise<HasilUbah> {
   const kueri = kueriAkun(accountId);
   return getDb().sequelize.transaction(async (transaction) => {
+    await kueri.akun.findOne({ attributes: ["id"], transaction, lock: transaction.LOCK.NO_KEY_UPDATE });
     const where = { id: draftId };
     const baris = await kueri.draf.findOne({ where, transaction, lock: transaction.LOCK.UPDATE });
     if (!baris) return { status: "tidak_ada" };
     const lama = baris.get({ plain: true });
     if (lama.status !== "menunggu") return { status: "sudah_diputus" };
+    if (jenisDrafUsaha(lama.jenis)) {
+      return { status: "isian_salah", pesan: "Tolak perubahan ini lalu kirim pesan baru untuk memperbaikinya." };
+    }
 
-    const menu = await ambilMenuDraf(kueri, transaction);
+    const katalog = await ambilMenuDraf(kueri, transaction);
     const baru = lama.jenis === "pesanan_baru";
     // Pesanan baru: pesanan aktif dan draf lain hanya dipakai untuk peringatan ganda, bukan sasaran.
     const pesananAktif = await ambilSasaranDraf(kueri, sekarang, transaction);
@@ -192,12 +197,13 @@ export async function ubahDraf(accountId: string, draftId: string, isi: UbahDraf
     const idSasaran = isi.orderId === undefined ? lama.orderId : isi.orderId;
     const dipilih = calon.find(({ id }) => id === idSasaran);
     if (isi.orderId && !dipilih) return { status: "isian_salah", pesan: "Pilih pesanan aktif yang tersedia." };
+    const menu = menuUntukDraf(katalog, lama.data, dipilih?.item);
     const ubah = ubahData(lama.data, isi, menu, lama.pemeriksaan.some((satu) => satu.pesan === PESAN_LUNAS_KURANG));
     if (!ubah) return { status: "isian_salah", pesan: "Pilih menu yang masih aktif." };
     const pesan = await ambilPesanDraf(kueri, draftId, transaction);
     const teks = teksPesanDraf(pesan);
     const cek = periksa({
-      ekstraksi: ubah.data, teks, teksAngka: "", menu, pesananAktif, drafMenunggu, drafId: draftId, sekarang,
+      ekstraksi: ubah.data, teks, teksAngka: "", menu: katalog, itemDrafLama: lama.data, pesananAktif, drafMenunggu, drafId: draftId, sekarang,
       tanggalSebelumnya: { masalah: isi.tanggalKirim === undefined ? masalahTanggalKirim(lama.pemeriksaan) : undefined },
       angkaSebelumnya: { teks: teks || lama.data.transkrip || "", peringatan: pesanAngkaBelumDipakai(lama.pemeriksaan) },
       janganAlihkan: true, sasaranTerpilih: dipilih, pelanggan, sumberMedia: sumberMediaDraf(pesan), itemManual: isi.item !== undefined,

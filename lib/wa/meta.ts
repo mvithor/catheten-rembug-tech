@@ -100,13 +100,14 @@ export function buatKlienMeta(konfig: KonfigurasiMeta & { ingatan?: ReturnType<t
     teks: string,
     draftId: string,
     kunciIdempoten: string,
+    opsi?: Parameters<typeof tombolKartu>[1],
   ): Promise<HasilKirim & { cadangan: boolean }> {
     const hasil = await kirim(
       {
         recipient_type: "individual",
         to: tujuan(ke),
         type: "interactive",
-        interactive: { type: "button", body: { text: teks.slice(0, 1024) }, action: { buttons: tombolKartu(draftId) } },
+        interactive: { type: "button", body: { text: teks.slice(0, 1024) }, action: { buttons: tombolKartu(draftId, opsi) } },
       },
       kunciIdempoten,
     );

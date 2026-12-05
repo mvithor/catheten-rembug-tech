@@ -1,3 +1,4 @@
+import { Op } from "sequelize";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ekstraksi, item, kirim, MENU, pesanan, SEKARANG } from "@/lib/periksa/contoh";
 import type { KelompokPesan } from "@/lib/layanan/pesan-masuk";
@@ -9,6 +10,7 @@ import { penanganWhatsApp } from "./penangan-whatsapp";
 
 const { kueri, ekstrak, transaksi, transaction, kirimKartu, kirimTeks, unduhMedia } = vi.hoisted(() => ({
   kueri: {
+    akun: { findOne: vi.fn() },
     menu: { findAll: vi.fn() },
     pelanggan: { findAll: vi.fn() },
     pesanan: { findAll: vi.fn(), findOne: vi.fn() },
@@ -17,7 +19,7 @@ const { kueri, ekstrak, transaksi, transaction, kirimKartu, kirimTeks, unduhMedi
     pesanMasuk: { update: vi.fn(), findAll: vi.fn() },
     panggilanAi: { create: vi.fn() },
   },
-  ekstrak: vi.fn(), transaksi: vi.fn(), transaction: { LOCK: { UPDATE: "UPDATE" } },
+  ekstrak: vi.fn(), transaksi: vi.fn(), transaction: { LOCK: { UPDATE: "UPDATE", NO_KEY_UPDATE: "NO KEY UPDATE" } },
   kirimKartu: vi.fn(), kirimTeks: vi.fn(), unduhMedia: vi.fn(),
 }));
 const { cariJawaban, buatTautanMasuk } = vi.hoisted(() => ({ cariJawaban: vi.fn(), buatTautanMasuk: vi.fn() }));
@@ -59,7 +61,7 @@ beforeEach(() => {
   kueri.draf.findAll.mockResolvedValue([]);
   kueri.pesanMasuk.findAll.mockResolvedValue([]);
   ekstrak.mockResolvedValue({ ...catatan, berhasil: true, data, galat: null });
-  kueri.draf.create.mockResolvedValue(model({ id: "draf-1" }));
+  kueri.draf.create.mockResolvedValue(model({ id: "draf-1", updatedAt: SEKARANG }));
   kirimKartu.mockResolvedValue({ ok: true, wamid: "wamid.kartu" });
   kirimTeks.mockResolvedValue({ ok: true });
 });
@@ -176,15 +178,13 @@ describe("buat draf WhatsApp", () => {
     }), { transaction });
     expect(kirimKartu).toHaveBeenCalledExactlyOnceWith(milikUji.nomorWa,
       expect.stringContaining("Snack Box x 25"), "draf-1", expect.any(String));
-    expect(kueri.draf.update).toHaveBeenCalledExactlyOnceWith({ kartuWaId: "wamid.kartu" }, expect.any(Object));
     // Postgres menyimpan mikrodetik; syarat versi harus rentang satu milidetik, bukan kesamaan persis.
-    const where = vi.mocked(kueri.draf.update).mock.calls[0][1].where as { updatedAt?: unknown };
-    if (where.updatedAt !== undefined) {
-      expect(where.updatedAt).not.toBeInstanceOf(Date);
-      const rentang = where.updatedAt as Record<symbol, Date>;
-      const [dari, sampai] = Object.getOwnPropertySymbols(rentang).map((kunci) => rentang[kunci].getTime());
-      expect(sampai - dari).toBe(1);
-    }
+    expect(kueri.draf.update).toHaveBeenCalledExactlyOnceWith({ kartuWaId: "wamid.kartu" }, {
+      where: {
+        id: "draf-1", status: "menunggu",
+        updatedAt: { [Op.gte]: SEKARANG, [Op.lt]: new Date(SEKARANG.getTime() + 1) },
+      },
+    });
   });
 
   it("membawa angka tertinggal antarbalasan WA dan menghapusnya setelah koreksi angka", async () => {

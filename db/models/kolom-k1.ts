@@ -2,7 +2,7 @@ import { DataTypes, literal, type ModelAttributeColumnOptions } from "sequelize"
 import {
   CaraBayarSchema,
   CaraKirimSchema,
-  JenisDrafSchema,
+  JENIS_DRAF_K1,
   JenisRiwayatPesananSchema,
   StatusDrafSchema,
   StatusPesananSchema,
@@ -80,7 +80,7 @@ export const kolomTabel = {
   drafts: {
     ...umum,
     accountId: uuid,
-    jenis: kolom(DataTypes.ENUM(...JenisDrafSchema.options)),
+    jenis: kolom(DataTypes.ENUM(...JENIS_DRAF_K1)),
     status: kolom(DataTypes.ENUM(...StatusDrafSchema.options)),
     data: kolom(DataTypes.JSONB),
     pemeriksaan: larik,

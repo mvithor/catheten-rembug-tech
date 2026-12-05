@@ -24,7 +24,7 @@ function jenisSapaan(nama: string) {
   return SAPAAN_PEREMPUAN.has(awal) ? "perempuan" : SAPAAN_LAKI_LAKI.has(awal) ? "laki-laki" : null;
 }
 
-function bedaSapaan(nama: string, pembanding: string, utama = pembanding) {
+export function bedaSapaan(nama: string, pembanding: string, utama = pembanding) {
   const a = jenisSapaan(nama);
   const b = jenisSapaan(pembanding) ?? jenisSapaan(utama);
   return Boolean(a && b && a !== b);

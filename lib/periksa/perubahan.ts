@@ -1,5 +1,5 @@
 // Menerapkan item pesan "ubah" ke item pesanan lama, tanpa menyentuh database.
-import type { EkstraksiV1, PesananRingkas } from "@/lib/kontrak";
+import type { DataDraf, EkstraksiV1, PesananRingkas } from "@/lib/kontrak";
 
 export type MenuAktif = {
   id: string;
@@ -7,6 +7,7 @@ export type MenuAktif = {
   alias: string[];
   harga: number;
   satuan: string;
+  aktif?: boolean;
 };
 
 export type ItemPesanan = PesananRingkas["item"][number];
@@ -41,6 +42,29 @@ export function cariMenu(sebutan: string | null, menu: MenuAktif[]): MenuAktif |
     menu.find((m) => m.alias.some((a) => kunciCariMenu(a) === longgar))
   );
 }
+
+/** Menu nonaktif hanya bisa dipakai lagi bila sudah ada di draf atau pesanan yang sedang diedit. */
+export function menuUntukDraf<M extends MenuAktif>(
+  menu: M[], draf?: Pick<EkstraksiV1, "item">, pesanan: ItemPesanan[] = [],
+): M[] {
+  const idLama = new Set([
+    ...(draf?.item.map(({ menu: nama }) => cariMenu(nama, menu)?.id) ?? []),
+    ...pesanan.map(({ menuItemId, namaMenu }) => menuItemId ?? cariMenu(namaMenu, menu)?.id),
+  ]);
+  return menu.filter(({ aktif, id }) => aktif !== false || idLama.has(id));
+}
+
+/** Harga dan status yang ditampilkan web, untuk menolak persetujuan dari tampilan yang basi. */
+export function versiMenuDraf(data: Pick<DataDraf, "item" | "menuDiperbarui">, menu: MenuAktif[]): string {
+  const isian = data.item.map(({ menu: nama, teks }) => {
+    const cocok = cariMenu(nama, menu) ?? cariMenu(teks, menu);
+    return cocok ? [cocok.id, cocok.harga, cocok.aktif !== false] : null;
+  });
+  return JSON.stringify([data.menuDiperbarui ?? null, isian]);
+}
+
+export const TEKS_MENU_DRAF_DIPERBARUI = "Menu diperbarui. Periksa harga dan jumlah di kartu ini.";
+export const PESAN_MENU_NONAKTIF = "Menu sudah tidak bisa dipesan.";
 
 /** Identitas baris pesanan: ID menu bila ada (nama bisa diganti), selain itu nama tercatat. */
 export const kunciMenu = ({ menuItemId, namaMenu }: Pick<ItemPesanan, "menuItemId" | "namaMenu">) =>

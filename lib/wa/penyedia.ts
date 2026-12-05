@@ -1,12 +1,12 @@
 // Pemilih penyedia WhatsApp lewat WA_PENYEDIA. Pemanggil cukup memakai buatKlienWa().
-import { buatKlienKirimdev, konfigurasiDariLingkungan, type HasilKirim, type HasilMedia } from "./klien";
+import { buatKlienKirimdev, konfigurasiDariLingkungan, type HasilKirim, type HasilMedia, type OpsiKartuWa } from "./klien";
 import { buatKlienMeta, konfigurasiMetaDariLingkungan } from "./meta";
 
 export type PenyediaWa = "kirimdev" | "meta";
 
 export type KlienWa = {
   kirimTeks(ke: string, teks: string, kunciIdempoten: string): Promise<HasilKirim>;
-  kirimKartu(ke: string, teks: string, draftId: string, kunciIdempoten: string): Promise<HasilKirim & { cadangan: boolean }>;
+  kirimKartu(ke: string, teks: string, draftId: string, kunciIdempoten: string, opsi?: OpsiKartuWa): Promise<HasilKirim & { cadangan: boolean }>;
   tandaiDibaca(wamid: string): Promise<HasilKirim>;
   unduhMedia(media: { mediaUrl?: string | null; wamid: string }): Promise<HasilMedia>;
 };

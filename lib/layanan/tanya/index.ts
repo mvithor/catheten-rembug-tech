@@ -2,6 +2,7 @@
 // diarahkan ke fungsi layanan yang sama dengan halaman web. Hanya membaca database.
 import type { ModelDb } from "@/db/models";
 import type { TanyaPesanan } from "@/lib/kontrak";
+import { jenisDrafUsaha } from "@/lib/kontrak";
 import { tanggalJakarta } from "@/lib/periksa/tanggal";
 import { cariMenu, samakan } from "@/lib/periksa/perubahan";
 import { daftarDraf } from "../draf";
@@ -126,7 +127,8 @@ async function jawabBelumDicek({ accountId, model }: Konteks, formulir: Formulir
   const { dari, sampai } = formulir;
   const semua = await daftarDraf(accountId, model);
   const namaDraf = (satu: (typeof semua)[number]) =>
-    [satu.data.pelanggan.nama, satu.sasaran?.namaTampil].filter((nama): nama is string => Boolean(nama));
+    [satu.data.perubahanUsaha?.nama, satu.data.pelanggan.nama, satu.sasaran?.namaTampil]
+      .filter((nama): nama is string => Boolean(nama));
   const pilihan = formulir.nama ? pilihNama(formulir.nama, semua, namaDraf) : null;
   const milik = pilihan?.cocok ?? semua;
   if (pilihan && !milik.length) {
@@ -139,7 +141,7 @@ async function jawabBelumDicek({ accountId, model }: Konteks, formulir: Formulir
   const draf = berentang
     ? milik.filter((satu) => {
       const tanggal = kirim(satu);
-      return tanggal !== null && (!dari || tanggal >= dari) && (!sampai || tanggal <= sampai);
+      return !jenisDrafUsaha(satu.jenis) && tanggal !== null && (!dari || tanggal >= dari) && (!sampai || tanggal <= sampai);
     })
     : milik;
   return {
@@ -147,7 +149,7 @@ async function jawabBelumDicek({ accountId, model }: Konteks, formulir: Formulir
     dari,
     sampai,
     draf,
-    tanpaTanggal: berentang ? milik.filter((satu) => kirim(satu) === null).length : 0,
+    tanpaTanggal: berentang ? milik.filter((satu) => !jenisDrafUsaha(satu.jenis) && kirim(satu) === null).length : 0,
     tujuan: draf.length === 1 ? `/cek/${draf[0].id}` : "/cek",
   };
 }

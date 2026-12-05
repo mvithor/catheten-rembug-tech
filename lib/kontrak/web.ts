@@ -14,7 +14,7 @@ import {
   TanggalSchema,
   WaktuSchema,
 } from "./data";
-import { EkstraksiV1Schema } from "./ekstraksi";
+import { DataDrafSchema } from "./ekstraksi";
 
 const RupiahSchema = z.int().nonnegative();
 const HitunganSchema = z.int().nonnegative();
@@ -79,7 +79,7 @@ export const DrafSchema = z.strictObject({
   sumber: SumberPesananSchema,
   teksAsli: z.string().nullable(),
   mediaUrl: z.string().nullable(),
-  data: EkstraksiV1Schema,
+  data: DataDrafSchema,
   pemeriksaan: z.array(z.strictObject({
     kolom: z.string(),
     lulus: z.boolean(),
@@ -148,7 +148,7 @@ export const UbahDrafSchema = z.strictObject({
   orderId: IdSchema.nullable().optional(),
 });
 
-export const DrafDisetujuiSchema = z.strictObject({ orderId: IdSchema });
+export const DrafDisetujuiSchema = z.strictObject({ orderId: IdSchema.nullable() });
 export const TolakDrafSchema = z.strictObject({ alasan: z.string().optional() });
 export const DrafDitolakSchema = z.strictObject({ ok: z.literal(true) });
 

@@ -8,7 +8,7 @@ import {
   buatKlienWa, TEKS_BATAS_PEMAKAIAN, TEKS_GAGAL_BACA, TEKS_KARTU_DIPERBARUI, TEKS_KARTU_TIDAK_BERLAKU, TEKS_TOLAK,
   teksHariIni, teksTersimpan, teksUbah,
 } from "@/lib/wa";
-import { ambilDrafLama, teksKartuLama } from "./balasan-draf";
+import { ambilDrafLama, teksKartuLama, teksUsahaTersimpan } from "./balasan-draf";
 import { buatDrafDariWhatsApp, kirimUlangKartu } from "./buat-draf";
 import { TEKS_FORMAT_PESAN, TEKS_PERIKSA_KARTU_TERBARU, TEKS_PUTUSAN_DITUNDA } from "@/lib/wa/teks";
 import { putuskanDraf } from "./setujui";
@@ -72,9 +72,14 @@ const aksiDraf: NonNullable<PenanganPesan["aksi_draf"]> = async (kelompok, { aks
   }
 
   if (hasil.status === "belum_lengkap") await balas(kelompok, hasil.pesan, kunci);
-  else if (hasil.status === "ditolak" && hasil.balas) await balas(kelompok, TEKS_TOLAK, kunci);
+  else if (hasil.status === "ditolak" && hasil.balas) {
+    await balas(kelompok, hasil.jenisUsaha ? "Perubahan ditolak." : TEKS_TOLAK, kunci);
+  }
   else if (hasil.status === "disetujui" && hasil.balas) {
-    await balas(kelompok, await konfirmasi(accountId, draftId, hasil.orderId), kunci);
+    const teks = hasil.orderId === null
+      ? await teksUsahaTersimpan(accountId, hasil.jenisUsaha)
+      : await konfirmasi(accountId, draftId, hasil.orderId);
+    await balas(kelompok, teks, kunci);
   } else {
     // Kartu sudah diputus oleh pesan lain, digantikan, atau tidak ada.
     const draf = hasil.status === "tidak_ada" ? null : await ambilDrafLama(accountId, draftId);

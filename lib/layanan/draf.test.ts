@@ -5,6 +5,7 @@ import { ubahDraf } from "./draf";
 
 const { kueri, transaction } = vi.hoisted(() => ({
   kueri: {
+    akun: { findOne: vi.fn() },
     draf: { findOne: vi.fn(), update: vi.fn(), findAll: vi.fn() },
     menu: { findAll: vi.fn() },
     pelanggan: { findAll: vi.fn() },
@@ -12,7 +13,7 @@ const { kueri, transaction } = vi.hoisted(() => ({
     pesanan: { findAll: vi.fn() },
     pembayaran: { findAll: vi.fn() },
   },
-  transaction: { LOCK: { UPDATE: "UPDATE" } },
+  transaction: { LOCK: { UPDATE: "UPDATE", NO_KEY_UPDATE: "NO KEY UPDATE" } },
 }));
 vi.mock("@/lib/db", () => ({
   kueriAkun: (accountId: string) => {

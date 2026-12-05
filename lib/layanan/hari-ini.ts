@@ -20,6 +20,8 @@ const JUDUL_CEK: Record<Draf["jenis"], string> = {
   ubah: "Cek perubahan",
   batal: "Cek pembatalan",
   info_bayar: "Cek pembayaran",
+  ubah_pelanggan: "Cek data pelanggan",
+  ubah_menu: "Cek perubahan menu",
 };
 
 function geserHari(tanggal: string, hari: number) {
@@ -43,7 +45,7 @@ export function susunHariIni(
 
   const perluTindakan: HariIni["perluTindakan"] = draf.map((satu) => ({
     jenis: "cek",
-    judul: `${JUDUL_CEK[satu.jenis]} ${satu.data.pelanggan.nama ?? "tanpa nama"}`,
+    judul: `${JUDUL_CEK[satu.jenis]} ${satu.data.perubahanUsaha?.nama ?? satu.data.pelanggan.nama ?? "tanpa nama"}`,
     keterangan: satu.pemeriksaan.filter((cek) => !cek.lulus).map((cek) => cek.pesan).join(" ") || "Menunggu persetujuan.",
     draftId: satu.id,
   }));
@@ -79,7 +81,7 @@ export function susunHariIni(
       return {
         tanggal: hari,
         totalBox: jumlahkan(padaTanggal(hari), (baris) => baris.totalBox),
-        menunggu: draf.filter((satu) => satu.data.kirim.tanggal === hari).length,
+        menunggu: draf.filter((satu) => !satu.data.perubahanUsaha && satu.data.kirim.tanggal === hari).length,
       };
     }),
     perluTindakan,

@@ -1,8 +1,10 @@
 import { z } from "zod";
 import { CaraKirimSchema, JamSchema, JenisDrafSchema, StatusBayarSchema, TanggalSchema } from "./data";
 import { TanyaPesananSchema } from "./tanya";
+import { IsianDataUsahaSchema, PerubahanDataUsahaSchema, jenisDrafUsaha, jenisIsianUsaha } from "./data-usaha";
 
 export * from "./tanya";
+export * from "./data-usaha";
 
 export const IntentSchema = JenisDrafSchema.or(z.enum(["bukan_pesanan", "tanya_pesanan"]));
 export const BagianHariSchema = z.enum(["pagi", "siang", "sore", "malam"]);
@@ -53,10 +55,21 @@ export const EkstraksiV1Schema = z.strictObject({
   pertanyaan: z.array(z.string()),
   /** Hanya untuk intent "tanya_pesanan". Opsional agar data draf lama tetap sah. */
   tanya: TanyaPesananSchema.nullable().optional(),
+  perubahan_usaha: IsianDataUsahaSchema.nullable().optional(),
 }).refine(({ intent, tanya }) => intent !== "tanya_pesanan" || Boolean(tanya), {
   path: ["tanya"], error: "Intent tanya_pesanan wajib berisi tanya.",
+}).refine(({ intent, perubahan_usaha }) => perubahan_usaha
+  ? intent === jenisIsianUsaha(perubahan_usaha)
+  : !jenisDrafUsaha(intent), {
+  path: ["perubahan_usaha"], error: "Isian perubahan usaha harus sesuai dengan intent.",
+});
+
+export const DataDrafSchema = EkstraksiV1Schema.safeExtend({
+  perubahanUsaha: PerubahanDataUsahaSchema.optional(),
+  menuDiperbarui: z.uuid().optional(),
 });
 
 export type Intent = z.infer<typeof IntentSchema>;
 export type BagianHari = z.infer<typeof BagianHariSchema>;
 export type EkstraksiV1 = z.infer<typeof EkstraksiV1Schema>;
+export type DataDraf = z.infer<typeof DataDrafSchema>;

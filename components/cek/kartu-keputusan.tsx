@@ -12,12 +12,19 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { HARIAN_MEMAKAI_CONTOH, tanggalDemo, kekuranganDraf, ubahDraf } from "@/lib/ui/data/harian";
 import { ringkasPerubahanDraf } from "@/lib/ui/data/perubahan-draf";
 import { KOLOM_ANGKA_BELUM_DIPAKAI, pesanAngkaBelumDipakai } from "@/lib/periksa/batas";
-import { cariMenu, gabungItem, kunciMenu, samakan, sebutanMenu, terapkanPerubahan } from "@/lib/periksa/perubahan";
+import { KOLOM_MENU_LAIN } from "@/lib/periksa/menu-lain";
+import { KOLOM_SARAN_PELANGGAN } from "@/lib/periksa/pelanggan-sama";
+import {
+  cariMenu, gabungItem, kunciMenu, menuUntukDraf, samakan, sebutanMenu, TEKS_MENU_DRAF_DIPERBARUI,
+  terapkanPerubahan, versiMenuDraf,
+} from "@/lib/periksa/perubahan";
 import { rencanaBayarDraf } from "@/lib/periksa/rencana-bayar";
 import { judulKartuDraf, namaDitandai, namaTampilDraf, namaUntukKalimat } from "@/lib/ui/data/nama-draf";
 import { tanggalAcuanPesanan } from "@/lib/ui/data/pesanan";
 import { usePutusanDraf, type PutusanDraf } from "@/hooks/use-putusan-draf";
-import { CaraKirimSchema, MAKS_HARGA_MENU_LAIN, MAKS_NAMA_MENU_LAIN, type Draf, type Menu, type UbahDraf } from "@/lib/kontrak";
+import {
+  CaraKirimSchema, jenisDrafUsaha, MAKS_HARGA_MENU_LAIN, MAKS_NAMA_MENU_LAIN, type Draf, type Menu, type UbahDraf,
+} from "@/lib/kontrak";
 import { formatTanggal, formatUang } from "@/lib/ui/format";
 import { toast } from "sonner";
 import { KutipanDraf, PemeriksaanDraf } from "./bukti-cek";
@@ -25,8 +32,7 @@ import { bukanGanda, PeringatanGanda, SalinTeksTanya } from "./ganda-tanya";
 import { KonfirmasiSetujui, KonfirmasiTolak } from "./konfirmasi-cek";
 import { KutipanIsian } from "./kutipan-isian";
 import { kelasIsian, kelasRagu, PilihanBayar, PilihanJam } from "./pilihan-cek";
-import { KOLOM_MENU_LAIN } from "@/lib/periksa/menu-lain";
-import { KOLOM_SARAN_PELANGGAN } from "@/lib/periksa/pelanggan-sama";
+import { KartuDataUsaha } from "./kartu-data-usaha";
 
 /** Nilai pilihan untuk menu di luar daftar; nama dan harganya diisi pemilik. */
 export const MENU_LAIN = "menu-lain";
@@ -39,8 +45,9 @@ const hargaLainSah = (harga?: string) => {
 export const itemLainSah = ({ menuItemId, namaLain, hargaLain }: IsianItem) =>
   menuItemId === MENU_LAIN && Boolean(namaLain?.trim()) && (namaLain?.trim().length ?? 0) <= MAKS_NAMA_MENU_LAIN && hargaLainSah(hargaLain);
 
-export function isianItem(draf: Draf, menu: Menu[]): IsianItem[] {
+export function isianItem(draf: Draf, katalog: Menu[]): IsianItem[] {
   const sasaran = draf.jenis === "ubah" ? draf.sasaran : null;
+  const menu = menuUntukDraf(katalog, draf.data, sasaran?.item);
   const hasilUbah = sasaran ? terapkanPerubahan(sasaran.item, draf.data.item, menu) : [];
   const lamaGabung = sasaran ? gabungItem(sasaran.item) : [];
   const tunggal = lamaGabung.length === 1 ? lamaGabung[0] : null;
@@ -54,7 +61,7 @@ export function isianItem(draf: Draf, menu: Menu[]): IsianItem[] {
       kunciMenu(satu) === (satu.menuItemId ? pilihan.id : samakan(pilihan.nama)));
     const jumlah = baris.jumlah ?? (diusulkan ? diusulkan.jumlah : null);
     // Pesanan baru dengan sebutan yang tidak ada di daftar menjadi "Menu lain".
-    if (!pilihan && !sasaran && draf.jenis === "pesanan_baru" && baris.teks) {
+    if (!pilihan && !sasaran && draf.jenis === "pesanan_baru" && baris.teks && !cariMenu(baris.teks, katalog)) {
       return { id, menuItemId: MENU_LAIN, jumlah: jumlah !== null ? String(jumlah) : "",
         namaLain: baris.teks, hargaLain: baris.harga_satuan != null ? String(baris.harga_satuan) : "" };
     }
@@ -99,7 +106,7 @@ function Kolom({ id, label, ragu, bukti, children, className }: {
   );
 }
 
-export function KartuKeputusan({ draf, menu, judul, deskripsi, posisi, selesai, onUrungkan }: {
+type PropertiKartu = {
   draf: Draf;
   menu: Menu[];
   judul: string;
@@ -107,7 +114,13 @@ export function KartuKeputusan({ draf, menu, judul, deskripsi, posisi, selesai, 
   posisi: string;
   selesai: (status: PutusanDraf) => void;
   onUrungkan: (id: string) => void;
-}) {
+};
+
+export function KartuKeputusan(properti: PropertiKartu) {
+  return jenisDrafUsaha(properti.draf.jenis) ? <KartuDataUsaha {...properti} /> : <KartuPesanan {...properti} />;
+}
+
+function KartuPesanan({ draf, menu: katalog, judul, deskripsi, posisi, selesai, onUrungkan }: PropertiKartu) {
   const [asal, setAsal] = useState(draf);
   const [drafTerakhir, setDrafTerakhir] = useState(draf);
   const [ubah, setUbah] = useState<UbahDraf>({});
@@ -115,17 +128,20 @@ export function KartuKeputusan({ draf, menu, judul, deskripsi, posisi, selesai, 
   const [menyimpan, setMenyimpan] = useState(false);
   const kunciSimpan = useRef(false);
   const [galat, setGalat] = useState("");
-  const [konfirmasi, setKonfirmasi] = useState<{ buka: boolean; pesan: string[]; angkaDiperiksa?: string }>({ buka: false, pesan: [] });
-  const [items, setItems] = useState(() => isianItem(draf, menu));
+  const [konfirmasi, setKonfirmasi] = useState<{
+    buka: boolean; pesan: string[]; angkaDiperiksa?: string; versiMenu?: string; menuDiperbarui?: boolean;
+  }>({ buka: false, pesan: [] });
+  const [items, setItems] = useState(() => isianItem(draf, katalog));
   const [suntingUsulan, setSuntingUsulan] = useState(false);
 
   const adaPerubahan = itemDiubah || Object.keys(ubah).length > 0;
   if (draf !== drafTerakhir && !adaPerubahan && !menyimpan) {
     setDrafTerakhir(draf);
     setAsal(draf);
-    setItems(isianItem(draf, menu));
+    setItems(isianItem(draf, katalog));
   }
   const { data, saran } = asal;
+  const menu = menuUntukDraf(katalog, data, asal.sasaran?.item);
   const ringkasan = asal.jenis === "ubah" && asal.sasaran
     ? ringkasPerubahanDraf(data, asal.sasaran, menu, saran.jamKirim) : null;
   const nama = ubah.namaPelanggan ?? data.pelanggan.nama ?? "";
@@ -151,12 +167,18 @@ export function KartuKeputusan({ draf, menu, judul, deskripsi, posisi, selesai, 
     const banyak = Number(baris.jumlah);
     return (menu.some(({ id }) => id === baris.menuItemId) || itemLainSah(baris)) && Number.isSafeInteger(banyak) && banyak > 0;
   });
+  function hargaSatuan(id: number, menuTerpilih?: Menu) {
+    if (!menuTerpilih) return undefined;
+    const itemUsulan = data.item[id];
+    if (itemUsulan?.menu === menuTerpilih.nama && itemUsulan.harga_satuan != null) return itemUsulan.harga_satuan;
+    const itemAwal = asal.sasaran?.item.find((satu) => satu.menuItemId === menuTerpilih.id
+      || (!satu.menuItemId && samakan(satu.namaMenu) === samakan(menuTerpilih.nama)));
+    return itemAwal?.hargaSatuan ?? menuTerpilih.harga;
+  }
   const totalItem = items.reduce((subtotal, { id, menuItemId, jumlah, hargaLain }) => {
     if (menuItemId === MENU_LAIN) return subtotal + (hargaLainSah(hargaLain) ? Number(hargaLain) : 0) * Number(jumlah);
     const menuTerpilih = menu.find((satu) => satu.id === menuItemId);
-    const itemLama = data.item[id];
-    const hargaKhusus = itemLama?.menu === menuTerpilih?.nama ? itemLama?.harga_satuan : null;
-    return subtotal + (hargaKhusus ?? menuTerpilih?.harga ?? 0) * Number(jumlah);
+    return subtotal + (hargaSatuan(id, menuTerpilih) ?? 0) * Number(jumlah);
   }, 0);
   const total = !itemDiubah && asal.sasaran ? ringkasan?.total ?? asal.sasaran.total : totalItem;
   const dibayar = jadwalLama?.dibayar ?? 0;
@@ -164,7 +186,8 @@ export function KartuKeputusan({ draf, menu, judul, deskripsi, posisi, selesai, 
   const dpValid = statusBayar !== "dp" || Boolean(nominal && nominal > 0 &&
     (ringkasan ? jumlahBayar >= 0 && jumlahBayar + dibayar <= total : total === 0 || nominal < total));
   const kurangAsal = kekuranganDraf(asal);
-  const isiKurang = (!itemsValid && (itemDiubah || kurangAsal.includes("item"))) || (asal.jenis === "pesanan_baru" && !tanggal);
+  const isiKurang = (!itemsValid && (asal.jenis === "pesanan_baru" || itemDiubah || kurangAsal.includes("item")))
+    || (asal.jenis === "pesanan_baru" && !tanggal);
   const namaValid = ubah.namaPelanggan === undefined || ubah.namaPelanggan.trim().length > 0;
   const pesan = pesanRagu(asal);
   const angkaTertinggal = pesanAngkaBelumDipakai(asal.pemeriksaan);
@@ -191,7 +214,7 @@ export function KartuKeputusan({ draf, menu, judul, deskripsi, posisi, selesai, 
     const tersimpan = await ubahDraf(asal.id, patch);
     setAsal(tersimpan);
     setDrafTerakhir(draf);
-    setItems(isianItem(tersimpan, menu));
+    setItems(isianItem(tersimpan, katalog));
     setUbah({});
     setItemDiubah(false);
     return tersimpan;
@@ -220,11 +243,14 @@ export function KartuKeputusan({ draf, menu, judul, deskripsi, posisi, selesai, 
         return;
       }
       const masihRagu = pesanRagu(simpanan);
+      const versiMenu = versiMenuDraf(simpanan.data, katalog);
+      const menuDiperbarui = Boolean(simpanan.data.menuDiperbarui);
+      if (menuDiperbarui) masihRagu.unshift(TEKS_MENU_DRAF_DIPERBARUI);
       if (masihRagu.length > 0) {
         const angkaDiperiksa = pesanAngkaBelumDipakai(simpanan.pemeriksaan);
-        setKonfirmasi({ buka: true, pesan: masihRagu, angkaDiperiksa });
+        setKonfirmasi({ buka: true, pesan: masihRagu, angkaDiperiksa, versiMenu, menuDiperbarui });
       }
-      else await putuskan();
+      else await putuskan(undefined, undefined, versiMenu);
     });
   }
 
@@ -256,6 +282,12 @@ export function KartuKeputusan({ draf, menu, judul, deskripsi, posisi, selesai, 
         <span className="hidden shrink-0 text-caption text-muted-foreground md:block">{posisi}</span>
       </div>
       <PeringatanGanda pemeriksaan={asal.pemeriksaan} />
+      {data.menuDiperbarui && (
+        <p role="note" className="mb-4 flex items-start gap-2 rounded-lg bg-perlu-cek-bg px-3 py-2 font-semibold text-perlu-cek wrap-anywhere">
+          <TriangleAlert aria-hidden="true" strokeWidth={1.75} className="mt-0.5 size-4 shrink-0" />
+          <span>{TEKS_MENU_DRAF_DIPERBARUI}</span>
+        </p>
+      )}
       {angkaTertinggal && (
         <p role="note" className="mb-4 flex items-start gap-2 rounded-lg bg-perlu-cek-bg px-3 py-2 font-semibold text-perlu-cek wrap-anywhere">
           <TriangleAlert aria-hidden="true" strokeWidth={1.75} className="mt-0.5 size-4 shrink-0" />
@@ -341,7 +373,11 @@ export function KartuKeputusan({ draf, menu, judul, deskripsi, posisi, selesai, 
                       <SelectTrigger id={namaMenu} className={cn(kelasIsian, "data-[size=default]:h-touch md:data-[size=default]:h-10", raguMenu && kelasRagu)}
                         aria-describedby={raguMenu ? namaMenu + "-ragu" : undefined}><SelectValue placeholder="Pilih menu" /></SelectTrigger>
                       <SelectContent>
-                        {menu.map(({ id, nama }) => <SelectItem value={id} key={id} className="min-h-touch md:min-h-9">{nama}</SelectItem>)}
+                        {menu.map(({ id, nama, aktif }) => (
+                          <SelectItem value={id} key={id} className="min-h-touch md:min-h-9">
+                            {nama}{aktif ? "" : " (nonaktif)"}
+                          </SelectItem>
+                        ))}
                         {asal.jenis === "pesanan_baru" && <SelectItem value={MENU_LAIN} className="min-h-touch md:min-h-9">Menu lain (di luar daftar)</SelectItem>}
                       </SelectContent>
                     </Select>
@@ -370,8 +406,8 @@ export function KartuKeputusan({ draf, menu, judul, deskripsi, posisi, selesai, 
                       <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-caption text-muted-foreground">{pilihan?.satuan ?? "box"}</span>
                     </div>
                     {!itemDiubah && <KutipanIsian bukti={data.item[item.id]?.bukti} />}
-                    {data.item[item.id]?.menu === pilihan?.nama && data.item[item.id]?.harga_satuan != null && (
-                      <p className="text-caption">Harga satuan {formatUang(data.item[item.id].harga_satuan!)}</p>
+                    {pilihan && (
+                      <p className="text-caption">Harga satuan {formatUang(hargaSatuan(item.id, pilihan) ?? pilihan.harga)}</p>
                     )}
                     {items.length > 1 && (
                       <Button variant="ghost" type="button" className="h-touch justify-self-start px-1 text-gagal md:h-9"
@@ -453,9 +489,9 @@ export function KartuKeputusan({ draf, menu, judul, deskripsi, posisi, selesai, 
           </Button>
         </div>
       </div>
-      <KonfirmasiSetujui pesan={konfirmasi.pesan} deskripsi={deskripsi}
+      <KonfirmasiSetujui pesan={konfirmasi.pesan} deskripsi={deskripsi} judul={konfirmasi.menuDiperbarui ? "Setujui kartu terbaru?" : undefined}
         open={konfirmasi.buka} onOpenChange={(buka) => setKonfirmasi((sebelum) => ({ ...sebelum, buka }))}
-        onSetujui={() => void putuskan(undefined, konfirmasi.angkaDiperiksa)} />
+        onSetujui={() => void putuskan(undefined, konfirmasi.angkaDiperiksa, konfirmasi.versiMenu)} />
     </article>
   );
 }

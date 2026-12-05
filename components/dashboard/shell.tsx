@@ -145,7 +145,7 @@ function DesktopMenu({ pathname, menunggu, whatsapp }: {
                           {href === perluDicek.href && menunggu !== undefined && menunggu > 0 && (
                             <span className="ml-auto min-w-5 rounded-full bg-perlu-cek px-1.5 text-center text-xs leading-5 font-bold text-white">
                               {menunggu}
-                              <span className="sr-only"> pesanan</span>
+                              <span className="sr-only"> kartu</span>
                             </span>
                           )}
                         </Link>
@@ -253,7 +253,7 @@ function DashboardHeader({ pathname, menunggu }: { pathname: string; menunggu?: 
         <div className="min-w-0 flex-1">
           <Wordmark className="mb-1 w-22" />
           <p aria-hidden="true" className={induk && !diCek ? "text-detail-title font-bold" : "text-mobile-title font-bold"}>{diCek ? perluDicek.label : judul}</p>
-          <KeteranganAkun teks={diCek && menunggu !== undefined ? `${menunggu} pesanan` : undefined}
+          <KeteranganAkun teks={diCek && menunggu !== undefined ? `${menunggu} kartu` : undefined}
             className="wrap-anywhere text-caption text-muted-foreground" />
         </div>
         {(!induk || diCek) && <OwnerAvatar />}

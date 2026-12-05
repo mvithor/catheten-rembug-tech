@@ -4,6 +4,7 @@ import type { Draft } from "@/db/models";
 import type { EkstraksiV1 } from "@/lib/kontrak";
 import { ekstrak, type BerkasAI, type HasilEkstrak } from "@/lib/ai";
 import { getDb, kueriAkun } from "@/lib/db";
+import { jenisDrafUsaha } from "@/lib/kontrak";
 import {
   ambilDrafMenunggu, ambilMenuDraf, ambilPelangganDraf, ambilPesanDraf, ambilSasaranDraf, sumberMediaDraf, teksPesanDraf,
 } from "@/lib/layanan/konteks-draf";
@@ -11,12 +12,15 @@ import { teksTanyaPelanggan } from "@/lib/layanan/teks-tanya";
 import type { KelompokPesan, PesanDiklaim } from "@/lib/layanan/pesan-masuk";
 import { gabungJawaban, periksa, type MenuAktif, type PesananAktif } from "@/lib/periksa";
 import { pesanAngkaBelumDipakai } from "@/lib/periksa/batas";
+import { pulihkanIntentPesanan } from "@/lib/periksa/data-usaha";
 import { jawabanUntukDraf, menuKoreksiAmbigu } from "@/lib/periksa/gabung";
+import { menuUntukDraf } from "@/lib/periksa/perubahan";
 import { jawabTanggalKirim, masalahTanggalKirim, tanyaTanggalKirim } from "@/lib/periksa/tanggal";
 import { buatKlienWa, TEKS_BUKAN_PESANAN, TEKS_JUDUL_TANYA, teksKartu } from "@/lib/wa";
 import { TEKS_TANPA_PERUBAHAN, teksSasaranDraf } from "@/lib/wa/teks";
 import { jawabTanya } from "./jawab-tanya";
 import { teksKartuLama } from "./balasan-draf";
+import { siapkanDrafDataUsaha } from "./buat-draf-data-usaha";
 
 type Kueri = ReturnType<typeof kueriAkun>;
 type IsiKartu = Pick<Attributes<Draft>, "id" | "jenis" | "data" | "pemeriksaan" | "orderId" | "updatedAt">;
@@ -45,10 +49,14 @@ async function kirimKartu(
   kelompok: KelompokPesan, kueri: Kueri, draf: IsiKartu, menu: MenuAktif[], pesananAktif: PesananAktif[],
 ) {
   const sasaran = pesananAktif.find((p) => p.id === draf.orderId);
-  const isi = teksKartu({ jenis: draf.jenis, data: draf.data, pemeriksaan: draf.pemeriksaan, sasaran, menu });
+  const isi = teksKartu({ jenis: draf.jenis, data: draf.data, pemeriksaan: draf.pemeriksaan,
+    sasaran, menu: menuUntukDraf(menu, draf.data, sasaran?.item) });
   // Kunci sama untuk percobaan ulang dari kelompok pesan yang sama.
   const klien = buatKlienWa();
-  const kirim = await klien.kirimKartu(kelompok.nomorWa, isi, draf.id, `kartu:${kelompok.pesan[0].id}`);
+  const kunci = `kartu:${kelompok.pesan[0].id}`;
+  const kirim = jenisDrafUsaha(draf.jenis)
+    ? await klien.kirimKartu(kelompok.nomorWa, isi, draf.id, kunci, { bolehUbah: false })
+    : await klien.kirimKartu(kelompok.nomorWa, isi, draf.id, kunci);
   if (!kirim.ok) throw new Error("Kartu draf gagal dikirim.");
   if (kirim.wamid) {
     // Kartu yang sedang dikirim tidak boleh mengaktifkan ulang versi sebelum PATCH web.
@@ -138,6 +146,10 @@ async function buatDraf(
     if (!baris) return;
     const draf = baris.get({ plain: true });
     if (draf.kartuWaId) return;
+    if (jenisDrafUsaha(draf.jenis)) {
+      await kirimKartu(kelompok, kueri, draf, [], []);
+      return;
+    }
     const menu = await ambilMenuDraf(kueri);
     const pesananAktif = draf.jenis === "pesanan_baru" ? [] : await ambilSasaranDraf(kueri, sekarang);
     await kirimKartu(kelompok, kueri, draf, menu, pesananAktif);
@@ -148,7 +160,7 @@ async function buatDraf(
     return;
   }
 
-  const menu = await ambilMenuDraf(kueri);
+  const menu = menuUntukDraf(await ambilMenuDraf(kueri));
   const pesananAktif = await ambilSasaranDraf(kueri, sekarang);
   const teks = teksPesanDraf(pesan);
   const barisAktif = draftAktifId ? await kueri.draf.findOne({
@@ -157,15 +169,16 @@ async function buatDraf(
   }) : null;
   const aktif = barisAktif?.get({ plain: true });
   // Draf yang sudah diputus tidak dikirim ke AI sebagai draf aktif.
-  const drafAktif = aktif && aktif.status !== "disetujui" && aktif.status !== "ditolak"
+  const drafAktif = aktif && !jenisDrafUsaha(aktif.jenis) && aktif.status !== "disetujui" && aktif.status !== "ditolak"
     ? { data: aktif.data, pertanyaan: aktif.pertanyaan } : undefined;
   const media = kelompok || berkasWeb ? pesan.filter(({ tipe }) => tipe === "suara" || tipe === "foto") : [];
   const berkas = berkasWeb ? [berkasWeb] : await unduhLampiran(media);
   // Balasan tanggal yang jelas boleh memperbarui kartu walaupun AI sedang tidak tersedia.
   const jawabanTanggal = kelompok && !berkas.length ? jawabanTanggalDraf(aktif, teks, sekarang) : undefined;
-  const hasil = jawabanTanggal !== undefined ? null : await ekstrak({ teks, ...(berkas.length ? { berkas } : {}) }, {
+  const hasilAsli = jawabanTanggal !== undefined ? null : await ekstrak({ teks, ...(berkas.length ? { berkas } : {}) }, {
     menu, pesananAktif, sekarang, ...(drafAktif ? { drafAktif } : {}),
   });
+  const hasil = hasilAsli?.berhasil ? { ...hasilAsli, data: pulihkanIntentPesanan(hasilAsli.data, teks) } : hasilAsli;
 
   if (hasil && !hasil.berhasil) {
     await kueri.panggilanAi.create(catatanAi(hasil, null));
@@ -181,9 +194,11 @@ async function buatDraf(
   }
 
   const ruteJawaban = jawabanTanggal !== undefined || (aktif && hasil
+    && !jenisDrafUsaha(aktif.jenis) && !jenisDrafUsaha(hasil.data.intent)
     && jawabanUntukDraf(aktif.data, hasil.data, teks, { pesananAktif, orderId: aktif.orderId, sekarang }));
   if (kelompok && aktif && ruteJawaban) {
     const kartu = await getDb().sequelize.transaction(async (transaction) => {
+      await kueri.akun.findOne({ attributes: ["id"], transaction, lock: transaction.LOCK.NO_KEY_UPDATE });
       const where = { id: aktif.id, nomorWa: kelompok.nomorWa };
       const baris = await kueri.draf.findOne({ where, transaction, lock: transaction.LOCK.UPDATE });
       const lama = baris?.get({ plain: true }) ?? null;
@@ -191,7 +206,7 @@ async function buatDraf(
       const tanggalTerbaca = jawabanTanggal !== undefined ? jawabanTanggalDraf(lama, teks, sekarang) : undefined;
       const jawaban = tanggalTerbaca ?? hasil?.data;
       // Saat draf berubah selama pesan diproses, tampilkan kartu terbaru tanpa memakai pilihan lama.
-      if (!jawaban) return { jenis: "kartu", kartu: lama } as const;
+      if (!jawaban) return { jenis: "kartu", kartu: lama, katalog: await ambilMenuDraf(kueri, transaction) } as const;
       if (!tanggalTerbaca && !jawabanUntukDraf(lama.data, jawaban, teks, { pesananAktif, orderId: lama.orderId, sekarang })) {
         return { jenis: "terpisah" } as const;
       }
@@ -203,26 +218,29 @@ async function buatDraf(
       const teksKoreksi = [teks, jawaban.transkrip].filter(Boolean).join("\n");
       const teksLama = teksPesanDraf(pesanLama) || lama.data.transkrip || "";
       const teksGabungan = [teksLama, teksKoreksi].filter(Boolean).join("\n");
+      const sasaranTerpilih = pesananAktif.find(({ id }) => id === lama.orderId);
+      const katalog = await ambilMenuDraf(kueri, transaction);
       const mengubahTanggal = jawaban.kirim.tanggal !== null || jawaban.kirim.frasa_tanggal !== null;
       const hasilPeriksa = periksa({
-        ekstraksi: gabungJawaban(lama.data, jawaban, menu),
+        ekstraksi: gabungJawaban(lama.data, jawaban, menuUntukDraf(katalog, lama.data, sasaranTerpilih?.item)),
         teks: teksGabungan, teksAngka: teksKoreksi,
         angkaSebelumnya: { teks: teksLama, peringatan: pesanAngkaBelumDipakai(lama.pemeriksaan ?? []) },
         teksKoreksi: jawaban.bayar.nominal === null ? undefined : teksKoreksi,
         teksTanggal: !tanggalTerbaca && mengubahTanggal ? teksKoreksi : undefined,
         tanggalSebelumnya: { masalah: tanggalTerbaca ? undefined : masalahTanggalKirim(lama.pemeriksaan ?? []) },
-        menu, pesananAktif, drafMenunggu, drafId: lama.id, sekarang, janganAlihkan: true,
+        menu: katalog, itemDrafLama: lama.data, pesananAktif, drafMenunggu, drafId: lama.id, sekarang, janganAlihkan: true,
         sumberMedia: sumberMediaDraf([...pesanLama, ...pesan]),
-        sasaranTerpilih: pesananAktif.find(({ id }) => id === lama.orderId), pelanggan,
+        sasaranTerpilih, pelanggan,
       });
-      const { data, pemeriksaan, pertanyaan, orderId } = hasilPeriksa;
+      const { pemeriksaan, pertanyaan, orderId } = hasilPeriksa;
+      const data = { ...hasilPeriksa.data, ...(lama.data.menuDiperbarui && { menuDiperbarui: lama.data.menuDiperbarui }) };
       const updatedAt = new Date(Math.max(Date.now(), (lama.updatedAt?.getTime() ?? 0) + 1));
       await kueri.draf.update({ data, pemeriksaan, pertanyaan, orderId, kartuWaId: null, updatedAt }, { where, transaction, silent: true });
       await simpanPesanDraf(kueri, pesan, lama.id, jawaban.transkrip, media[0]?.id, transaction);
-      return { jenis: "kartu", kartu: { id: lama.id, jenis: lama.jenis, data, pemeriksaan, orderId, updatedAt } } as const;
+      return { jenis: "kartu", katalog, kartu: { id: lama.id, jenis: lama.jenis, data, pemeriksaan, orderId, updatedAt } } as const;
     });
     if (kartu.jenis === "kartu") {
-      await kirimKartu(kelompok, kueri, kartu.kartu, menu, pesananAktif);
+      await kirimKartu(kelompok, kueri, kartu.kartu, kartu.katalog, pesananAktif);
       return;
     }
     if (kartu.jenis === "diputus") {
@@ -242,27 +260,65 @@ async function buatDraf(
     return { status: "bukan_pesanan" } as const;
   }
 
-  const drafMenunggu = await ambilDrafMenunggu(kueri);
-  const pelanggan = hasil.data.intent === "pesanan_baru" ? await ambilPelangganDraf(kueri) : [];
-  const cek = periksa({
-    ekstraksi: hasil.data, teks, menu, pesananAktif, drafMenunggu, sekarang, sumberMedia: sumberMediaDraf(pesan), pelanggan,
+  if (jenisDrafUsaha(hasil.data.intent)) {
+    if (!kelompok) {
+      await kueri.panggilanAi.create(catatanAi(hasil, null));
+      return { status: "bukan_pesanan" } as const;
+    }
+    const cek = await siapkanDrafDataUsaha(kueri, hasil.data, teks, sumberMediaDraf(pesan));
+    if ("pesan" in cek) {
+      await kueri.panggilanAi.create(catatanAi(hasil, null));
+      await balasTeks(kelompok, cek.pesan, "hasil-periksa");
+      return;
+    }
+    const kartu = await simpanKartu(kueri, pesan, hasil, { ...cek, jenis: hasil.data.intent }, media[0]?.id, sekarang, kelompok);
+    await kirimKartu(kelompok, kueri, kartu, [], []);
+    return { status: "ok", draftId: kartu.id } as const;
+  }
+
+  const dibuat = await getDb().sequelize.transaction(async (transaction) => {
+    // Harga bisa berganti selama ekstraksi. Periksa katalog terbaru sebelum menyimpan draf.
+    await kueri.akun.findOne({ attributes: ["id"], transaction, lock: transaction.LOCK.NO_KEY_UPDATE });
+    const [katalog, drafMenunggu, pelanggan] = await Promise.all([
+      ambilMenuDraf(kueri, transaction), ambilDrafMenunggu(kueri, transaction),
+      hasil.data.intent === "pesanan_baru" ? ambilPelangganDraf(kueri, transaction) : [],
+    ]);
+    const cek = periksa({
+      ekstraksi: hasil.data, teks, menu: katalog, pesananAktif, drafMenunggu, sekarang, sumberMedia: sumberMediaDraf(pesan), pelanggan,
+    });
+    const { data, pemeriksaan, pertanyaan, orderId } = cek;
+    const jenis = data.intent;
+    if (jenis === "bukan_pesanan" || jenis === "tanya_pesanan") return;
+    const penjelasan = cek.tanpaPerubahan ? TEKS_TANPA_PERUBAHAN : teksSasaranDraf(cek);
+    if (penjelasan && (kelompok || (!orderId && !cek.pilihanSasaran.length && jenis !== "pesanan_baru"))) {
+      await kueri.panggilanAi.create(catatanAi(hasil, null), { transaction });
+      return { status: "tanpa_sasaran", pesan: penjelasan } as const;
+    }
+    const kartu = await simpanKartu(
+      kueri, pesan, hasil, { jenis, data, pemeriksaan, pertanyaan, orderId }, media[0]?.id, sekarang, kelompok, transaction,
+    );
+    return { status: "ok", kartu, katalog } as const;
   });
-  const { data, pemeriksaan, pertanyaan, orderId } = cek;
-  const jenis = data.intent;
-  if (jenis === "bukan_pesanan" || jenis === "tanya_pesanan") return;
-  const penjelasan = cek.tanpaPerubahan ? TEKS_TANPA_PERUBAHAN : teksSasaranDraf(cek);
-  if (kelompok && penjelasan) {
-    await kueri.panggilanAi.create(catatanAi(hasil, null));
-    // Kunci pengiriman tetap sama jika balasan perlu dicoba ulang.
-    await balasTeks(kelompok, penjelasan, "hasil-periksa");
+  if (!dibuat) return;
+  if (dibuat.status === "tanpa_sasaran") {
+    if (!kelompok) return dibuat;
+    await balasTeks(kelompok, dibuat.pesan, "hasil-periksa");
     return;
   }
-  // Web: sasaran yang tidak ada juga tidak menjadi draf. Beberapa calon tetap dipilih di Perlu dicek.
-  if (!kelompok && penjelasan && !orderId && !cek.pilihanSasaran.length && jenis !== "pesanan_baru") {
-    await kueri.panggilanAi.create(catatanAi(hasil, null));
-    return { status: "tanpa_sasaran", pesan: penjelasan } as const;
+  const { kartu, katalog } = dibuat;
+  if (kelompok) {
+    await kirimKartu(kelompok, kueri, kartu, katalog, pesananAktif);
+    await kirimTeksTanya(kelompok, kartu, menuUntukDraf(katalog, kartu.data));
   }
-  const kartu = await getDb().sequelize.transaction(async (transaction) => {
+  return { status: "ok", draftId: kartu.id } as const;
+}
+
+function simpanKartu(
+  kueri: Kueri, pesan: PesanDiklaim[], hasil: HasilEkstrak,
+  { jenis, data, pemeriksaan, pertanyaan, orderId }: Omit<IsiKartu, "id" | "updatedAt"> & { pertanyaan: string[] },
+  mediaId: string | undefined, sekarang: Date, kelompok: KelompokPesan | undefined, transaction?: Transaction,
+) {
+  const simpan = async (transaction: Transaction) => {
     const draf = await kueri.draf.create({
       jenis, status: "menunggu", data, pemeriksaan, pertanyaan, orderId,
       kartuWaId: null, disetujuiPada: null, ditolakPada: null, alasanTolak: null,
@@ -272,16 +328,11 @@ async function buatDraf(
       nomorWa: kelompok?.nomorWa ?? null,
     }, { transaction });
     const draftId = draf.getDataValue("id");
-    await simpanPesanDraf(kueri, pesan, draftId, data.transkrip, media[0]?.id, transaction, !kelompok);
+    await simpanPesanDraf(kueri, pesan, draftId, data.transkrip, mediaId, transaction, !kelompok);
     await kueri.panggilanAi.create(catatanAi(hasil, draftId), { transaction });
     return { id: draftId, jenis, data, pemeriksaan, orderId, updatedAt: draf.getDataValue("updatedAt") };
-  });
-
-  if (kelompok) {
-    await kirimKartu(kelompok, kueri, kartu, menu, pesananAktif);
-    await kirimTeksTanya(kelompok, kartu, menu);
-  }
-  return { status: "ok", draftId: kartu.id } as const;
+  };
+  return transaction ? simpan(transaction) : getDb().sequelize.transaction(simpan);
 }
 
 /** Mengirim ulang kartu terbaru draf yang masih menunggu ke nomor pengirim. False bila draf sudah diputus. */
@@ -290,6 +341,10 @@ export async function kirimUlangKartu(kelompok: KelompokPesan, draftId: string, 
   const baris = await kueri.draf.findOne({ where: { id: draftId, status: "menunggu" } });
   if (!baris) return false;
   const draf = baris.get({ plain: true });
+  if (jenisDrafUsaha(draf.jenis)) {
+    await kirimKartu(kelompok, kueri, draf, [], []);
+    return true;
+  }
   const menu = await ambilMenuDraf(kueri);
   const pesananAktif = draf.jenis === "pesanan_baru" ? [] : await ambilSasaranDraf(kueri, sekarang);
   await kirimKartu(kelompok, kueri, draf, menu, pesananAktif);

@@ -71,22 +71,23 @@ describe("alur pesanan demo", () => {
 });
 
 describe("API harian", () => {
-  it("memuat jadwal dari tanggal server dan hanya menawarkan menu aktif", async () => {
+  it("memuat jadwal dari tanggal server dan menyertakan menu nonaktif agar kartu bisa memilih sesuai sasaran", async () => {
     vi.stubEnv("NEXT_PUBLIC_HARIAN_CONTOH", "");
     const hari = await import("@/mock/hari-ini.json");
     const draf = await import("@/mock/draf.json");
     const menu = await import("@/mock/menu.json");
+    const nonaktif = { ...menu.baris[0], id: "10000000-0000-4000-8000-000000000099", aktif: false };
     const fetch = vi.fn()
       .mockResolvedValueOnce(Response.json({ menunggu: 2 }))
       .mockResolvedValueOnce(Response.json(draf.default))
-      .mockResolvedValueOnce(Response.json({ baris: [...menu.baris, { ...menu.baris[0], aktif: false }] }))
+      .mockResolvedValueOnce(Response.json({ baris: [...menu.baris, nonaktif] }))
       .mockResolvedValueOnce(Response.json(hari.default))
       .mockResolvedValueOnce(Response.json(hari.default));
     vi.stubGlobal("fetch", fetch);
     const { ambilRingkas, ambilDraf, ambilHariIni, ambilMenuCek } = await demo();
     await expect(ambilRingkas()).resolves.toEqual({ menunggu: 2 });
     await expect(ambilDraf()).resolves.toEqual(draf.default);
-    await expect(ambilMenuCek()).resolves.toEqual(menu.baris.filter(({ aktif }) => aktif));
+    await expect(ambilMenuCek()).resolves.toEqual([...menu.baris, nonaktif]);
     await expect(ambilHariIni()).resolves.toMatchObject({ tanggal: hari.tanggal });
     await expect(ambilHariIni(hari.tanggal)).resolves.toMatchObject({ tanggal: hari.tanggal });
     expect(fetch.mock.calls.map(([jalur]) => jalur)).toEqual([
@@ -109,11 +110,14 @@ describe("API harian", () => {
     const kabar = vi.fn();
     const berhenti = langgananHarian(kabar);
 
-    await expect(setujuiDraf(id)).resolves.toEqual({ orderId });
+    const persetujuan = { angkaDiperiksa: "Periksa 10 box.", versiMenu: '["versi",[]]' };
+    await expect(setujuiDraf(id, persetujuan.angkaDiperiksa, persetujuan.versiMenu)).resolves.toEqual({ orderId });
     await expect(tolakDraf(id, { alasan: "Pesanan ganda" })).resolves.toEqual({ ok: true });
     await expect(ubahDraf(id, { jamKirim: "16:00" })).resolves.toEqual(draf);
     expect(fetch).toHaveBeenCalledTimes(3);
-    expect(fetch).toHaveBeenNthCalledWith(1, `/api/web/draf/${id}/setujui`, expect.objectContaining({ method: "POST" }));
+    expect(fetch).toHaveBeenNthCalledWith(1, `/api/web/draf/${id}/setujui`, expect.objectContaining({
+      method: "POST", body: JSON.stringify(persetujuan),
+    }));
     expect(fetch).toHaveBeenNthCalledWith(2, `/api/web/draf/${id}/tolak`, expect.objectContaining({
       method: "POST", body: JSON.stringify({ alasan: "Pesanan ganda" }),
     }));
