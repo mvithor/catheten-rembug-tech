@@ -1,21 +1,17 @@
 import { addDays, endOfMonth, format, parseISO, startOfMonth, subMonths } from "date-fns";
-import type {
-  CaraKirim,
-  DaftarPesanan,
-  DrafDitambah,
-  IsiEkspor,
-  PesananDetail,
-  PesananRingkas,
-  StatusBayar,
+import {
+  DaftarPesananSchema,
+  PesananDetailSchema,
+  QueryDaftarPesananSchema,
+  type CaraKirim,
+  type DaftarPesanan,
+  type DrafDitambah,
+  type IsiEkspor,
+  type PesananDetail,
+  type StatusBayar,
 } from "@/lib/kontrak";
-import { formatTanggal, formatUang } from "@/lib/format";
 import daftarDraf from "@/mock/draf.json";
-import hariIni from "@/mock/hari-ini.json";
-import detailContoh from "@/mock/pesanan-detail.json";
-import daftarContoh from "@/mock/pesanan.json";
-
-// Selama /api/web belum ada, semua fungsi di sini membaca mock/*.json.
-// Penggantinya memakai apiWeb dari lib/ui/api.ts, hanya di berkas ini.
+import { apiWeb, ApiWebError } from "../api";
 
 /** Unduhan GET /api/web/ekspor.xlsx belum ada. Ubah ke true setelah rutenya jadi. */
 export const EKSPOR_TERSEDIA: boolean = false;
@@ -33,68 +29,33 @@ export type SaringPesanan = {
   per: number;
 };
 
-const semuaPesanan = daftarContoh.baris as PesananRingkas[];
-
-/** Tanggal acuan "hari ini" untuk rentang cepat. Mock memakai tanggal data contoh. */
+/** Tanggal WIB untuk pilihan rentang cepat. */
 export function tanggalAcuanPesanan(): string {
-  return hariIni.tanggal;
-}
-
-function urutanKirim(pesanan: PesananRingkas) {
-  return `${pesanan.tanggalKirim} ${pesanan.jamKirim ?? "99:99"}`;
-}
-
-export function saringPesanan(baris: PesananRingkas[], saring: SaringPesanan): DaftarPesanan {
-  const cari = saring.cari?.trim().toLocaleLowerCase("id") ?? "";
-  const tanpaStatus = baris.filter((p) =>
-    (cari === "" || [p.namaTampil, ...p.item.map((i) => i.namaMenu)].some((teks) => teks.toLocaleLowerCase("id").includes(cari)))
-    && (!saring.dari || p.tanggalKirim >= saring.dari)
-    && (!saring.sampai || p.tanggalKirim <= saring.sampai)
-    && (!saring.cara || p.cara === saring.cara),
-  );
-  const hitung = (status: StatusBayar) => tanpaStatus.filter((p) => p.statusBayar === status).length;
-  const cocok = tanpaStatus
-    .filter((p) => !saring.status || p.statusBayar === saring.status)
-    .sort((a, b) => urutanKirim(a).localeCompare(urutanKirim(b)));
-  const awal = (saring.hal - 1) * saring.per;
-
-  return {
-    baris: cocok.slice(awal, awal + saring.per),
-    total: cocok.length,
-    jumlahPerStatus: {
-      semua: tanpaStatus.length,
-      belumBayar: hitung("belum_bayar"),
-      dp: hitung("dp"),
-      lunas: hitung("lunas"),
-    },
-  };
+  return waktuWib(new Date().toISOString()).tanggal;
 }
 
 export async function muatDaftarPesanan(saring: SaringPesanan, signal?: AbortSignal): Promise<DaftarPesanan> {
-  signal?.throwIfAborted();
-  return saringPesanan(semuaPesanan, saring);
-}
-
-// Contoh detail lengkap hanya satu. Pesanan lain tidak diberi pesan asli atau riwayat karangan.
-function detailDariRingkas(pesanan: PesananRingkas): PesananDetail {
-  const isi = pesanan.item.map((i) => `${i.jumlah} box ${i.namaMenu}`).join(", ");
-  return {
-    ...pesanan,
-    kutipan: null,
-    riwayat: [],
-    pembayaran: [],
-    teksTagihan: pesanan.sisa > 0
-      ? `Halo ${pesanan.namaTampil}, sisa pembayaran ${isi} untuk ${formatTanggal(pesanan.tanggalKirim)} sebesar ${formatUang(pesanan.sisa)}. Terima kasih.`
-      : null,
-  };
+  const parameter = QueryDaftarPesananSchema.safeParse(saring);
+  if (!parameter.success) throw new Error("Periksa saringan pesanan.");
+  const query = new URLSearchParams();
+  for (const [nama, nilai] of Object.entries(parameter.data)) {
+    if (nilai !== undefined && nilai !== "") query.set(nama, String(nilai));
+  }
+  const hasil = DaftarPesananSchema.safeParse(await apiWeb(`pesanan?${query}`, { signal }));
+  if (!hasil.success) throw new Error("Balasan server tidak bisa dibaca.");
+  return hasil.data;
 }
 
 /** null berarti pesanan tidak ditemukan. */
 export async function muatDetailPesanan(id: string, signal?: AbortSignal): Promise<PesananDetail | null> {
-  signal?.throwIfAborted();
-  if (id === detailContoh.id) return detailContoh as PesananDetail;
-  const pesanan = semuaPesanan.find((p) => p.id === id);
-  return pesanan ? detailDariRingkas(pesanan) : null;
+  try {
+    const hasil = PesananDetailSchema.safeParse(await apiWeb(`pesanan/${encodeURIComponent(id)}`, { signal }));
+    if (!hasil.success) throw new Error("Balasan server tidak bisa dibaca.");
+    return hasil.data;
+  } catch (galat) {
+    if (galat instanceof ApiWebError && galat.status === 404) return null;
+    throw galat;
+  }
 }
 
 /** Mock tidak membaca teks: selalu mengembalikan kartu contoh dari chat. */

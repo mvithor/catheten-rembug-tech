@@ -1,11 +1,13 @@
-import { describe, expect, it } from "vitest";
-import { DaftarPesananSchema, DrafDitambahSchema, PenjualanSchema, PesananDetailSchema } from "@/lib/kontrak";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { DrafDitambahSchema, PenjualanSchema } from "@/lib/kontrak";
 import contoh from "@/mock/pesanan.json";
+import detail from "@/mock/pesanan-detail.json";
 import { belumDibayarLainnya, bulanBerjalan, geserBulan, muatPenjualan } from "./penjualan";
 import {
   muatDaftarPesanan,
   muatDetailPesanan,
   rentangCepat,
+  tanggalAcuanPesanan,
   tambahPesanan,
   urlEkspor,
   waktuWib,
@@ -13,36 +15,40 @@ import {
 
 const dasar = { hal: 1, per: 10 };
 
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
+
 describe("data pesanan", () => {
-  it("mengembalikan bentuk kontrak dengan jumlah per status", async () => {
-    const hasil = DaftarPesananSchema.parse(await muatDaftarPesanan(dasar));
-    expect(hasil.total).toBe(8);
-    expect(hasil.jumlahPerStatus).toEqual(contoh.jumlahPerStatus);
+  it("mengirim saringan, pencarian dan halaman, lalu memakai hasil server", async () => {
+    const fetch = vi.fn().mockResolvedValue(Response.json(contoh));
+    vi.stubGlobal("fetch", fetch);
+    const signal = new AbortController().signal;
+    const saring = { dari: "2026-12-06", sampai: "2026-12-07", status: "dp", cari: " nasi & ayam ", cara: "diantar", hal: 2, per: 20 } as const;
+    await expect(muatDaftarPesanan(saring, signal)).resolves.toEqual(contoh);
+    const [jalur, opsi] = fetch.mock.calls[0];
+    const url = new URL(jalur, "https://contoh.test");
+    expect(url.pathname).toBe("/api/web/pesanan");
+    expect(Object.fromEntries(url.searchParams)).toEqual({ ...saring, cari: "nasi & ayam", hal: "2", per: "20" });
+    expect(opsi).toMatchObject({ method: "GET", signal });
   });
 
-  it("menyaring cari, status, cara, dan tanggal; hitungan tab mengabaikan status", async () => {
-    const menu = await muatDaftarPesanan({ ...dasar, cari: " snack ", status: "dp" });
-    expect(menu.baris.map((p) => p.namaTampil)).toEqual(["Bu Wulan"]);
-    expect(menu.jumlahPerStatus.semua).toBe(2);
-
-    const ambil = await muatDaftarPesanan({ ...dasar, cara: "diambil", dari: "2026-12-07", sampai: "2026-12-07" });
-    expect(ambil.baris.map((p) => p.namaTampil)).toEqual(["Pak Bayu"]);
+  it("menolak balasan daftar yang tidak sesuai kontrak", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({ baris: [] })));
+    await expect(muatDaftarPesanan(dasar)).rejects.toThrow("Balasan server tidak bisa dibaca.");
   });
 
-  it("membagi halaman", async () => {
-    const hasil = await muatDaftarPesanan({ hal: 2, per: 5 });
-    expect(hasil.baris).toHaveLength(3);
-    expect(hasil.total).toBe(8);
-  });
-
-  it("memberi detail sesuai kontrak untuk semua baris, tanpa riwayat karangan", async () => {
-    for (const { id } of contoh.baris) PesananDetailSchema.parse(await muatDetailPesanan(id));
-    const lunas = await muatDetailPesanan(contoh.baris[0].id);
-    expect(lunas?.teksTagihan).toBeNull();
-    expect(lunas?.riwayat).toEqual([]);
-    const belum = await muatDetailPesanan(contoh.baris[7].id);
-    expect(belum?.teksTagihan).toContain("Rp525.000");
-    expect(await muatDetailPesanan("tidak-ada")).toBeNull();
+  it("memakai detail server dan mengembalikan null hanya untuk 404", async () => {
+    const fetch = vi.fn()
+      .mockResolvedValueOnce(Response.json(detail))
+      .mockResolvedValueOnce(Response.json({}, { status: 404 }))
+      .mockResolvedValueOnce(Response.json({ pesan: "Coba lagi." }, { status: 500 }));
+    vi.stubGlobal("fetch", fetch);
+    await expect(muatDetailPesanan(detail.id)).resolves.toEqual(detail);
+    expect(fetch).toHaveBeenCalledWith(`/api/web/pesanan/${detail.id}`, expect.anything());
+    await expect(muatDetailPesanan(detail.id)).resolves.toBeNull();
+    await expect(muatDetailPesanan(detail.id)).rejects.toMatchObject({ status: 500, message: "Coba lagi." });
   });
 
   it("menambah pesanan membuka kartu contoh dan menolak teks kosong", async () => {
@@ -53,6 +59,12 @@ describe("data pesanan", () => {
   it("menghitung rentang cepat melewati batas bulan", () => {
     expect(rentangCepat("tujuh_hari", "2026-12-29")).toEqual({ dari: "2026-12-29", sampai: "2027-01-04" });
     expect(rentangCepat("bulan_lalu", "2026-12-06")).toEqual({ dari: "2026-11-01", sampai: "2026-11-30" });
+  });
+
+  it("memakai hari WIB saat UTC masih di tanggal sebelumnya", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-31T17:00:00Z"));
+    expect(rentangCepat("hari_ini", tanggalAcuanPesanan())).toEqual({ dari: "2027-01-01", sampai: "2027-01-01" });
   });
 
   it("mengubah waktu ke WIB, termasuk yang dikirim sebagai UTC", () => {
