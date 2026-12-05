@@ -44,7 +44,7 @@ export const JEDA_SOROT_MS = 540;
 export const JEDA_ISI_MS = 260;
 export const JEDA_SEBELUM_SIAP_MS = 200;
 export const JEDA_TAHAN_AKHIR_MS = 3000;
-export const JEDA_PUDAR_MS = 600;
+export const JEDA_PUDAR_MS = 660;
 
 export const KEADAAN_AWAL_HERO: KeadaanHero = {
   fase: "awal",
