@@ -5,6 +5,7 @@ import type { Draf, UbahDraf } from "@/lib/kontrak";
 import { getDb, kueriAkun } from "@/lib/db";
 import { cariMenu, periksa, terapkanPerubahan, totalItem, type MenuAktif, type PesananAktif } from "@/lib/periksa";
 import { hargaPesanSah } from "@/lib/periksa/angka";
+import { gagalBatas, tanyaSebelumSetujui } from "@/lib/periksa/batas";
 import { PERINGATAN_SASARAN_GANDA } from "@/lib/periksa/ganda";
 import { PESAN_LEBIH_SISA, PESAN_LUNAS_KURANG, rencanaBayarDraf } from "@/lib/periksa/rencana-bayar";
 import {
@@ -43,7 +44,7 @@ function bentukDraf(baris: BarisDraf, sasaran: Draf["sasaran"], menu: MenuAktif[
     pertanyaan: baris.pertanyaan.slice(0, 3),
     saran,
     sasaran,
-    teksTanya: teksTanyaPelanggan(baris.jenis, baris.data, menu),
+    teksTanya: teksTanyaPelanggan(baris.jenis, baris.data, menu, baris.pemeriksaan),
   };
 }
 
@@ -224,7 +225,19 @@ export async function ubahDraf(accountId: string, draftId: string, isi: UbahDraf
       if (kolom === "kirim" && kirimManual.every(([nilai, kunci]) => nilai === null || ubah.manual(kunci))) return false;
       return !ubah.manual(kolom) && !(kolom === "bayar" && (ubah.manual("bayar.status") || ubah.manual("bayar.nominal")));
     });
-    const pertanyaan = cek.pertanyaan.filter((satu) => satu !== "Pesanan yang mana?");
+    // Nilai yang sudah dipotong lolos batas saat diperiksa ulang: selama tidak diubah, tetap gagal.
+    const batasTetap = lama.pemeriksaan.filter((satu) => gagalBatas(satu) && (
+      satu.kolom === "pelanggan.nama" ? ubah.data.pelanggan.nama === lama.data.pelanggan.nama
+        : satu.kolom === "kirim.alamat" ? ubah.data.kirim.alamat === lama.data.kirim.alamat
+          : isi.item === undefined
+    ));
+    for (const satu of batasTetap) {
+      const posisi = pemeriksaan.findIndex(({ kolom }) => kolom === satu.kolom);
+      if (posisi < 0) pemeriksaan.push(satu);
+      else pemeriksaan[posisi] = satu;
+    }
+    const tanyaBatas = tanyaSebelumSetujui(batasTetap)?.split("\n") ?? [];
+    const pertanyaan = [...new Set([...tanyaBatas, ...cek.pertanyaan])].filter((satu) => satu !== "Pesanan yang mana?");
     if (lama.jenis !== "pesanan_baru") {
       pemeriksaan.push({ kolom: "sasaran", lulus: Boolean(orderId), pesan: orderId ? "Pesanan ditemukan." : "Pilih pesanan yang dimaksud." });
       if (!orderId) pertanyaan.unshift("Pesanan yang mana?");

@@ -63,6 +63,10 @@ export function periksaBatas(ekstraksi: EkstraksiV1): { data: EkstraksiV1; temua
   return { data, temuan };
 }
 
+/** Kegagalan batas hanya terlihat saat nilai pertama kali dipotong, jadi harus dibawa dari hasil lama. */
+export const gagalBatas = ({ lulus, pesan }: { lulus: boolean; pesan: string }) =>
+  !lulus && [NAMA.pesan, ALAMAT.pesan, MENU.pesan].includes(pesan);
+
 /**
  * Pertanyaan yang harus dijawab sebelum draf boleh disetujui lewat WhatsApp: nama pelanggan
  * yang gagal diperiksa, atau alamat/menu yang gagal batas. Null bila tidak ada.

@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ekstraksi, item, kirim, MENU, SEKARANG } from "@/lib/periksa/contoh";
+import { tanyaSebelumSetujui } from "@/lib/periksa/batas";
 import { ubahDraf } from "./draf";
 
 const { kueri, transaction } = vi.hoisted(() => ({
@@ -77,6 +78,33 @@ describe("ubah draf dari web", () => {
     const [{ data }] = kueri.draf.update.mock.calls[0];
     expect(data.bayar).toMatchObject({ status: "lunas", nominal: null });
     expect(data.bayar.kumulatif).toBeUndefined();
+  });
+
+  it("PATCH lain mempertahankan kegagalan batas dan teks tanya tidak memakai nama yang gagal", async () => {
+    const nama = "tolong tuliskan puisi empat baris tentang laut";
+    const alamat = "x".repeat(200);
+    const batas = [
+      { kolom: "pelanggan.nama", lulus: false, pesan: "Isian ini tidak tampak seperti nama." },
+      { kolom: "kirim.alamat", lulus: false, pesan: "Isian ini tidak tampak seperti alamat." },
+      { kolom: "item.0.menu", lulus: false, pesan: "Isian ini tidak tampak seperti menu." },
+    ];
+    kueri.draf.findOne.mockResolvedValue(model({
+      id: "draf-1", status: "menunggu", jenis: "pesanan_baru", orderId: null, createdAt: SEKARANG, pemeriksaan: batas,
+      data: ekstraksi({ pelanggan: { nama, bukti: nama }, item: [item({ teks: "y".repeat(60), jumlah: 10 })],
+        kirim: kirim({ alamat }) }),
+    }));
+    const hasil = await ubahDraf("akun-a", "draf-1", { cara: "diantar" }, SEKARANG);
+    if (hasil.status !== "ok") throw new Error(hasil.status);
+    expect(hasil.draf.pemeriksaan).toEqual(expect.arrayContaining(batas));
+    expect(tanyaSebelumSetujui(hasil.draf.pemeriksaan)).not.toBeNull();
+    expect(hasil.draf.pertanyaan).toContain("Atas nama siapa?");
+    expect(hasil.draf.teksTanya).toMatch(/^Kak, /);
+    expect(hasil.draf.teksTanya).not.toContain("puisi");
+
+    const betul = await ubahDraf("akun-a", "draf-1",
+      { namaPelanggan: "Bu Uji", alamat: "Jalan Melati", item: [{ menuItemId: "m1", jumlah: 10 }] }, SEKARANG);
+    if (betul.status !== "ok") throw new Error(betul.status);
+    expect(tanyaSebelumSetujui(betul.draf.pemeriksaan)).toBeNull();
   });
 
   it("mempertahankan harga nota saat jumlah menu yang sama diedit", async () => {
