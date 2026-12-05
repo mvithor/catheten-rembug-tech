@@ -51,16 +51,16 @@ Menghambat: ... | Butuh keputusan: ... (dengan default)
 | 3 | 13.10 sampai 15.45 | BE-5, BE-6 | FE-3 | OPS-5 | Alur inti sampai "Tersimpan" dan Hari ini (check-in) |
 | | 15.45 sampai 16.30 | | | | Check-in. Tanpa penggabungan atau deploy berisiko |
 | 4 | 16.30 sampai akhir sesi 3 | BE-7, BE-8 | FE-4 | OPS-6 | Voice note, "hari ini", Pesanan, Tambah, Excel |
-| 5 | Sabtu malam bila diizinkan, selesai paling lambat 23.00 | BE-9, BE-10 | FE-5 | | Setiap menu berisi atau "Segera" |
+| 5 | Sabtu malam (diizinkan panitia), selesai paling lambat 23.00. Komit tetap lokal, di-push Minggu di lokasi | BE-9, BE-10 | FE-5 | | Setiap menu berisi atau "Segera" |
 | 6 | Minggu 08.40 sampai 09.45 | perbaikan | perbaikan | OPS-7 | 09.30 gabung dan deploy terakhir, **09.45 beku fitur** |
 | 7 | 09.45 sampai 10.50 | galat saja | galat saja | video | Repo, video 2 menit, deck 5 slide terkumpul sebelum 11.00 |
 | 8 | 11.00 sampai tampil | | | | Latihan pitch 7 menit dua kali, `reset-demo` 12.15 dan 10 menit sebelum tampil |
 
-Bila rundown bergeser, gerbang bergeser sama lamanya. Bila Fase 5 tidak diizinkan, P2 dikerjakan di Fase 6 dan P3 diberi "Segera". Bila Fase 3 belum lulus pukul 15.30, check-in memakai yang ada dan voice note menjadi prioritas pertama Fase 4.
+Bila rundown bergeser, gerbang bergeser sama lamanya. Bila Fase 5 tertunda, P2 dikerjakan di Fase 6 dan P3 diberi "Segera". Bila Fase 3 belum lulus pukul 15.30, check-in memakai yang ada dan voice note menjadi prioritas pertama Fase 4.
 
 ## 4. Cabang
 
-`master` = ter-deploy. `sprint` = integrasi, dibuat di OPS-1. `tugas/<gerbang>-<nama>` = worker, berbasis `sprint`.
+`main` = hanya yang dipublikasikan ke GitHub, diperbarui Utama saat push di lokasi acara (bagian 8). `sprint` = integrasi dan sumber deploy ke server, dibuat di OPS-1. `tugas/<gerbang>-<nama>` = worker, berbasis `sprint`. Cabang `sprint` dan `tugas/*` tidak pernah di-push.
 
 ## 5. Prioritas
 
@@ -98,7 +98,28 @@ Bila rundown bergeser, gerbang bergeser sama lamanya. Bila Fase 5 tidak diizinka
 | 3 | Jam samar disarankan program | Berlaku |
 | 4 | Masuk lewat tautan bot dan kode demo | Berlaku |
 | 5 | Nomor didaftarkan lewat data awal | Berlaku |
-| 6 | Izin push dan deploy tiap gerbang, webhook aktif di nomor CATHETEN | **Belum dijawab** |
-| 7 | Waktu membuat repo GitHub | **Menunggu persetujuan** |
+| 6 | Izin deploy ke server tiap gerbang, webhook aktif di nomor CATHETEN | **Belum dijawab** |
+| 7 | Repo GitHub `catheten-rembug-tech` | Dibuat privat 5 Des. **Panitia mewajibkan publik**; dibuka publik saat pengguna memberi kabar, sebelum push pertama |
+| 8 | Push pertama (first commit) | **Ditahan sampai pengguna memberi kabar** |
 
-Pertanyaan ke panitia: kerja Sabtu malam, worker berjalan saat ishoma, jam selesai sesi 3, Wi-Fi lokasi.
+Jawaban panitia (5 Des): boleh bekerja di luar jam hackathon sampai code freeze; push ke `main` harus dilakukan di lokasi acara; repo harus publik. Masih ditanyakan: jam selesai sesi 3, Wi-Fi lokasi, apakah push Minggu pagi sebelum 11.00 boleh.
+
+## 8. Push ke GitHub dan repo publik
+
+Aturan panitia: push ke `main` hanya di lokasi acara. Hanya **Koordinator Utama** yang push, setelah pengguna memberi kabar. Koordinator lain dan worker tidak pernah push. Hanya `main` yang di-push.
+
+| Push | Waktu (di lokasi) | Isi |
+|---|---|---|
+| 1. First commit | Saat pengguna memberi kabar, sebelum atau saat mulai sprint | Dokumen pra-sprint yang sudah dikomit lokal (spek, desain, data uji, arahan agen). Tanpa kode produk |
+| 2. Komit siang | Sekitar 12.00, setelah Fase 2 | Fondasi dan pembacaan pesan |
+| 3. Komit sore | Sekitar 16.00 sampai 16.30, setelah check-in | Alur inti tersambung |
+| 4. Komit akhir (asumsi, perlu kepastian panitia) | Minggu sebelum 10.50 | Hasil akhir, termasuk komit Sabtu malam yang tersimpan lokal |
+
+Sebelum setiap push, karena repo publik:
+1. Utama menggabungkan `sprint` ke `main` secara lokal dan menjalankan `git status`.
+2. Pindai berkas yang akan terbit: kunci API (pola `AIza`, `kdv_live`, `postgres://...@`), berkas env, jalur pribadi, nomor telepon, IP server, rekaman suara, isi pesan pelanggan.
+3. Bila bersih dan pengguna setuju, `git push origin main`. Riwayat yang sudah terbit tidak boleh ditulis ulang.
+
+Komit Sabtu malam disimpan lokal dan terbit pada push 4. Deploy ke server tidak terikat aturan push.
+
+Pertanyaan ke panitia: jam selesai sesi 3, Wi-Fi lokasi, push Minggu sebelum 11.00.

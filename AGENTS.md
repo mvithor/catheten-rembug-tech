@@ -8,7 +8,8 @@ Baca `docs/spek/` (indeks: berkas "00"; rencana fase: "01"), lalu spek peranmu. 
 
 ## Aturan
 - Kode produk dimulai 5 Des 2026 (aturan panitia). Sebelumnya hanya dokumen.
-- Cabang: master = ter-deploy; sprint = integrasi; tugas/<gerbang>-<nama> = worker.
+- Cabang: main = hanya yang dipublikasikan ke GitHub; sprint = integrasi dan sumber deploy; tugas/<gerbang>-<nama> = worker (lokal, tidak pernah di-push).
+- Repo ini publik. Push ke main hanya oleh Koordinator Utama, di lokasi acara, sesuai jadwal di docs/spek. Sebelum push, berkas yang terbit dipindai: tanpa kunci, berkas env, jalur pribadi, nomor telepon, IP server, rekaman suara, atau isi pesan pelanggan.
 - Komit semantik berbahasa Indonesia, tanpa baris atribusi atau Co-Authored-By. Tanpa push atau deploy tanpa izin.
 - Jangan membaca atau mencetak .env*, kunci, atau kredensial. Jangan menulis jalur pribadi atau nomor telepon nyata ke berkas yang dikomit.
 - Skema hanya lewat migrasi sequelize-cli, bukan sync().
