@@ -1,0 +1,76 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { ekstraksi, kirim, MENU, SEKARANG } from "@/lib/periksa/contoh";
+import { ubahDraf } from "./draf";
+
+const { kueri, transaction } = vi.hoisted(() => ({
+  kueri: {
+    draf: { findOne: vi.fn(), update: vi.fn() },
+    menu: { findAll: vi.fn() },
+    pesanMasuk: { findAll: vi.fn() },
+    pesanan: { findAll: vi.fn() },
+  },
+  transaction: { LOCK: { UPDATE: "UPDATE" } },
+}));
+vi.mock("@/lib/db", () => ({
+  kueriAkun: (accountId: string) => {
+    expect(accountId).toBe("akun-a");
+    return kueri;
+  },
+  getDb: () => ({
+    sequelize: { transaction: (lakukan: (tx: typeof transaction) => unknown) => lakukan(transaction) },
+  }),
+}));
+
+const model = <T extends object>(nilai: T) => ({ get: () => nilai });
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  kueri.draf.findOne.mockResolvedValue(model({
+    id: "draf-1", status: "menunggu", jenis: "pesanan_baru", orderId: null,
+    createdAt: SEKARANG, data: ekstraksi({ kirim: kirim({ bagian_hari: "sore" }) }),
+  }));
+  kueri.menu.findAll.mockResolvedValue(MENU.map(model));
+  kueri.pesanMasuk.findAll.mockResolvedValue([]);
+  kueri.pesanan.findAll.mockResolvedValue([]);
+});
+
+describe("ubah draf dari web", () => {
+  it("mengunci draf, memuat menu milik akun, lalu menyimpan isian yang dikoreksi", async () => {
+    await expect(ubahDraf("akun-a", "draf-1", {
+      namaPelanggan: "Bu Uji", item: [{ menuItemId: "m2", jumlah: 25 }],
+      tanggalKirim: "2026-12-08", jamKirim: "13:30", cara: "diambil",
+      statusBayar: "dp", nominal: 50000,
+    }, SEKARANG)).resolves.toMatchObject({
+      status: "ok", draf: {
+        sasaran: null, saran: {},
+        data: { item: [{ menu: "Snack Box", jumlah: 25 }], bayar: { status: "dp", nominal: 50000 } },
+        pertanyaan: [],
+        pemeriksaan: expect.not.arrayContaining([expect.objectContaining({ lulus: false })]),
+      },
+    });
+    expect(kueri.draf.findOne).toHaveBeenCalledWith({
+      where: { id: "draf-1" }, transaction, lock: "UPDATE",
+    });
+    expect(kueri.draf.update).toHaveBeenCalledExactlyOnceWith(expect.any(Object), {
+      where: { id: "draf-1" }, transaction,
+    });
+  });
+
+  it("menolak ID menu dari luar daftar aktif dan membiarkan draf tetap utuh", async () => {
+    await expect(ubahDraf("akun-a", "draf-1", {
+      item: [{ menuItemId: "menu-luar", jumlah: 25 }],
+    }, SEKARANG)).resolves.toMatchObject({ status: "isian_salah" });
+    expect(kueri.draf.update).not.toHaveBeenCalled();
+  });
+
+  it("menolak sasaran di luar daftar pesanan aktif", async () => {
+    kueri.draf.findOne.mockResolvedValue(model({
+      id: "draf-1", status: "menunggu", jenis: "batal", orderId: null,
+      createdAt: SEKARANG, data: ekstraksi({ intent: "batal" }),
+    }));
+    await expect(ubahDraf("akun-a", "draf-1", { orderId: "order-luar" }, SEKARANG))
+      .resolves.toMatchObject({ status: "isian_salah" });
+    expect(kueri.pesanan.findAll).toHaveBeenCalledWith(expect.objectContaining({ transaction }));
+    expect(kueri.draf.update).not.toHaveBeenCalled();
+  });
+});

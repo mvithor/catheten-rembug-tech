@@ -1,18 +1,13 @@
 // Draf yang menunggu persetujuan pemilik (Spek 05).
 import { Op, type Attributes } from "sequelize";
 import type { Draft, InboxMessage, ModelDb } from "@/db/models";
-import type { Draf, SumberPesanan } from "@/lib/kontrak";
-import { kueriAkun } from "@/lib/db";
-import { periksa } from "@/lib/periksa/periksa";
+import type { Draf, UbahDraf } from "@/lib/kontrak";
+import { getDb, kueriAkun } from "@/lib/db";
+import { cariMenu, periksa, terapkanPerubahan, totalItem, type MenuAktif, type PesananAktif } from "@/lib/periksa";
+import { ambilMenuDraf, ambilPesanDraf, ambilSasaranDraf, sumberDraf, teksPesanDraf } from "./konteks-draf";
 import { ambilPesananRingkas } from "./pesanan-ringkas";
 
 type BarisDraf = Attributes<Draft> & { pesan?: Attributes<InboxMessage>[] };
-
-function sumberDraf(pesan: Attributes<InboxMessage>[]): SumberPesanan {
-  if (pesan.some(({ tipe }) => tipe === "suara")) return "suara";
-  if (pesan.some(({ tipe }) => tipe === "foto")) return "foto";
-  return pesan.some(({ sumber }) => sumber === "web") ? "web" : "chat";
-}
 
 // Saran jam tidak disimpan. Diturunkan lagi lewat pemeriksa agar aturannya satu.
 function saranDraf(data: Draf["data"]): Draf["saran"] {
@@ -23,11 +18,31 @@ export function hitungDrafMenunggu(accountId: string, model?: ModelDb): Promise<
   return kueriAkun(accountId, model).draf.count({ where: { status: "menunggu" } });
 }
 
+function bentukDraf(baris: BarisDraf, sasaran: Draf["sasaran"], saran = saranDraf(baris.data)): Draf {
+  const pesan = (baris.pesan ?? [])
+    .filter(({ tipe }) => tipe !== "tombol")
+    .sort((a, b) => a.diterimaPada.getTime() - b.diterimaPada.getTime());
+  return {
+    id: baris.id,
+    jenis: baris.jenis,
+    status: baris.status,
+    dibuatPada: baris.createdAt.toISOString(),
+    sumber: sumberDraf(pesan),
+    teksAsli: teksPesanDraf(pesan) || null,
+    mediaUrl: pesan.find(({ mediaUrl }) => mediaUrl)?.mediaUrl ?? null,
+    data: baris.data,
+    pemeriksaan: baris.pemeriksaan,
+    pertanyaan: baris.pertanyaan.slice(0, 3),
+    saran,
+    sasaran,
+  };
+}
+
 /** Paling lama dulu. Jumlah kueri tidak bergantung jumlah draf. */
 export async function daftarDraf(accountId: string, model?: ModelDb): Promise<Draf[]> {
   const draf = (await kueriAkun(accountId, model).draf.findAll({
     where: { status: "menunggu" },
-    include: [{ association: "pesan", include: [] }], // lihat catatan di pesanan-ringkas.ts
+    include: [{ association: "pesan" }],
     order: [["createdAt", "ASC"]],
   })).map((baris) => baris.get({ plain: true }) as BarisDraf);
 
@@ -38,24 +53,130 @@ export async function daftarDraf(accountId: string, model?: ModelDb): Promise<Dr
     : [];
   const petaSasaran = new Map(sasaran.map((baris) => [baris.id, baris]));
 
-  return draf.map((baris) => {
-    // Ketukan tombol bukan isi pesanan.
-    const pesan = (baris.pesan ?? [])
-      .filter(({ tipe }) => tipe !== "tombol")
-      .sort((a, b) => a.diterimaPada.getTime() - b.diterimaPada.getTime());
-    return {
-      id: baris.id,
-      jenis: baris.jenis,
-      status: baris.status,
-      dibuatPada: baris.createdAt.toISOString(),
-      sumber: sumberDraf(pesan),
-      teksAsli: pesan.flatMap(({ isi }) => (isi ? [isi] : [])).join("\n") || null,
-      mediaUrl: pesan.find(({ mediaUrl }) => mediaUrl)?.mediaUrl ?? null,
-      data: baris.data,
-      pemeriksaan: baris.pemeriksaan,
-      pertanyaan: baris.pertanyaan.slice(0, 3),
-      saran: saranDraf(baris.data),
-      sasaran: (baris.jenis !== "pesanan_baru" && baris.orderId && petaSasaran.get(baris.orderId)) || null,
-    };
+  return draf.map((baris) => bentukDraf(baris,
+    (baris.jenis !== "pesanan_baru" && baris.orderId && petaSasaran.get(baris.orderId)) || null));
+}
+
+function ubahData(data: Draf["data"], isi: UbahDraf, menu: MenuAktif[]) {
+  const baru = structuredClone(data);
+  const kolomManual = new Set<string>();
+  if (isi.namaPelanggan !== undefined) {
+    baru.pelanggan = { nama: isi.namaPelanggan, bukti: null };
+    kolomManual.add("pelanggan.nama");
+  }
+  if (isi.item !== undefined) {
+    const menuId = new Map(menu.map((satu) => [satu.id, satu.nama]));
+    baru.item = isi.item.map(({ menuItemId, jumlah }) => ({
+      menu: menuId.get(menuItemId) ?? null, teks: null, jumlah, selisih: null, bukti: null,
+    }));
+    if (baru.item.some((satu) => satu.menu === null)) return null;
+    kolomManual.add("item");
+  }
+  if (isi.tanggalKirim !== undefined) {
+    baru.kirim.tanggal = isi.tanggalKirim;
+    baru.kirim.frasa_tanggal = null;
+    kolomManual.add("kirim.tanggal");
+  }
+  if (isi.jamKirim !== undefined) {
+    baru.kirim.jam = isi.jamKirim;
+    baru.kirim.bagian_hari = null;
+    kolomManual.add("kirim.jam");
+  }
+  if (isi.cara !== undefined) {
+    baru.kirim.cara = isi.cara;
+    kolomManual.add("kirim.cara");
+  }
+  if (isi.alamat !== undefined) {
+    baru.kirim.alamat = isi.alamat?.trim() || null;
+    kolomManual.add("kirim.alamat");
+  }
+  if (isi.statusBayar !== undefined) {
+    baru.bayar.status = isi.statusBayar;
+    kolomManual.add("bayar.status");
+  }
+  if (isi.nominal !== undefined) {
+    baru.bayar.nominal = isi.nominal;
+    kolomManual.add("bayar.nominal");
+  }
+  if (baru.bayar.status === "belum_bayar" && isi.statusBayar !== undefined) baru.bayar.nominal = null;
+  if (isi.orderId !== undefined) kolomManual.add("sasaran");
+  if ([...kolomManual].some((kolom) => kolom.startsWith("bayar."))) baru.bayar.bukti = null;
+  const manual = (kolom: string) => [...kolomManual].some((kunci) => kolom === kunci || kolom.startsWith(`${kunci}.`));
+  baru.ragu = baru.ragu.filter(({ kolom }) => !manual(kolom));
+  return { data: baru, manual };
+}
+
+function nilaiSesudah(data: Draf["data"], menu: MenuAktif[], sasaran?: PesananAktif) {
+  if (data.intent !== "pesanan_baru") {
+    if (!sasaran) return null;
+    return data.intent === "ubah" ? totalItem(terapkanPerubahan(sasaran.item, data.item, menu)) : sasaran.total;
+  }
+  return data.item.reduce((total, satu) => total + (cariMenu(satu.menu ?? satu.teks, menu)?.harga ?? 0) * (satu.jumlah ?? 0), 0);
+}
+
+type HasilUbah =
+  | { status: "ok"; draf: Draf }
+  | { status: "tidak_ada" | "sudah_diputus" }
+  | { status: "isian_salah"; pesan: string };
+
+export async function ubahDraf(accountId: string, draftId: string, isi: UbahDraf, sekarang = new Date()): Promise<HasilUbah> {
+  const kueri = kueriAkun(accountId);
+  return getDb().sequelize.transaction(async (transaction) => {
+    const where = { id: draftId };
+    const baris = await kueri.draf.findOne({ where, transaction, lock: transaction.LOCK.UPDATE });
+    if (!baris) return { status: "tidak_ada" };
+    const lama = baris.get({ plain: true });
+    if (lama.status !== "menunggu") return { status: "sudah_diputus" };
+
+    const menu = await ambilMenuDraf(kueri, transaction);
+    const calon = lama.jenis === "pesanan_baru" ? [] : await ambilSasaranDraf(kueri, sekarang, transaction);
+    const idSasaran = isi.orderId === undefined ? lama.orderId : isi.orderId;
+    const dipilih = calon.find(({ id }) => id === idSasaran);
+    if (isi.orderId && !dipilih) return { status: "isian_salah", pesan: "Pilih pesanan aktif yang tersedia." };
+    const ubah = ubahData(lama.data, isi, menu);
+    if (!ubah) return { status: "isian_salah", pesan: "Pilih menu yang masih aktif." };
+    const pesan = await ambilPesanDraf(kueri, draftId, transaction);
+    const cek = periksa({
+      ekstraksi: ubah.data, teks: teksPesanDraf(pesan), menu, pesananAktif: calon, sekarang,
+    });
+    if (isi.tanggalKirim && !cek.data.kirim.tanggal) {
+      return { status: "isian_salah", pesan: "Pilih tanggal kirim yang belum lewat." };
+    }
+    const orderId = lama.jenis === "pesanan_baru" || isi.orderId === null
+      ? null
+      : dipilih?.id ?? cek.orderId;
+    const nilai = nilaiSesudah(cek.data, menu, calon.find(({ id }) => id === orderId));
+    const { status, nominal } = cek.data.bayar;
+    if ((isi.nominal !== undefined || isi.statusBayar !== undefined || isi.item !== undefined) && nilai !== null) {
+      if (status === "dp" && (nominal === null || nominal >= nilai)) {
+        return { status: "isian_salah", pesan: "Jumlah DP harus lebih dari nol dan kurang dari total pesanan." };
+      }
+      if (nominal !== null && nominal > nilai) {
+        return { status: "isian_salah", pesan: "Nominal melebihi total pesanan." };
+      }
+    }
+
+    const kirimManual = [
+      [cek.data.kirim.tanggal, "kirim.tanggal"],
+      [cek.data.kirim.jam ?? cek.data.kirim.bagian_hari, "kirim.jam"],
+      [cek.data.kirim.cara, "kirim.cara"],
+      [cek.data.kirim.alamat, "kirim.alamat"],
+    ] as const;
+    const pemeriksaan = cek.pemeriksaan.filter(({ kolom, pesan }) => {
+      if (kolom === "sasaran") return false;
+      if (pesan !== "Isian ini tidak ditemukan di pesan.") return true;
+      if (kolom === "kirim" && kirimManual.every(([nilai, kunci]) => nilai === null || ubah.manual(kunci))) return false;
+      return !ubah.manual(kolom) && !(kolom === "bayar" && (ubah.manual("bayar.status") || ubah.manual("bayar.nominal")));
+    });
+    const pertanyaan = cek.pertanyaan.filter((satu) => satu !== "Pesanan yang mana?");
+    if (lama.jenis !== "pesanan_baru") {
+      pemeriksaan.push({ kolom: "sasaran", lulus: Boolean(orderId), pesan: orderId ? "Pesanan ditemukan." : "Pilih pesanan yang dimaksud." });
+      if (!orderId) pertanyaan.unshift("Pesanan yang mana?");
+    }
+    const data = { ...cek.data, pertanyaan: pertanyaan.slice(0, 3) };
+    const simpan = { data, pemeriksaan, pertanyaan: data.pertanyaan, orderId };
+    await kueri.draf.update(simpan, { where, transaction });
+    const sasaran = orderId ? (await ambilPesananRingkas(accountId, { id: orderId }, undefined, transaction))[0] ?? null : null;
+    return { status: "ok", draf: bentukDraf({ ...lama, ...simpan, pesan }, sasaran, cek.saran) };
   });
 }

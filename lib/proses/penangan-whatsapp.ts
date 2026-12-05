@@ -3,7 +3,7 @@ import { kueriAkun } from "@/lib/db";
 import { ambilHariIni } from "@/lib/layanan/hari-ini";
 import { buatTautanMasuk } from "@/lib/layanan/masuk";
 import type { KelompokPesan } from "@/lib/layanan/pesan-masuk";
-import { buatKlienKirimdev, konfigurasiDariLingkungan, TEKS_TOLAK, teksTersimpan, teksUbah } from "@/lib/wa";
+import { buatKlienKirimdev, konfigurasiDariLingkungan, TEKS_TOLAK, teksHariIni, teksTersimpan, teksUbah } from "@/lib/wa";
 import { buatDrafDariWhatsApp } from "./buat-draf";
 import { putuskanDraf } from "./setujui";
 import type { PenanganPesan } from "./penyapu";
@@ -56,6 +56,14 @@ const aksiDraf: NonNullable<PenanganPesan["aksi_draf"]> = async (kelompok, { aks
 
 export const penanganWhatsApp: PenanganPesan = {
   draf_baru: (kelompok) => buatDrafDariWhatsApp(kelompok),
-  jawaban_draf: (kelompok) => buatDrafDariWhatsApp(kelompok),
+  jawaban_draf: (kelompok, { draftId }) => buatDrafDariWhatsApp(kelompok, new Date(), draftId),
   aksi_draf: aksiDraf,
+  hari_ini: async (kelompok) => {
+    const { tanggal, jadwal } = await ambilHariIni(kelompok.accountId);
+    await balas(kelompok, teksHariIni(tanggal, jadwal), `hari-ini:${kelompok.pesan[0].id}`);
+  },
+  tautan_masuk: async (kelompok) => {
+    const tautan = await buatTautanMasuk(kelompok.accountId);
+    await balas(kelompok, `Lihat jadwal: ${tautan}`, `tautan-masuk:${kelompok.pesan[0].id}`);
+  },
 };

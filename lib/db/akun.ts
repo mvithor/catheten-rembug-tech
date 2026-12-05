@@ -43,7 +43,7 @@ function relasiDenganAkun(
       where: filterAkun(kunci, accountId, where),
       required: required ?? (where !== undefined),
       attributes,
-      include: include && relasiDenganAkun(relasi.target, accountId, include),
+      ...(include ? { include: relasiDenganAkun(relasi.target, accountId, include) } : {}),
     };
   });
 }

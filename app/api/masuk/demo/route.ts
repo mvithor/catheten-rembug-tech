@@ -1,9 +1,16 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { MasukDemoSchema } from "@/lib/kontrak";
-import { masukDenganKodeDemo } from "@/lib/layanan/masuk";
+import { MasukDemoSchema, type GalatApi } from "@/lib/kontrak";
+import { cobaKodeDemo, masukDenganKodeDemo } from "@/lib/layanan/masuk";
 import { balasGalat, buatTokenSesi, NAMA_COOKIE_SESI, opsiCookieSesi } from "@/lib/layanan/sesi";
 
 export async function POST(permintaan: NextRequest) {
+  const tunggu = cobaKodeDemo(permintaan.headers);
+  if (tunggu !== null) {
+    return Response.json({
+      galat: "terlalu_banyak_percobaan",
+      pesan: "Terlalu banyak percobaan. Coba lagi sebentar.",
+    } satisfies GalatApi, { status: 429, headers: { "Retry-After": String(tunggu) } });
+  }
   const isi = MasukDemoSchema.safeParse(await permintaan.json().catch(() => null));
   if (!isi.success) return balasGalat(400, "isian_salah", "Isi kode akun demo.");
 

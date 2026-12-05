@@ -3,23 +3,23 @@ import { ekstraksi, item, kirim, MENU, pesanan, SEKARANG } from "@/lib/periksa/c
 import type { KelompokPesan } from "@/lib/layanan/pesan-masuk";
 import { buatDrafDariWhatsApp } from "./buat-draf";
 
-const { kueri, ekstrak, transaksi, transaction, kirimKartu, kirimTeks } = vi.hoisted(() => ({
+const { kueri, ekstrak, transaksi, transaction, kirimKartu, kirimTeks, unduhMedia } = vi.hoisted(() => ({
   kueri: {
     menu: { findAll: vi.fn() },
     pesanan: { findAll: vi.fn() },
     draf: { create: vi.fn(), update: vi.fn(), findOne: vi.fn() },
-    pesanMasuk: { update: vi.fn() },
+    pesanMasuk: { update: vi.fn(), findAll: vi.fn() },
     panggilanAi: { create: vi.fn() },
   },
-  ekstrak: vi.fn(), transaksi: vi.fn(), transaction: {},
-  kirimKartu: vi.fn(), kirimTeks: vi.fn(),
+  ekstrak: vi.fn(), transaksi: vi.fn(), transaction: { LOCK: { UPDATE: "UPDATE" } },
+  kirimKartu: vi.fn(), kirimTeks: vi.fn(), unduhMedia: vi.fn(),
 }));
 
 vi.mock("@/lib/db", () => ({ getDb: () => ({ sequelize: { transaction: transaksi } }), kueriAkun: () => kueri }));
 vi.mock("@/lib/ai", () => ({ ekstrak }));
 vi.mock("@/lib/wa", async (asli) => ({
   ...await asli<typeof import("@/lib/wa")>(),
-  buatKlienKirimdev: () => ({ kirimKartu, kirimTeks }),
+  buatKlienKirimdev: () => ({ kirimKartu, kirimTeks, unduhMedia }),
   konfigurasiDariLingkungan: () => ({}),
 }));
 
@@ -111,5 +111,43 @@ describe("buat draf WhatsApp", () => {
     expect(ekstrak).not.toHaveBeenCalled();
     expect(kueri.draf.create).not.toHaveBeenCalled();
     expect(kirimKartu).toHaveBeenCalledTimes(1);
+  });
+
+  it("menggabungkan jawaban jam memakai bukti dari pesan lama dan mengganti kartu", async () => {
+    const pertanyaan = ["Jam berapa?"];
+    const aktif = { id: "draf-1", jenis: "pesanan_baru", data, pertanyaan };
+    kueri.draf.findOne.mockResolvedValue(model(aktif));
+    kueri.pesanMasuk.findAll.mockResolvedValue(milikUji.pesan.map(model));
+    ekstrak.mockResolvedValue({ ...catatan, berhasil: true, galat: null, data: ekstraksi({
+      menjawab_draf: true, kirim: kirim({ jam: "15:30", bukti: "jam 15.30" }),
+    }) });
+    await buatDrafDariWhatsApp({
+      ...milikUji, pesan: [{ ...milikUji.pesan[0], id: "jawaban", isi: "jam 15.30" }],
+    }, SEKARANG, aktif.id);
+    expect(ekstrak).toHaveBeenCalledWith({ teks: "jam 15.30" }, expect.objectContaining({
+      drafAktif: { data, pertanyaan },
+    }));
+    expect(kueri.draf.create).not.toHaveBeenCalled();
+    expect(kueri.draf.update).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({ kirim: expect.objectContaining({ jam: "15:30", tanggal: "2026-12-08" }) }),
+      kartuWaId: null,
+    }), expect.objectContaining({ transaction }));
+    expect(kirimKartu).toHaveBeenCalledWith(milikUji.nomorWa, expect.stringContaining("jam 15.30"), aktif.id, "kartu:jawaban");
+  });
+
+  it("mengirim audio ke ekstraktor dan menyimpan transkrip dengan tautan draf", async () => {
+    const dataAudio = new Uint8Array([1, 2, 3]);
+    const transkrip = milikUji.pesan.map(({ isi }) => isi).join("\n");
+    unduhMedia.mockResolvedValue({ ok: true, data: dataAudio, mimeType: "audio/ogg; codecs=opus" });
+    ekstrak.mockResolvedValue({ ...catatan, berhasil: true, data: { ...data, transkrip }, galat: null });
+    await buatDrafDariWhatsApp({
+      ...milikUji, pesan: [{ ...milikUji.pesan[0], tipe: "suara", isi: null }],
+    }, SEKARANG);
+    expect(unduhMedia).toHaveBeenCalledWith({ wamid: "wamid0", mediaUrl: null });
+    expect(ekstrak).toHaveBeenCalledWith({
+      teks: "", berkas: [{ data: dataAudio, mimeType: "audio/ogg; codecs=opus" }],
+    }, expect.any(Object));
+    expect(kueri.pesanMasuk.update).toHaveBeenCalledWith({ transkrip }, { where: { id: "p0" }, transaction });
+    expect(kirimKartu).toHaveBeenCalledWith(milikUji.nomorWa, expect.stringContaining("Snack Box x 25"), "draf-1", "kartu:p0");
   });
 });
