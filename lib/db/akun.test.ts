@@ -103,4 +103,18 @@ describe("pembantu kueri per akun", () => {
       await sequelize.close();
     }
   });
+
+  it("memetakan nama fisik setiap atribut tanpa menukarnya dengan atribut bertipe sama", async () => {
+    const sequelize = new Sequelize(opsiKoneksi("postgresql://fixture@invalid.example/contoh"));
+    try {
+      for (const model of Object.values(siapkanModel(sequelize))) {
+        for (const [atribut, definisi] of Object.entries(model.rawAttributes)) {
+          const kolom = atribut.replace(/[A-Z]/g, (huruf) => `_${huruf.toLowerCase()}`);
+          expect(definisi.field, `${model.name}.${atribut}`).toBe(kolom);
+        }
+      }
+    } finally {
+      await sequelize.close();
+    }
+  });
 });

@@ -144,7 +144,10 @@ export type AiCall = ModelTabel<{
 
 export function siapkanModel(sequelize: Sequelize) {
   function buatModel<M extends Model>(nama: string, tableName: keyof typeof kolomTabel) {
-    return sequelize.define<M>(nama, kolomTabel[tableName] as ModelAttributes<M>, {
+    // Sequelize mengisi nama kolom pada tiap definisi atribut saat model didaftarkan.
+    const atribut = Object.fromEntries(Object.entries(kolomTabel[tableName])
+      .map(([kunci, aturan]) => [kunci, { ...aturan }]));
+    return sequelize.define<M>(nama, atribut as ModelAttributes<M>, {
       tableName,
       schema: "public",
       underscored: true,

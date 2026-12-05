@@ -29,7 +29,7 @@ export async function up(db: QueryInterface) {
   await sequelize.transaction(async (transaction) => {
     for (const nama of daftarTabel) {
       const kolom = Object.fromEntries(Object.entries(kolomTabel[nama])
-        .map(([atribut, definisi]) => [snakeCase(atribut), definisi]));
+        .map(([atribut, definisi]) => [snakeCase(atribut), { ...definisi }]));
       await db.createTable(tabel(nama), kolom, { transaction });
       await sequelize.query(`ALTER TABLE "public"."${nama}" ENABLE ROW LEVEL SECURITY`, { transaction });
       if (nama !== "accounts") {
