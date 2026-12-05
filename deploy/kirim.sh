@@ -22,7 +22,7 @@ else
   pm2 save >/dev/null
 fi
 for _ in $(seq 1 20); do
-  if curl -fsS -m 8 http://127.0.0.1:3000/api/sehat; then echo; exit 0; fi
+  if curl -fs -m 8 http://127.0.0.1:3000/api/sehat; then echo; exit 0; fi
   sleep 1
 done
 echo "sehat gagal setelah rilis $1" >&2
