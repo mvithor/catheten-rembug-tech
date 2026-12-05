@@ -14,6 +14,7 @@ type BarisSasaran = Attributes<Order> & {
 export async function ambilMenuDraf(kueri: Kueri, transaction?: Transaction): Promise<MenuAktif[]> {
   const baris = await kueri.menu.findAll({
     attributes: ["id", "nama", "alias", "harga", "satuan", "aktif"],
+    order: [["createdAt", "ASC"], ["nama", "ASC"]],
     transaction,
   });
   return baris.map((satu) => satu.get({ plain: true }));

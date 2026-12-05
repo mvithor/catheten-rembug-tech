@@ -224,6 +224,10 @@ export async function ubahPesanan(
   const kueri = kueriAkun(accountId, db.model);
 
   await db.sequelize.transaction(async (transaction) => {
+    // Persetujuan kartu juga mengunci akun dulu. Perubahan nama mengikuti urutan yang sama.
+    if (masukan.namaPelanggan) {
+      await kueri.akun.findOne({ attributes: ["id"], transaction, lock: transaction.LOCK.NO_KEY_UPDATE });
+    }
     const pesanan = await kunciPesanan(kueri, id, transaction);
     const ubah: Partial<Attributes<Order>> = {};
     const sebelum: Record<string, unknown> = {};

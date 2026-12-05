@@ -3,6 +3,7 @@ import { formatTanggal } from "@/lib/format";
 import type { Draf, EkstraksiV1, JenisDraf } from "@/lib/kontrak";
 import { periksaBatas, tanyaSebelumSetujui } from "@/lib/periksa/batas";
 import { cariMenu, type MenuAktif } from "@/lib/periksa/perubahan";
+import { tanyaTanggalKirim } from "@/lib/periksa/tanggal";
 
 function gabungRapi(bagian: string[]): string {
   if (bagian.length <= 2) return bagian.join(" dan ");
@@ -16,6 +17,8 @@ function gabungRapi(bagian: string[]): string {
 export function teksTanyaPelanggan(
   jenis: JenisDraf, data: EkstraksiV1, menu: MenuAktif[] = [], pemeriksaan: Draf["pemeriksaan"] = [],
 ): string | null {
+  const tanyaTanggal = tanyaTanggalKirim(pemeriksaan);
+  if (jenis === "ubah" && tanyaTanggal) return tanyaTanggal;
   if (jenis !== "pesanan_baru") return null;
   const gagal = new Set([
     ...pemeriksaan.filter((p) => !p.lulus && (p.kolom === "pelanggan.nama" || tanyaSebelumSetujui([p]))).map((p) => p.kolom),
@@ -25,13 +28,13 @@ export function teksTanyaPelanggan(
   const tanya: string[] = [];
   // Alamat didahulukan karena paling enak dibuka dengan "Boleh minta".
   if (kirim.cara === "diantar" && !kirim.alamat?.trim()) tanya.push("alamat lengkap pengirimannya");
-  if (!kirim.tanggal) tanya.push("untuk tanggal berapa");
+  if (!kirim.tanggal && !tanyaTanggal) tanya.push("untuk tanggal berapa");
   if (!kirim.cara) tanya.push("mau diantar atau diambil sendiri");
   if (!kirim.jam) {
     const kata = kirim.cara === "diambil" ? " diambil" : kirim.cara === "diantar" ? " diantar" : "";
     tanya.push(`jam berapa paling pas${kata}`);
   }
-  if (tanya.length === 0) return null;
+  if (tanya.length === 0 && !tanyaTanggal) return null;
 
   const sapaan = (!gagal.has("pelanggan.nama") && data.pelanggan.nama?.trim()) || "Kak";
   const item = gabungRapi(data.item.flatMap((i, urutan) => {
@@ -44,6 +47,7 @@ export function teksTanyaPelanggan(
   }));
   const untuk = kirim.tanggal ? ` untuk ${formatTanggal(kirim.tanggal)}` : "";
   const pembuka = item ? `terima kasih pesanannya: ${item}${untuk}.` : `terima kasih pesanannya${untuk}.`;
-  const awal = tanya[0].startsWith("alamat") ? "Boleh minta" : "Boleh tahu";
-  return `${sapaan}, ${pembuka}\n${awal} ${gabungRapi(tanya)}? 🙏`;
+  const awal = tanya[0]?.startsWith("alamat") ? "Boleh minta" : "Boleh tahu";
+  const tanyaLain = tanya.length ? `${awal} ${gabungRapi(tanya)}?` : null;
+  return [`${sapaan}, ${pembuka}`, tanyaTanggal, tanyaLain].filter(Boolean).join("\n") + " 🙏";
 }

@@ -7,6 +7,7 @@ import { ringkasSasaran, teksSaranSasaran, type PesananAktif } from "@/lib/perik
 import { pesanAngkaBelumDipakai, tanyaSebelumSetujui } from "@/lib/periksa/batas";
 import { KOLOM_MENU_LAIN, pesanMenuLainTanpaHarga, tanyaHargaMenuLain } from "@/lib/periksa/menu-lain";
 import { KOLOM_SARAN_PELANGGAN } from "@/lib/periksa/pelanggan-sama";
+import { tanyaTanggalKirim } from "@/lib/periksa/tanggal";
 import { ringkasPerubahanDraf, tulisanPerubahan } from "@/lib/ui/data/perubahan-draf";
 import { BATAS_KARTU_WA, teksKartuDataUsaha } from "./teks-data-usaha";
 
@@ -150,6 +151,7 @@ export function teksKartu(masukan: {
   // Peringatan ganda menjadi baris paling atas; pemotongan hanya memangkas bagian bawah.
   const ganda = pemeriksaan.find((p) => p.kolom === "ganda" && !p.lulus);
   const angkaTertinggal = pesanAngkaBelumDipakai(pemeriksaan);
+  const tanyaTanggal = tanyaTanggalKirim(pemeriksaan);
   const judul = jenis === "ubah" && sasaran ? `${JUDUL.ubah} ${sasaran.namaTampil}` : JUDUL[jenis];
   const peringatan = pemeriksaan.filter((p) => !p.lulus && (p.kolom === "media" || p.kolom === "saran.nama"
     || p.kolom === "sasaran.ganda" || p.kolom.startsWith("harga.") || p.kolom === KOLOM_SARAN_PELANGGAN
@@ -161,6 +163,7 @@ export function teksKartu(masukan: {
   const baris: Baris[] = [
     ...(ganda ? [polos(ganda.pesan)] : []),
     polos(judul),
+    ...(tanyaTanggal ? [polos(tanyaTanggal)] : []),
     ...(data.menuDiperbarui ? [polos(TEKS_MENU_DRAF_DIPERBARUI)] : []),
     ...(angkaTertinggal ? [polos(angkaTertinggal)] : []),
     ...peringatan.map(({ pesan }) => polos(pesan)),
@@ -191,8 +194,11 @@ export function teksKartu(masukan: {
     baris.push(barisBayar());
   } else if (ringkasan) {
     const bukti = data.item.map((i) => [i.menu ?? i.teks, i.bukti] as const);
-    baris.push(...ringkasan.baris.map((b) => dengan(`${b.label}: ${tulisanPerubahan(b)}`, b.lama === b.baru ? null
-      : bukti.find(([nama]) => nama === b.label)?.[1] ?? (b.label === "Pembayaran" ? bayar.bukti : b.label === "Jam kirim" ? kirim.bukti : null))));
+    baris.push(...ringkasan.baris.map((b) => {
+      if (b.label === "Tanggal kirim" && tanyaTanggal) return polos(`Tanggal kirim: ${b.lama} → belum dipilih`);
+      return dengan(`${b.label}: ${tulisanPerubahan(b)}`, b.lama === b.baru ? null
+        : bukti.find(([nama]) => nama === b.label)?.[1] ?? (b.label === "Pembayaran" ? bayar.bukti : b.label === "Jam kirim" ? kirim.bukti : null));
+    }));
   } else if (jenis === "ubah") {
     // Sasaran belum ketemu: hanya nilai baru yang disebut.
     baris.push(polos("Baru:"), ...itemPesan);

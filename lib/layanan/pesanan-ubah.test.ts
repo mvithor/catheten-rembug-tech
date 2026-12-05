@@ -4,13 +4,15 @@ import { tambahMenu, ubahMenu } from "./menu";
 
 const { kueri, transaction } = vi.hoisted(() => ({
   kueri: {
+    akun: { findOne: vi.fn() },
+    pelanggan: { findAll: vi.fn() },
     pesanan: { findOne: vi.fn(), update: vi.fn(), findAll: vi.fn() },
     itemPesanan: { findAll: vi.fn(), destroy: vi.fn(), bulkCreate: vi.fn() },
     menu: { findAll: vi.fn(), create: vi.fn(), update: vi.fn() },
     pembayaran: { findAll: vi.fn() },
     riwayatPesanan: { create: vi.fn() },
   },
-  transaction: { LOCK: { UPDATE: "UPDATE" } },
+  transaction: { LOCK: { UPDATE: "UPDATE", NO_KEY_UPDATE: "NO KEY UPDATE" } },
 }));
 vi.mock("@/lib/db", () => ({ kueriAkun: () => kueri, getDb: vi.fn() }));
 
@@ -33,6 +35,13 @@ beforeEach(() => {
 });
 
 describe("ubah pesanan dari web", () => {
+  it("mengunci akun sebelum pesanan saat mengganti pelanggan", async () => {
+    kueri.pelanggan.findAll.mockResolvedValue([model({ id: "pelanggan-rina", nama: "Bu Rina", namaLain: [], alamat: null })]);
+    await ubahPesanan("akun-a", "pesanan-1", { namaPelanggan: "Bu Rina", alasan: "Koreksi" }, db).catch(() => undefined);
+    expect(kueri.akun.findOne.mock.invocationCallOrder[0]).toBeLessThan(kueri.pesanan.findOne.mock.invocationCallOrder[0]);
+    expect(kueri.pesanan.update).toHaveBeenCalledWith(expect.objectContaining({ customerId: "pelanggan-rina" }), expect.anything());
+  });
+
   it("T1 menolak harga Rp0 dari item lama, item baru, dan formulir menu", async () => {
     kueri.itemPesanan.findAll.mockResolvedValue([model({ menuItemId: "m2", namaMenu: "Snack Box", jumlah: 25, hargaSatuan: 0 })]);
     kueri.menu.findAll.mockResolvedValue([model({ id: "m1", nama: "Paket A", harga: 0 })]);

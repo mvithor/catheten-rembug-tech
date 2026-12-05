@@ -11,7 +11,9 @@ import {
 } from "./perubahan";
 import { adaTandaBayarTambahan, PESAN_LEBIH_SISA, rencanaBayarDraf } from "./rencana-bayar";
 import { cariSasaran, namaDalamBukti, saranSasaran, sasaranPesananLengkap, teksSaranSasaran, type PesananAktif } from "./sasaran";
-import { hariDari, hariDisebut, tanggalJakarta } from "./tanggal";
+import {
+  hariDari, hariDisebut, periksaPetunjukTanggal, pisahTanggalPerubahan, tanggalJakarta, tanggalLewat, tanyaTanggalKirim,
+} from "./tanggal";
 import {
   buktiHargaManual, KOLOM_MENU_LAIN, menuMirip, namaMenuLain, peringatanMenuLain, pesanMenuLainTanpaHarga, tanyaHargaMenuLain,
   tanyaMenuMirip,
@@ -30,6 +32,10 @@ export type MasukanPeriksa = {
   angkaSebelumnya?: AngkaSebelumnya;
   /** Hanya pesan balasan terbaru, untuk membaca maksud bayar tanpa meminjam kata dari pesan lama. */
   teksKoreksi?: string;
+  /** Hanya pesan koreksi tanggal; teks lama tetap tersedia untuk bukti isian lain. */
+  teksTanggal?: string;
+  /** Pemeriksaan ulang tanpa jawaban tanggal baru. Pertahankan pertanyaan tanggal yang belum dijawab. */
+  tanggalSebelumnya?: { masalah?: { pesan: string; tanya: string } };
   menu: MenuAktif[];
   /** Item yang sudah ada di draf sebelum menu dinonaktifkan. */
   itemDrafLama?: Pick<EkstraksiV1, "item">;
@@ -81,6 +87,28 @@ const tanyaBagianHari = (bagian: BagianHari) => `${bagian[0].toUpperCase()}${bag
 const padatkan = (teks: string) => teks.toLowerCase().replace(/\s+/g, "");
 const kosongkan = (teks: string | null) => teks?.trim() || null;
 const gabungSumber = (...sumber: (string | null | undefined)[]) => [...new Set(sumber.filter(Boolean))].join("\n");
+function teksJadwal(teks: string) {
+  return teks.split(/[,;!?\n|]|\.(?!\d)/).map((bagian) => {
+    // "DP ditransfer besok" dan "alamat nanti sore saya kirim" menjelaskan kegiatan lain.
+    const topikLain = /\b(?:dp|transfer|ditransfer|pembayaran|pelunasan|bayar|alamat(?:nya)?)\b/i.exec(bagian);
+    if (!topikLain) return bagian;
+    const sesudahTopik = bagian.slice(topikLain.index + topikLain[0].length);
+    const kembaliKeJadwal = /^alamat/i.test(topikLain[0])
+      ? /\b(?:dikirim|diantar|diambil|dijupuk)\s+/i
+      : /\b(?:(?:kirim|dikirim|antar|diantar|ambil|diambil|dijupuk)\s+|(?:untuk|kanggo)\s+pes[ae]nan\s+)/i;
+    const jadwal = kembaliKeJadwal.exec(sesudahTopik);
+    return [bagian.slice(0, topikLain.index), jadwal && sesudahTopik.slice(jadwal.index)].filter(Boolean).join(" ");
+  }).join("\n");
+}
+
+function teksTanggalBaru(isi: string, ubah: boolean, tanggalTerbaca: boolean, koreksi: boolean) {
+  const perubahan = ubah || koreksi ? pisahTanggalPerubahan(isi) : null;
+  if (perubahan) return perubahan.baru;
+  if (!ubah || koreksi) return isi;
+  const jadwal = /(?<!\b(?:yang|sing)\s*)\b(?:kirim|dikirim|diantar|diambil|jadwal)(?!\s+(?:tetap|tetep))\s+/i.exec(isi);
+  if (jadwal) return isi.slice(jadwal.index + jadwal[0].length);
+  return tanggalTerbaca ? isi : "";
+}
 function tambahanDariPesan(bukti: string, teks: string) {
   if (adaTandaBayarTambahan(bukti)) return true;
   const kutipan = padatkan(bukti);
@@ -107,7 +135,8 @@ export function periksa(masukan: MasukanPeriksa): HasilPeriksa {
   // Hanya isian yang ditemukan di pesan boleh mengalihkan pesanan baru ke pesanan lama.
   if (hasil.pemeriksaan.some(({ kolom, lulus }) => !lulus && !kolomMenuNonaktif.has(kolom) && (
     kolom === "pelanggan.nama" || kolom === "kirim" || kolom === "bayar"
-    || (kolom === "kirim.tanggal" && (masukan.ekstraksi.kirim.tanggal || masukan.ekstraksi.kirim.frasa_tanggal))
+    || (kolom === "kirim.tanggal" && (masukan.ekstraksi.kirim.tanggal || masukan.ekstraksi.kirim.frasa_tanggal
+      || tanyaTanggalKirim(hasil.pemeriksaan)))
     || /^item\.\d+\.(menu|jumlah|bukti)$/.test(kolom) || kolom.startsWith(`${KOLOM_MENU_LAIN}.`)
     // Nama sama tetapi alamat/telepon beda: bisa orang lain, jadi tidak dialihkan ke pesanannya.
     || kolom === KOLOM_SARAN_PELANGGAN
@@ -305,26 +334,54 @@ function periksaIsian(masukan: MasukanPeriksa): HasilPeriksa {
     });
   }
 
-  // 5. Tanggal tidak lampau dan cocok dengan nama hari.
-  const tanyaTanggal = () =>
-    bertanya(URUTAN.tanggal, kirim.cara === "diambil" ? "Diambil tanggal berapa?" : "Dikirim tanggal berapa?");
-  if (kirim.tanggal !== null) {
-    // Pada "ubah", frasa bisa menyebut hari lama dan hari baru sekaligus.
+  // 5. Periksa semua petunjuk tanggal kirim di pesan, termasuk yang terlewat oleh AI.
+  const tanyaTanggal = kirim.cara === "diambil" ? "Diambil tanggal berapa?" : "Dikirim tanggal berapa?";
+  const catatMasalahTanggal = (pesan: string, tanya: string) => {
+    gagal("kirim.tanggal", tanya.startsWith(pesan) ? tanya : `${pesan}\n${tanya}`);
+    kirim.tanggal = null;
+    bertanya(URUTAN.tanggal, tanya);
+  };
+  if (baru || ubah) {
+    const isi = masukan.teksTanggal ?? gabungSumber(masukan.teks, masukan.transkrip, data.transkrip);
+    const petunjuk = teksTanggalBaru(isi, ubah, Boolean(kirim.tanggal || kirim.frasa_tanggal), masukan.teksTanggal !== undefined);
+    const hasilTanggal = masukan.tanggalSebelumnya && masukan.teksTanggal === undefined
+      ? { tanggal: kirim.tanggal, masalah: undefined }
+      : periksaPetunjukTanggal(teksJadwal(petunjuk), sekarang);
+    const lama = (masukan.teksTanggal === undefined || (!hasilTanggal.tanggal && !hasilTanggal.masalah))
+      ? masukan.tanggalSebelumnya?.masalah : undefined;
+    const tanggal = hasilTanggal.tanggal ?? kirim.tanggal;
+    if (lama) {
+      catatMasalahTanggal(lama.pesan, lama.tanya);
+    } else if (hasilTanggal.masalah) {
+      catatMasalahTanggal(hasilTanggal.masalah.pesan, hasilTanggal.masalah.tanya);
+    } else if (tanggal && tanggal < tanggalJakarta(sekarang)) {
+      const { pesan, tanya } = tanggalLewat(tanggal, sekarang);
+      catatMasalahTanggal(pesan, tanya);
+    } else if (kirim.tanggal && hasilTanggal.tanggal && kirim.tanggal !== hasilTanggal.tanggal) {
+      catatMasalahTanggal("Tanggal hasil baca tidak cocok dengan pesan.", tanyaTanggal);
+    } else if (hasilTanggal.tanggal) {
+      kirim.tanggal = hasilTanggal.tanggal;
+      lulus("kirim.tanggal", "Tanggal sesuai.");
+    } else if (kirim.tanggal) {
+      catatMasalahTanggal("Tanggal kirim belum ditemukan di pesan.", tanyaTanggal);
+    } else if (baru) {
+      gagal("kirim.tanggal", "Tanggal belum disebut.");
+      bertanya(URUTAN.tanggal, tanyaTanggal);
+    }
+  } else if (kirim.tanggal !== null) {
+    // Untuk batal dan pembayaran, tanggal menunjuk pesanan lama.
     const hari = hariDisebut(kirim.frasa_tanggal ?? "");
     if (kirim.tanggal < tanggalJakarta(sekarang)) {
       gagal("kirim.tanggal", "Tanggal sudah lewat.");
       kirim.tanggal = null;
-      tanyaTanggal();
+      bertanya(URUTAN.tanggal, tanyaTanggal);
     } else if (hari.length > 0 && !hari.includes(hariDari(kirim.tanggal))) {
       gagal("kirim.tanggal", "Nama hari tidak cocok dengan tanggal.");
       kirim.tanggal = null;
-      tanyaTanggal();
+      bertanya(URUTAN.tanggal, tanyaTanggal);
     } else {
       lulus("kirim.tanggal", "Tanggal sesuai.");
     }
-  } else if (baru) {
-    gagal("kirim.tanggal", "Tanggal belum disebut.");
-    tanyaTanggal();
   }
 
   if (baru) {
@@ -461,8 +518,9 @@ function periksaIsian(masukan: MasukanPeriksa): HasilPeriksa {
     if (saranPelanggan) gagal(saranPelanggan.kolom, saranPelanggan.pesan);
   }
 
-  // Keraguan dari AI ikut ditampilkan, kecuali kolomnya sudah gagal.
+  // Pertanyaan tanggal selalu dari program. Alasan dari AI tidak boleh menjadi pilihan tanggal.
   data.ragu = data.ragu.filter(({ kolom }) => !["ganda", "media", "sasaran", "sasaran.ganda", "bayar.rencana", "saran.nama", KOLOM_ANGKA_BELUM_DIPAKAI, KOLOM_SARAN_PELANGGAN].includes(kolom)
+    && kolom !== "kirim.tanggal"
     && !kolom.startsWith("harga.") && !kolom.startsWith(`${KOLOM_MENU_LAIN}.`));
   for (const r of data.ragu) gagal(r.kolom, r.alasan);
 

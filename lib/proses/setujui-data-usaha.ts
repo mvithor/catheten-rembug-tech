@@ -23,10 +23,14 @@ async function perbaruiKartuBermenu(kueri: ReturnType<typeof kueriAkun>, menuId:
   const [menu, itemLama] = await Promise.all([
     ambilMenuDraf(kueri, transaction),
     orderIds.length ? kueri.itemPesanan.findAll({
-      where: { orderId: { [Op.in]: orderIds }, menuItemId: menuId }, attributes: ["orderId"], transaction,
+      where: { orderId: { [Op.in]: orderIds }, [Op.or]: [{ menuItemId: menuId }, { menuItemId: null }] },
+      attributes: ["orderId", "menuItemId", "namaMenu"], transaction,
     }) : [],
   ]);
-  const pesananBermenu = new Set(itemLama.map((baris) => baris.getDataValue("orderId")));
+  const pesananBermenu = new Set(itemLama.flatMap((baris) => {
+    const { orderId, menuItemId, namaMenu } = baris.get({ plain: true });
+    return (menuItemId ?? cariMenu(namaMenu, menu)?.id) === menuId ? [orderId] : [];
+  }));
   const terkait = draf.filter(({ data, orderId }) => (orderId && pesananBermenu.has(orderId))
     || data.item.some((satu) => (cariMenu(satu.menu, menu) ?? cariMenu(satu.teks, menu))?.id === menuId));
   if (!terkait.length) return;

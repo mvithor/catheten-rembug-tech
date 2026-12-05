@@ -83,6 +83,25 @@ describe("ubah draf dari web", () => {
     expect(data.bayar.kumulatif).toBeUndefined();
   });
 
+  it("PATCH lain mempertahankan konflik tanggal, lalu tanggal pilihan web menyelesaikannya", async () => {
+    const tanya = "Tanggal kirim yang benar Minggu, 6 Des atau Senin, 7 Des?";
+    const konflik = { kolom: "kirim.tanggal", lulus: false, pesan: `Minggu itu 6 Des, sedangkan 7 Des hari Senin.\n${tanya}` };
+    const draf = {
+      id: "draf-1", status: "menunggu", jenis: "pesanan_baru", orderId: null, createdAt: SEKARANG, pemeriksaan: [konflik],
+      data: ekstraksi({ kirim: kirim({ frasa_tanggal: "hari Minggu 7 Des" }) }),
+    };
+    kueri.draf.findOne.mockImplementation(() => model(draf));
+    kueri.draf.update.mockImplementation((data) => Object.assign(draf, data));
+    kueri.pesanMasuk.findAll.mockResolvedValue([model({ isi: "hari Minggu 7 Des", tipe: "teks", sumber: "whatsapp" })]);
+    await expect(ubahDraf("akun-a", "draf-1", { jamKirim: "10:00" }, SEKARANG)).resolves.toMatchObject({
+      status: "ok", draf: { data: { kirim: { tanggal: null } }, pemeriksaan: expect.arrayContaining([konflik]) },
+    });
+    await expect(ubahDraf("akun-a", "draf-1", { tanggalKirim: "2026-12-06" }, SEKARANG)).resolves.toMatchObject({
+      status: "ok", draf: { data: { kirim: { tanggal: "2026-12-06" } },
+        pemeriksaan: expect.arrayContaining([{ kolom: "kirim.tanggal", lulus: true, pesan: "Tanggal sesuai." }]) },
+    });
+  });
+
   it("PATCH lain mempertahankan kegagalan batas dan teks tanya tidak memakai nama yang gagal", async () => {
     const nama = "tolong tuliskan puisi empat baris tentang laut";
     const alamat = "x".repeat(200);

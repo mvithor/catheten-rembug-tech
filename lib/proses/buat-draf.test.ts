@@ -412,6 +412,58 @@ describe("buat draf WhatsApp", () => {
     expect(kirimTeks).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ["yang Senin", "2026-12-07", "Senin, 7 Des"],
+    ["6 Des", "2026-12-06", "Minggu, 6 Des"],
+    ["Minggu", "2026-12-06", "Minggu, 6 Des"],
+  ])("balasan %s menyelesaikan konflik pada kartu pesanan yang sama tanpa panggilan AI kedua", async (isi, tanggal, label) => {
+    const isiAwal = "Bu Uji pesan Snack Box 25 box. Kirim hari Minggu 7 Desember.";
+    const awal = { ...milikUji.pesan[0], isi: isiAwal };
+    ekstrak.mockResolvedValueOnce({ ...catatan, berhasil: true, data: { ...data,
+      kirim: kirim({ tanggal: "2026-12-07", bukti: "7 Desember" }), bayar: { ...data.bayar, bukti: null },
+    } });
+    await buatDrafDariWhatsApp({ ...milikUji, pesan: [awal] }, SEKARANG);
+    const aktif = { id: "draf-1", ...kueri.draf.create.mock.calls[0][0] };
+    const tanya = "Tanggal kirim yang benar Minggu, 6 Des atau Senin, 7 Des?";
+    expect(aktif.data.kirim.tanggal).toBeNull();
+    expect(kirimKartu.mock.lastCall?.[1]).toContain(tanya);
+    expect(kirimTeks.mock.lastCall?.[1]).toContain(tanya);
+
+    kueri.draf.findOne.mockImplementation(() => model(aktif));
+    kueri.draf.update.mockImplementation((ubah) => Object.assign(aktif, ubah));
+    kueri.pesanMasuk.findAll.mockResolvedValue([model(awal)]);
+    kirimTeks.mockClear();
+    await buatDrafDariWhatsApp({ ...milikUji, pesan: [{ ...awal, id: "jawaban", isi }] }, SEKARANG, aktif.id);
+    expect(aktif.data.kirim.tanggal).toBe(tanggal);
+    expect(aktif.pemeriksaan).toContainEqual({ kolom: "kirim.tanggal", lulus: true, pesan: "Tanggal sesuai." });
+    expect(kirimKartu.mock.lastCall?.[1]).toContain(label);
+    expect(kirimKartu.mock.lastCall?.[1]).not.toContain(tanya);
+    expect(ekstrak).toHaveBeenCalledOnce();
+    expect(kueri.draf.create).toHaveBeenCalledOnce();
+    expect(kirimTeks).not.toHaveBeenCalled();
+  });
+
+  it("balasan tanggal pada perubahan mengisi tanggal baru tanpa mengganti pesanan sasaran", async () => {
+    const lama = pesanan("sasaran", "Bu Uji", "2026-12-12");
+    kueri.pesanan.findAll.mockResolvedValue([model(lama)]);
+    const awal = { ...milikUji.pesan[0], isi: "Bu Uji yang tanggal 12 Des pindah ke lusa tgl 6." };
+    ekstrak.mockResolvedValueOnce({ ...catatan, berhasil: true, data: ekstraksi({
+      intent: "ubah", pelanggan: data.pelanggan, kirim: kirim({ tanggal: "2026-12-06", bukti: "tgl 6" }),
+    }) });
+    await buatDrafDariWhatsApp({ ...milikUji, pesan: [awal] }, SEKARANG);
+    const aktif = { id: "draf-1", ...kueri.draf.create.mock.calls[0][0] };
+    expect(aktif.orderId).toBe(lama.id);
+    expect(aktif.data.kirim.tanggal).toBeNull();
+    kueri.draf.findOne.mockImplementation(() => model(aktif));
+    kueri.draf.update.mockImplementation((ubah) => Object.assign(aktif, ubah));
+    kueri.pesanMasuk.findAll.mockResolvedValue([model(awal)]);
+    await buatDrafDariWhatsApp({ ...milikUji, pesan: [{ ...awal, id: "jawaban", isi: "Minggu" }] }, SEKARANG, aktif.id);
+    expect(aktif.orderId).toBe(lama.id);
+    expect(aktif.data.kirim.tanggal).toBe("2026-12-06");
+    expect(kirimKartu.mock.lastCall?.[1]).toContain("Sabtu, 12 Des → Minggu, 6 Des");
+    expect(ekstrak).toHaveBeenCalledOnce();
+  });
+
   it("draf dari nomor tim menyimpan nomor itu dan mengirim kartu serta teks tanya ke nomor itu", async () => {
     const nomorTim = "628000000002";
     ekstrak.mockResolvedValue({ ...catatan, berhasil: true, galat: null, data: { ...data, kirim: { ...data.kirim, cara: "diantar" } } });

@@ -1,7 +1,7 @@
 // Mencari pesanan sasaran untuk ubah, batal, dan info bayar (Spek 02). Program, bukan AI.
 import type { EkstraksiV1, PesananRingkas } from "@/lib/kontrak";
 import { formatJam, formatTanggal } from "@/lib/format";
-import { hariDari, hariDisebut, tanggalAngkaDisebut, tanggalCocok, tanggalJakarta } from "./tanggal";
+import { hariDari, hariDisebut, pisahTanggalPerubahan, tanggalAngkaDisebut, tanggalCocok, tanggalJakarta } from "./tanggal";
 
 export type PesananAktif = Pick<
   PesananRingkas,
@@ -123,11 +123,12 @@ export function cariSasaran(masukan: {
   }
   if (ekstraksi.intent !== "ubah" && tanggal) return calon.filter((p) => p.tanggalKirim === tanggal);
 
-  const rujukan = tanggalAngkaDisebut(isi, ekstraksi.intent === "ubah");
+  const perubahan = ekstraksi.intent === "ubah" ? pisahTanggalPerubahan(isi) : null;
+  const rujukan = tanggalAngkaDisebut(perubahan?.lama ?? isi, ekstraksi.intent === "ubah" && !perubahan);
   if (rujukan.length) return calon.filter((p) => rujukan.some((satu) => tanggalCocok(p.tanggalKirim, satu)));
 
-  let hari = hariDisebut(isi);
-  if (ekstraksi.intent === "ubah") {
+  let hari = hariDisebut(perubahan?.lama ?? isi);
+  if (ekstraksi.intent === "ubah" && !perubahan) {
     // "sing Selasa mundur Rebo": frasa bisa memuat keduanya, jadi tanggal baru yang dipakai bila ada.
     const hariBaru = tanggal ? [hariDari(tanggal)] : hariDisebut(frasa_tanggal ?? "");
     hari = hari.filter((h) => !hariBaru.includes(h));

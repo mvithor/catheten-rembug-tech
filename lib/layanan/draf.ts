@@ -9,6 +9,7 @@ import { hargaPesanSah } from "@/lib/periksa/angka";
 import { menuUntukDraf, samakan } from "@/lib/periksa/perubahan";
 import { buktiHargaManual } from "@/lib/periksa/menu-lain";
 import { gagalBatas, pesanAngkaBelumDipakai, tanyaSebelumSetujui } from "@/lib/periksa/batas";
+import { masalahTanggalKirim } from "@/lib/periksa/tanggal";
 import { PERINGATAN_SASARAN_GANDA } from "@/lib/periksa/ganda";
 import { PESAN_LEBIH_SISA, PESAN_LUNAS_KURANG, rencanaBayarDraf } from "@/lib/periksa/rencana-bayar";
 import {
@@ -203,6 +204,7 @@ export async function ubahDraf(accountId: string, draftId: string, isi: UbahDraf
     const teks = teksPesanDraf(pesan);
     const cek = periksa({
       ekstraksi: ubah.data, teks, teksAngka: "", menu: katalog, itemDrafLama: lama.data, pesananAktif, drafMenunggu, drafId: draftId, sekarang,
+      tanggalSebelumnya: { masalah: isi.tanggalKirim === undefined ? masalahTanggalKirim(lama.pemeriksaan) : undefined },
       angkaSebelumnya: { teks: teks || lama.data.transkrip || "", peringatan: pesanAngkaBelumDipakai(lama.pemeriksaan) },
       janganAlihkan: true, sasaranTerpilih: dipilih, pelanggan, sumberMedia: sumberMediaDraf(pesan), itemManual: isi.item !== undefined,
       namaManual: isi.namaPelanggan !== undefined || (!lama.data.pelanggan.bukti

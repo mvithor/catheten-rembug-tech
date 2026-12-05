@@ -110,11 +110,14 @@ describe("API harian", () => {
     const kabar = vi.fn();
     const berhenti = langgananHarian(kabar);
 
-    await expect(setujuiDraf(id)).resolves.toEqual({ orderId });
+    const persetujuan = { angkaDiperiksa: "Periksa 10 box.", versiMenu: '["versi",[]]' };
+    await expect(setujuiDraf(id, persetujuan.angkaDiperiksa, persetujuan.versiMenu)).resolves.toEqual({ orderId });
     await expect(tolakDraf(id, { alasan: "Pesanan ganda" })).resolves.toEqual({ ok: true });
     await expect(ubahDraf(id, { jamKirim: "16:00" })).resolves.toEqual(draf);
     expect(fetch).toHaveBeenCalledTimes(3);
-    expect(fetch).toHaveBeenNthCalledWith(1, `/api/web/draf/${id}/setujui`, expect.objectContaining({ method: "POST" }));
+    expect(fetch).toHaveBeenNthCalledWith(1, `/api/web/draf/${id}/setujui`, expect.objectContaining({
+      method: "POST", body: JSON.stringify(persetujuan),
+    }));
     expect(fetch).toHaveBeenNthCalledWith(2, `/api/web/draf/${id}/tolak`, expect.objectContaining({
       method: "POST", body: JSON.stringify({ alasan: "Pesanan ganda" }),
     }));

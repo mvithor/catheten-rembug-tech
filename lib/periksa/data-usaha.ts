@@ -32,6 +32,17 @@ function cariKutipan(teks: string, kutipan: string) {
   return new RegExp(`(?<![\\p{L}\\p{N}])${harfiah}(?![\\p{L}\\p{N}])`, "u").exec(samakan(teks));
 }
 
+/** Jika Gemini mengisi pelanggan dan item pesanan, periksa isian itu lewat jalur pesanan biasa. */
+export function pulihkanIntentPesanan(data: EkstraksiV1, teks: string): EkstraksiV1 {
+  if (data.intent !== "ubah_menu") return data;
+  const sumber = [teks, data.transkrip].filter(Boolean).join("\n");
+  const nama = data.pelanggan.nama;
+  const jumlah = bacaAngkaPesan(sumber).filter(({ jenis }) => jenis === "jumlah").map(({ nilai }) => nilai);
+  if (!nama || !cariKutipan(sumber, nama) || !data.item.some((satu) => (satu.menu || satu.teks) && satu.jumlah !== null
+    && jumlah.includes(satu.jumlah) && satu.bukti && cariKutipan(sumber, satu.bukti))) return data;
+  return { ...data, intent: "pesanan_baru", perubahan_usaha: null };
+}
+
 function hargaSah(teks: string, bukti: string, harga: number | null) {
   const rapi = samakan(teks);
   const kutipan = cariKutipan(rapi, bukti);

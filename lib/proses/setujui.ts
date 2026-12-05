@@ -19,6 +19,7 @@ import { KOLOM_ANGKA_BELUM_DIPAKAI, pesanAngkaBelumDipakai } from "@/lib/periksa
 import { rencanaBayarDraf } from "@/lib/periksa/rencana-bayar";
 import { itemMenuLain, namaMenuLain, tanyaHargaMenuLain } from "@/lib/periksa/menu-lain";
 import { cariAtauBuatPelanggan } from "@/lib/layanan/pelanggan";
+import { tanggalLewat } from "@/lib/periksa/tanggal";
 import { drafMasihBaru } from "./pemilah";
 import { GalatPersetujuanUsaha, setujuiDataUsaha } from "./setujui-data-usaha";
 
@@ -361,6 +362,10 @@ export async function putuskanDraf(masukan: MasukanPutusan): Promise<HasilPutusa
         return belumLengkap(tanya.replace("Menu yang mana?", pilihan));
       }
       return belumLengkap(tanya);
+    }
+    const tanggal = draf.data.kirim.tanggal;
+    if ((draf.jenis === "pesanan_baru" || draf.jenis === "ubah") && tanggal && tanggal < tanggalJakarta(sekarang)) {
+      return belumLengkap(tanggalLewat(tanggal, sekarang).tanya);
     }
     const perubahan = await setujuiDraf({ kueri, draf: { ...draf, jenis }, sekarang, transaction, katalog });
     if ("status" in perubahan) return perubahan;
