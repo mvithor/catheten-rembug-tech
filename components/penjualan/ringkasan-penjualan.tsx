@@ -116,26 +116,26 @@ function BelumDibayar({ data }: { data: Penjualan }) {
 }
 
 function MenuTerlaris({ menu, bulan }: { menu: Penjualan["menuTerlaris"]; bulan: string }) {
-  const urut = [...menu].sort((a, b) => b.nilai - a.nilai);
-  const tertinggi = Math.max(1, ...urut.map((m) => m.nilai));
+  // Urutan dari server: jumlah terbanyak dulu. Panjang batang mengikuti jumlah.
+  const tertinggi = Math.max(1, ...menu.map((m) => m.jumlah));
   return (
     <section aria-labelledby="menu-terlaris" className="rounded-2xl bg-card p-5 md:rounded-xl md:bg-muted">
       <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
         <h2 id="menu-terlaris" className="text-section font-bold">Menu terlaris {namaBulan(bulan)}</h2>
-        <p className="text-caption text-muted-foreground">menurut nilai</p>
+        <p className="text-caption text-muted-foreground">menurut jumlah</p>
       </div>
-      {urut.length === 0 ? (
+      {menu.length === 0 ? (
         <p className="text-muted-foreground">Belum ada menu terjual di bulan ini.</p>
       ) : (
         <ul className="grid gap-4">
-          {urut.map((m) => (
+          {menu.map((m) => (
             <li key={m.namaMenu}>
               <p className="flex justify-between gap-3">
                 <span>{m.namaMenu} <span className="text-caption text-muted-foreground">{m.jumlah} box</span></span>
                 <span className="font-bold">{formatUang(m.nilai)}</span>
               </p>
               <div aria-hidden="true" className="mt-1.5 h-2 rounded-full bg-background md:bg-card">
-                <div className="h-2 rounded-full bg-input" style={{ width: `${(m.nilai / tertinggi) * 100}%` }} />
+                <div className="h-2 rounded-full bg-input" style={{ width: `${(m.jumlah / tertinggi) * 100}%` }} />
               </div>
             </li>
           ))}
