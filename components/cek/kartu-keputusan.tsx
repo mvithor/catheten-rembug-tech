@@ -17,6 +17,7 @@ import { formatTanggal, formatUang } from "@/lib/ui/format";
 import { toast } from "sonner";
 import { KutipanDraf, PemeriksaanDraf } from "./bukti-cek";
 import { KonfirmasiSetujui, KonfirmasiTolak } from "./konfirmasi-cek";
+import { KutipanIsian } from "./kutipan-isian";
 import { kelasIsian, kelasRagu, PilihanBayar, PilihanJam } from "./pilihan-cek";
 
 type IsianItem = { id: number; menuItemId: string; jumlah: string };
@@ -43,10 +44,11 @@ export function pesanRagu(draf: Draf) {
   return [...cek.values()];
 }
 
-function Kolom({ id, label, ragu, children, className }: {
+function Kolom({ id, label, ragu, bukti, children, className }: {
   id: string;
   label: string;
   ragu?: string;
+  bukti?: string | null;
   children: ReactNode;
   className?: string;
 }) {
@@ -54,6 +56,7 @@ function Kolom({ id, label, ragu, children, className }: {
     <div className={cn("grid min-w-0 content-start gap-1.5", className)}>
       <Label className="font-semibold" htmlFor={id}>{label}</Label>
       {children}
+      <KutipanIsian bukti={bukti} />
       {ragu && (
         <p id={id + "-ragu"} className="flex items-start gap-1.5 text-caption font-semibold text-perlu-cek">
           <TriangleAlert aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />{ragu}
@@ -163,6 +166,8 @@ export function KartuKeputusan({ draf, menu, judul, deskripsi, posisi, selesai, 
     });
   }
 
+  const kirimDiubah = [ubah.tanggalKirim, ubah.jamKirim, ubah.cara, ubah.alamat].some((isi) => isi !== undefined);
+  const bayarDiubah = ubah.statusBayar !== undefined || ubah.nominal !== undefined;
   const raguNama = ubah.namaPelanggan === undefined ? raguPada(asal, "pelanggan.nama") : undefined;
   const raguTanggal = ubah.tanggalKirim === undefined ? raguPada(asal, "kirim.tanggal") : undefined;
   const raguJam = ubah.jamKirim === undefined ? raguPada(asal, "kirim.jam") : undefined;
@@ -192,7 +197,7 @@ export function KartuKeputusan({ draf, menu, judul, deskripsi, posisi, selesai, 
           )}
           <fieldset disabled={memuat} className="grid min-w-0 grid-cols-2 gap-x-3 gap-y-5 md:gap-x-4">
             <legend className="sr-only">Kolom pesanan</legend>
-            <Kolom id="nama-cek" label="Nama pelanggan" ragu={raguNama} className="order-1 col-span-2 md:col-span-1">
+            <Kolom id="nama-cek" label="Nama pelanggan" ragu={raguNama} bukti={ubah.namaPelanggan === undefined ? data.pelanggan.bukti : null} className="order-1 col-span-2 md:col-span-1">
               <Input id="nama-cek" className={cn(kelasIsian, raguNama && kelasRagu)} value={nama}
                 aria-describedby={raguNama ? "nama-cek-ragu" : undefined}
                 onChange={(event) => kolomDiubah({ namaPelanggan: event.target.value })} />
@@ -219,6 +224,7 @@ export function KartuKeputusan({ draf, menu, judul, deskripsi, posisi, selesai, 
                         onChange={(event) => itemBerubah(items.map((baris) => baris.id === item.id ? { ...baris, jumlah: event.target.value.replace(/\D/g, "") } : baris))} />
                       <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-caption text-muted-foreground">{pilihan?.satuan ?? "box"}</span>
                     </div>
+                    {!itemDiubah && <KutipanIsian bukti={data.item[item.id]?.bukti} />}
                     {items.length > 1 && (
                       <Button variant="ghost" type="button" className="h-touch justify-self-start px-1 text-gagal md:h-9"
                         onClick={() => itemBerubah(items.filter(({ id }) => id !== item.id))}>
@@ -257,7 +263,8 @@ export function KartuKeputusan({ draf, menu, judul, deskripsi, posisi, selesai, 
                   onChange={(event) => kolomDiubah({ alamat: event.target.value })} />
               </Kolom>
             )}
-            <Kolom id="bayar-cek" label="Pembayaran" ragu={raguBayar} className="order-7 col-span-2 md:col-span-1">
+            {!kirimDiubah && <KutipanIsian bukti={data.kirim.bukti} className="order-6 col-span-2 -mt-3" />}
+            <Kolom id="bayar-cek" label="Pembayaran" ragu={raguBayar} bukti={bayarDiubah ? null : data.bayar.bukti} className="order-7 col-span-2 md:col-span-1">
               <PilihanBayar id="bayar-cek" bayar={statusBayar} nominal={nominal} total={total} ragu={Boolean(raguBayar)}
                 petunjuk={bayarPetunjuk} onChange={(statusBayar, nominal) => kolomDiubah({ statusBayar, nominal })} />
             </Kolom>
