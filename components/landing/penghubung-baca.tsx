@@ -26,6 +26,8 @@ export const KOORDINAT_DEFAULT_HERO: KoordinatPenghubungHero = {
   yTujuan: [116, 168, 214, 260, 306, 352],
 };
 
+const WARNA_RUJUKAN_SIMPUL = "#808C67";
+
 export function PenghubungBaca({ mode, tema, heroKontrol }: PenghubungBacaProps) {
   const gelap = tema === "gelap";
   const warnaGaris = gelap ? "#9CAB84" : "#7D8D63";
@@ -39,7 +41,7 @@ export function PenghubungBaca({ mode, tema, heroKontrol }: PenghubungBacaProps)
 
     return (
       <>
-        {/* Desktop: satu simpul bulat di tengah kanan gelembung menyebar ke enam baris kartu */}
+        {/* Desktop: satu simpul bulat berongga di tengah kanan gelembung menyebar ke enam baris kartu */}
         <div
           aria-hidden="true"
           className="relative hidden w-[124px] shrink-0 flex-col items-center self-stretch select-none lg:flex"
@@ -58,31 +60,29 @@ export function PenghubungBaca({ mode, tema, heroKontrol }: PenghubungBacaProps)
             {yTujuan.map((yBaris, idx) => {
               const terbuka = kurangiGerak || idx <= indeksFrasaAktif;
               const tampil = terbuka && !sedangPudar;
-              const aktif = !kurangiGerak && idx === indeksFrasaAktif && !sedangPudar;
-              const warna = aktif ? "#C5D89D" : "#89986D";
-              const d = `M 8 ${ySimpul} C 56 ${ySimpul}, 66 ${yBaris}, 116 ${yBaris}`;
+              const d = `M 14 ${ySimpul} C 68 ${ySimpul}, 56 ${yBaris}, 110 ${yBaris}`;
 
               return (
                 <g
                   key={idx}
                   className={sedangPudar ? "hero-jalur-kelompok hero-jalur-pudar" : "hero-jalur-kelompok"}
-                  style={{ opacity: tampil ? (aktif ? 1 : 0.78) : 0 }}
+                  style={{ opacity: tampil ? 1 : 0 }}
                 >
                   <path
                     d={d}
                     pathLength={1}
-                    stroke={warna}
-                    strokeWidth={aktif ? 2.2 : 1.75}
+                    stroke={WARNA_RUJUKAN_SIMPUL}
+                    strokeWidth={2.75}
                     strokeLinecap="round"
                     strokeDasharray={1}
                     strokeDashoffset={terbuka ? 0 : 1}
                     className={terbuka ? "hero-jalur-svg" : "hero-jalur-reset"}
                   />
                   <circle
-                    cx={116}
+                    cx={110}
                     cy={yBaris}
-                    r={aktif ? 4 : 3.5}
-                    fill={warna}
+                    r={5}
+                    fill={WARNA_RUJUKAN_SIMPUL}
                     className={
                       sedangPudar
                         ? "hero-jalur-titik hero-jalur-pudar"
@@ -96,12 +96,12 @@ export function PenghubungBaca({ mode, tema, heroKontrol }: PenghubungBacaProps)
               );
             })}
             <circle
-              cx={8}
+              cx={14}
               cy={ySimpul}
-              r={4.5}
+              r={7}
               fill="#252A1C"
-              stroke={kurangiGerak ? "#9CAB84" : adaFrasaAktif ? "#C5D89D" : "#89986D"}
-              strokeWidth={2}
+              stroke={WARNA_RUJUKAN_SIMPUL}
+              strokeWidth={3}
               className="hero-simpul-asal"
             />
           </svg>
@@ -112,8 +112,8 @@ export function PenghubungBaca({ mode, tema, heroKontrol }: PenghubungBacaProps)
           <svg width={12} height={24} viewBox="0 0 12 24" className="h-6 w-3 shrink-0" fill="none">
             <path
               d="M 6 0 L 6 24"
-              stroke={adaFrasaAktif ? "#C5D89D" : "#89986D"}
-              strokeWidth={1.75}
+              stroke={adaFrasaAktif ? "#C5D89D" : WARNA_RUJUKAN_SIMPUL}
+              strokeWidth={2.5}
               className="transition-colors duration-300"
             />
           </svg>
@@ -128,8 +128,8 @@ export function PenghubungBaca({ mode, tema, heroKontrol }: PenghubungBacaProps)
           <svg width={12} height={24} viewBox="0 0 12 24" className="h-6 w-3 shrink-0" fill="none">
             <path
               d="M 6 0 L 6 24"
-              stroke={adaFrasaAktif ? "#C5D89D" : "#89986D"}
-              strokeWidth={1.75}
+              stroke={adaFrasaAktif ? "#C5D89D" : WARNA_RUJUKAN_SIMPUL}
+              strokeWidth={2.5}
               className="transition-colors duration-300"
             />
           </svg>
