@@ -36,8 +36,10 @@ async function kirimKartu(
 }
 
 /** Teks tanya untuk pelanggan, tetap dikirim ke nomor pemilik. Gagal kirim tidak membatalkan kartu. */
-async function kirimTeksTanya(kelompok: KelompokPesan, jenis: IsiKartu["jenis"], data: IsiKartu["data"]) {
-  const tanya = teksTanyaPelanggan(jenis, data);
+async function kirimTeksTanya(
+  kelompok: KelompokPesan, jenis: IsiKartu["jenis"], data: IsiKartu["data"], menu: MenuAktif[],
+) {
+  const tanya = teksTanyaPelanggan(jenis, data, menu);
   if (!tanya) return;
   const kunci = kelompok.pesan[0].id;
   try {
@@ -115,7 +117,7 @@ async function buatDraf(
     // Teks tanya hanya untuk kelompok yang membuat draf, bukan jawaban yang digabung.
     // Kuncinya sama dengan jalur draf baru, jadi tidak terkirim dua kali.
     const [awal] = await ambilPesanDraf(kueri, draf.id);
-    if (awal?.id === pertama.id) await kirimTeksTanya(kelompok, draf.jenis, draf.data);
+    if (awal?.id === pertama.id) await kirimTeksTanya(kelompok, draf.jenis, draf.data, menu);
     return;
   }
 
@@ -196,7 +198,7 @@ async function buatDraf(
 
   if (kelompok) {
     await kirimKartu(kelompok, kueri, { id, jenis, data, pemeriksaan, orderId }, menu, pesananAktif);
-    await kirimTeksTanya(kelompok, jenis, data);
+    await kirimTeksTanya(kelompok, jenis, data, menu);
   }
   return { status: "ok", draftId: id } as const;
 }

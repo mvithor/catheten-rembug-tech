@@ -16,6 +16,17 @@ describe("teks tanya pelanggan", () => {
     );
   });
 
+  it("memakai satuan dari data menu, dan box bila menu tidak dikenal", () => {
+    const menu = [
+      { id: "m1", nama: "Nasi Kuning", alias: ["naskun"], harga: 15000, satuan: "porsi" },
+      { id: "m2", nama: "Snack Box", alias: [], harga: 12000, satuan: "dus" },
+    ];
+    const data = { ...ayu, item: [item({ menu: "Nasi Kuning", jumlah: 10 }), item({ menu: null, teks: "snack box", jumlah: 5 }), item({ menu: "Bakso", jumlah: 3 })] };
+    expect(teksTanyaPelanggan("pesanan_baru", data, menu)).toContain(
+      "terima kasih pesanannya: Nasi Kuning 10 porsi, snack box 5 dus, dan Bakso 3 box untuk",
+    );
+  });
+
   it("null bila isian lengkap atau bukan pesanan baru", () => {
     const lengkap = { ...ayu, kirim: { ...ayu.kirim, jam: "15:00", alamat: "Jl. Uji 1" } };
     expect(teksTanyaPelanggan("pesanan_baru", lengkap)).toBeNull();
