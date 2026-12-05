@@ -27,7 +27,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   kueri.draf.findOne.mockResolvedValue(model({
     id: "draf-1", status: "menunggu", jenis: "pesanan_baru", orderId: null,
-    createdAt: SEKARANG, data: ekstraksi({ kirim: kirim({ bagian_hari: "sore" }) }),
+    createdAt: SEKARANG, pemeriksaan: [], data: ekstraksi({ kirim: kirim({ bagian_hari: "sore" }) }),
   }));
   kueri.menu.findAll.mockResolvedValue(MENU.map(model));
   kueri.pesanMasuk.findAll.mockResolvedValue([]);
@@ -67,7 +67,7 @@ describe("ubah draf dari web", () => {
   it("menolak sasaran di luar daftar pesanan aktif", async () => {
     kueri.draf.findOne.mockResolvedValue(model({
       id: "draf-1", status: "menunggu", jenis: "batal", orderId: null,
-      createdAt: SEKARANG, data: ekstraksi({ intent: "batal" }),
+      createdAt: SEKARANG, pemeriksaan: [], data: ekstraksi({ intent: "batal" }),
     }));
     await expect(ubahDraf("akun-a", "draf-1", { orderId: "order-luar" }, SEKARANG))
       .resolves.toMatchObject({ status: "isian_salah" });
@@ -79,16 +79,63 @@ describe("ubah draf dari web", () => {
     const data = ekstraksi({ kirim: kirim({ tanggal: "2026-12-08", jam: "10:00", bukti: "besok jam sepuluh" }) });
     for (const isi of [{ tanggalKirim: "2026-12-09" }, { jamKirim: "13:00" }, { cara: "diambil" as const }, { alamat: "Jl. Uji 1" }]) {
       kueri.draf.findOne.mockResolvedValue(model({
-        id: "draf-1", status: "menunggu", jenis: "pesanan_baru", orderId: null, createdAt: SEKARANG, data,
+        id: "draf-1", status: "menunggu", jenis: "pesanan_baru", orderId: null, createdAt: SEKARANG, pemeriksaan: [], data,
       }));
       await expect(ubahDraf("akun-a", "draf-1", isi, SEKARANG))
         .resolves.toMatchObject({ status: "ok", draf: { data: { kirim: { bukti: null } } } });
     }
     kueri.draf.findOne.mockResolvedValue(model({
-      id: "draf-1", status: "menunggu", jenis: "pesanan_baru", orderId: null, createdAt: SEKARANG, data,
+      id: "draf-1", status: "menunggu", jenis: "pesanan_baru", orderId: null, createdAt: SEKARANG, pemeriksaan: [], data,
     }));
     await expect(ubahDraf("akun-a", "draf-1", { namaPelanggan: "Bu Uji" }, SEKARANG))
       .resolves.toMatchObject({ status: "ok", draf: { data: { kirim: { bukti: "besok jam sepuluh" } } } });
+  });
+
+  it("dua PATCH berturut-turut (jam lalu item) tidak menandai bukti hilang secara palsu", async () => {
+    const teks = "Bu Uji pesan 25 Snack Box, kirim besok jam sepuluh diambil, DP 50rb";
+    let baris = {
+      id: "draf-1", status: "menunggu", jenis: "pesanan_baru", orderId: null, createdAt: SEKARANG,
+      data: ekstraksi({
+        pelanggan: { nama: "Bu Uji", bukti: "Bu Uji" },
+        item: [{ menu: "Snack Box", teks: "Snack Box", jumlah: 25, selisih: null, bukti: "25 Snack Box" }],
+        kirim: kirim({ tanggal: "2026-12-08", jam: "10:00", cara: "diambil", bukti: "kirim besok jam sepuluh diambil" }),
+        bayar: { status: "dp", nominal: 50000, bukti: "DP 50rb" },
+      }),
+      pemeriksaan: [] as { kolom: string; lulus: boolean; pesan: string }[],
+    };
+    kueri.draf.findOne.mockImplementation(async () => model(baris));
+    kueri.draf.update.mockImplementation(async (simpan) => { baris = { ...baris, ...simpan }; });
+    kueri.pesanMasuk.findAll.mockResolvedValue([model({ tipe: "teks", isi: teks, transkrip: null, diterimaPada: SEKARANG })]);
+    const buktiPalsu = expect.not.arrayContaining([expect.objectContaining({ pesan: "Isian ini tidak ditemukan di pesan." })]);
+
+    for (const isi of [{ jamKirim: "13:00" }, { item: [{ menuItemId: "m2", jumlah: 30 }] }, { namaPelanggan: "Bu Uji Lain" }, { statusBayar: "belum_bayar" as const }, { cara: "diantar" as const, alamat: "Jl. Uji 1" }]) {
+      await expect(ubahDraf("akun-a", "draf-1", isi, SEKARANG))
+        .resolves.toMatchObject({ status: "ok", draf: { pemeriksaan: buktiPalsu } });
+    }
+    expect(baris.data).toMatchObject({ kirim: { jam: "13:00", bukti: null }, item: [{ jumlah: 30, bukti: null }] });
+  });
+
+  it("tetap menandai bukti hilang dari AI pada kolom yang tidak diubah", async () => {
+    kueri.draf.findOne.mockResolvedValue(model({
+      id: "draf-1", status: "menunggu", jenis: "pesanan_baru", orderId: null, createdAt: SEKARANG,
+      data: ekstraksi({ pelanggan: { nama: "Bu Karang", bukti: "Bu Karang" }, kirim: kirim({ tanggal: "2026-12-08" }) }),
+      pemeriksaan: [{ kolom: "pelanggan.nama", lulus: false, pesan: "Isian ini tidak ditemukan di pesan." }],
+    }));
+    await expect(ubahDraf("akun-a", "draf-1", { jamKirim: "13:00" }, SEKARANG)).resolves.toMatchObject({
+      status: "ok", draf: { pemeriksaan: expect.arrayContaining([expect.objectContaining({ kolom: "pelanggan.nama", lulus: false })]) },
+    });
+  });
+
+  it("lunas mengabaikan nominal lama saat jumlah item diubah", async () => {
+    const data = ekstraksi({
+      item: [{ menu: "Snack Box", teks: null, jumlah: 25, selisih: null, bukti: null }],
+      kirim: kirim({ tanggal: "2026-12-08" }), bayar: { status: "lunas", nominal: 300000, bukti: "lunas 300rb" },
+    });
+    kueri.draf.findOne.mockResolvedValue(model({
+      id: "draf-1", status: "menunggu", jenis: "pesanan_baru", orderId: null, createdAt: SEKARANG, pemeriksaan: [], data,
+    }));
+    await expect(ubahDraf("akun-a", "draf-1", { item: [{ menuItemId: "m2", jumlah: 10 }] }, SEKARANG))
+      .resolves.toMatchObject({ status: "ok", draf: { data: { bayar: { status: "lunas", nominal: null } } } });
   });
 
   it("memuat teks tanya dan peringatan ganda dari draf lain, bukan dari dirinya", async () => {
@@ -97,7 +144,7 @@ describe("ubah draf dari web", () => {
       kirim: kirim({ tanggal: "2026-12-08", cara: "diantar" }),
     });
     kueri.draf.findOne.mockResolvedValue(model({
-      id: "draf-1", status: "menunggu", jenis: "pesanan_baru", orderId: null, createdAt: SEKARANG, data: lama,
+      id: "draf-1", status: "menunggu", jenis: "pesanan_baru", orderId: null, createdAt: SEKARANG, pemeriksaan: [], data: lama,
     }));
     kueri.draf.findAll.mockResolvedValue([model({ id: "draf-1", data: lama }), model({ id: "draf-2", data: lama })]);
     const hasil = await ubahDraf("akun-a", "draf-1", { jamKirim: "10:00" }, SEKARANG);

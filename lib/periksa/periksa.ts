@@ -41,6 +41,14 @@ const JAM_SARAN: Record<BagianHari, string> = {
 // Urutan tanya: sasaran, lalu item, tanggal, nama, jam, cara atau alamat, pembayaran.
 const URUTAN = { sasaran: 0, item: 1, tanggal: 2, nama: 3, jam: 4, kirim: 5, bayar: 6 };
 
+/** Saran jam dari bagian hari bila jam belum disebut. Dipakai juga saat Setujui. */
+export function saranJam(kirim: EkstraksiV1["kirim"]): string | null {
+  return kirim.jam === null && kirim.bagian_hari ? JAM_SARAN[kirim.bagian_hari] : null;
+}
+
+// Jam samar tetap ditanyakan agar balasan "jam 4" dikenali sebagai jawaban draf.
+const tanyaBagianHari = (bagian: BagianHari) => `${bagian[0].toUpperCase()}${bagian.slice(1)} jam berapa?`;
+
 const padatkan = (teks: string) => teks.toLowerCase().replace(/\s+/g, "");
 const kosongkan = (teks: string | null) => teks?.trim() || null;
 
@@ -168,6 +176,7 @@ export function periksa(masukan: MasukanPeriksa): HasilPeriksa {
       if (kirim.bagian_hari) {
         saran.jamKirim = JAM_SARAN[kirim.bagian_hari];
         gagal("kirim.jam", `Hanya disebut ${kirim.bagian_hari}.`);
+        bertanya(URUTAN.jam, tanyaBagianHari(kirim.bagian_hari));
       } else {
         gagal("kirim.jam", "Jam belum disebut.");
         bertanya(URUTAN.jam, "Jam berapa?");
@@ -187,6 +196,7 @@ export function periksa(masukan: MasukanPeriksa): HasilPeriksa {
   } else if (ubah && kirim.jam === null && kirim.bagian_hari) {
     saran.jamKirim = JAM_SARAN[kirim.bagian_hari];
     gagal("kirim.jam", `Hanya disebut ${kirim.bagian_hari}.`);
+    bertanya(URUTAN.jam, tanyaBagianHari(kirim.bagian_hari));
   }
 
   if (bayar.nominal !== null && bayar.nominal <= 0) bayar.nominal = null;

@@ -8,11 +8,11 @@ import { PageTitle } from "@/components/dashboard/states";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
-import { ApiWebError } from "@/lib/ui/api";
 import { HARIAN_MEMAKAI_CONTOH, kabariPerubahan } from "@/lib/ui/data/harian";
 import { tambahPesanan, tambahPesananBerkas } from "@/lib/ui/data/pesanan";
 import type { DrafDitambah } from "@/lib/kontrak";
 import { FotoNota } from "./foto-nota";
+import { BATAS_TEKS, galatTambah, teksSisa } from "./logika";
 import { RekamSuara } from "./rekam-suara";
 
 type Mode = "teks" | "suara" | "foto";
@@ -96,13 +96,9 @@ export function TambahPesanan() {
     } catch (sebab) {
       if (controller.signal.aborted) return;
       permintaan.current = null;
-      if (sebab instanceof ApiWebError && sebab.galat === "gagal_baca") {
-        const jumlah = gagalBaca + 1;
-        setGagalBaca(jumlah);
-        setGalat(jumlah >= 3 ? "Pesanan belum berhasil dibaca. Coba kirim ulang." : sebab.message);
-      } else {
-        setGalat(sebab instanceof Error ? sebab.message : "Pesanan belum bisa dibaca. Coba lagi.");
-      }
+      const hasil = galatTambah(sebab, gagalBaca);
+      setGagalBaca(hasil.gagalBaca);
+      setGalat(hasil.pesan);
       setMembaca(false);
     }
   }
@@ -127,6 +123,7 @@ export function TambahPesanan() {
   }
 
   const nonaktif = membaca || HARIAN_MEMAKAI_CONTOH;
+  const sisa = teksSisa(teks.length);
   const galatTampil = galat && (
     <p id="galat-tambah" role="alert" className="mt-2 flex items-start gap-2 text-caption text-gagal">
       <TriangleAlert className="size-4 shrink-0" aria-hidden="true" strokeWidth={1.75} />
@@ -151,6 +148,7 @@ export function TambahPesanan() {
                 ref={kolom}
                 id="isi-chat"
                 value={teks}
+                maxLength={BATAS_TEKS}
                 onChange={(e) => {
                   setTeks(e.target.value);
                   setGalat(undefined);
@@ -158,7 +156,7 @@ export function TambahPesanan() {
                 }}
                 readOnly={nonaktif}
                 aria-invalid={Boolean(galat)}
-                aria-describedby={galat ? "galat-tambah bantuan-tambah" : "bantuan-tambah"}
+                aria-describedby={`${galat ? "galat-tambah " : ""}bantuan-tambah sisa-tambah`}
                 className="min-h-52 bg-card md:min-h-60 md:text-base"
               />
             </>
@@ -167,9 +165,16 @@ export function TambahPesanan() {
           {mode === "foto" && <FotoNota nonaktif={nonaktif} onBerkas={gantiBerkas} />}
 
           {galatTampil}
-          <p id="bantuan-tambah" className="mt-2 text-caption text-muted-foreground">
-            {HARIAN_MEMAKAI_CONTOH ? "Buka draf contoh untuk mencoba pemeriksaan pesanan." : BANTUAN[mode]}
-          </p>
+          <div className="mt-2 flex flex-wrap items-start justify-between gap-x-4 gap-y-1 text-caption text-muted-foreground">
+            <p id="bantuan-tambah">
+              {HARIAN_MEMAKAI_CONTOH ? "Buka draf contoh untuk mencoba pemeriksaan pesanan." : BANTUAN[mode]}
+            </p>
+            {mode === "teks" && (
+              <p id="sisa-tambah" aria-live="polite" className="tabular-nums empty:hidden">
+                {sisa}
+              </p>
+            )}
+          </div>
           <div className="mt-4 md:flex md:justify-end">
             {HARIAN_MEMAKAI_CONTOH ? (
               <Button asChild variant="secondary" className="h-touch w-full md:h-10 md:w-auto">

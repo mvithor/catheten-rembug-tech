@@ -26,12 +26,18 @@ const NAMA_HARI: Record<string, number> = {
   sabtu: 6, setu: 6, saptu: 6, sab: 6,
 };
 
-/** Hari yang disebut di teks. "minggu depan" dan "minggu ngarep" berarti pekan, bukan hari. */
+/**
+ * Hari yang disebut di teks. "minggu" berarti pekan, bukan hari, bila diawali bilangan
+ * ("2 minggu", "se minggu") atau diikuti penanda waktu ("minggu depan", "minggu lagi").
+ */
 export function hariDisebut(teks: string): number[] {
   const bersih = teks
     .toLowerCase()
     .replace(/['’]/g, "")
-    .replace(/\bminggu\s+(depan|ngarep|ngajeng|ini|iki|lalu|wingi)\b/g, " ");
+    // Angka sesudah jam atau tanggal bukan bilangan pekan: "jam 10 Minggu" tetap hari Minggu.
+    .replace(/(?<!\b(?:jam|pukul|pkl|tanggal|tgl)\s*)\b\d+\s*minggu\b/g, " ")
+    .replace(/\b(?:se|satu|dua|tiga|empat|lima|beberapa|sekian)\s*minggu\b/g, " ")
+    .replace(/(?<![a-z])minggu\s+(depan|ngarep|ngajeng|ini|iki|lalu|wingi|lagi|berikutnya|mendatang|selanjutnya|kemarin|ke\s+depan)\b/g, " ");
   const hari = new Set<number>();
   for (const kata of bersih.split(/[^a-z]+/)) {
     if (Object.hasOwn(NAMA_HARI, kata)) hari.add(NAMA_HARI[kata]);
