@@ -5,11 +5,27 @@ const TANDA_SEBELUM_NOMINAL = /\b(?:pelunasan\b|(?:bayar|dp|pembayaran|transfer|
 const TANDA_SESUDAH_NOMINAL = /\b(?:(?:bayar|dp|pembayaran|transfer|setor)\s+(?:rp\.?\s*)?\d[\d.,]*\s*(?:rb|ribu|k)?|\d+\s*(?:rb|ribu|k|[.,]000))\s+lagi\b/i;
 export const adaTandaBayarTambahan = (teks: string) => TANDA_SEBELUM_NOMINAL.test(teks) || TANDA_SESUDAH_NOMINAL.test(teks);
 
-/** Nominal yang akan ditulis saat Setujui. Dipakai juga oleh pemeriksa dan kartu. */
+export const PESAN_LUNAS_KURANG = "Lunas disebut, tetapi nominal kurang dari sisa. Betulkan.";
+export const PESAN_LEBIH_SISA = "Nominal melebihi sisa pembayaran.";
+
+/**
+ * Nominal yang akan ditulis saat Setujui. Dipakai juga oleh pemeriksa dan kartu.
+ * `jumlah` negatif berarti nominalnya bertentangan, sehingga transaksi Setujui menolaknya.
+ */
 export function rencanaBayarDraf(data: Pick<EkstraksiV1, "intent" | "bayar">, total: number, dibayar = 0) {
   const { bayar, intent } = data;
   const nominal = bayar.nominal ?? 0;
   if (bayar.status === "belum_bayar") return { jumlah: 0 };
+  const sisa = Math.max(total - dibayar, 0);
+  // Kutipan tanpa angka ("lunas") berarti nominalnya sisa isian lama, bukan ucapan pesan ini.
+  const nominalDikutip = !bayar.bukti || /\d|\b(?:ribu|juta|ewu)\b/i.test(bayar.bukti);
+  if (bayar.status === "lunas" && nominal > 0 && nominalDikutip && intent !== "batal") {
+    // Nominal kumulatif dibandingkan dengan total, selain itu dengan sisa.
+    if (intent === "ubah" && bayar.kumulatif ? nominal < total : nominal < sisa) {
+      return { jumlah: -1, peringatan: PESAN_LUNAS_KURANG };
+    }
+  }
+  if (intent === "info_bayar" && nominal > sisa) return { jumlah: -1, peringatan: PESAN_LEBIH_SISA };
   if (intent === "ubah" && nominal > 0) {
     if (bayar.kumulatif) {
       if (nominal === dibayar) return { jumlah: 0, catatan: bayar.status === "dp" ? "DP sudah tercatat." : "Pembayaran sudah tercatat." };

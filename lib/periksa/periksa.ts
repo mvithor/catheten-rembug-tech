@@ -5,7 +5,7 @@ import { bacaAngka, hargaPesanSah } from "./angka";
 import { periksaBatas } from "./batas";
 import { cariGanda, PERINGATAN_SASARAN_GANDA, type DrafMenunggu } from "./ganda";
 import { cariMenu, itemSama, sebutanMenu, terapkanPerubahan, totalItem, totalItemDraf, type MenuAktif } from "./perubahan";
-import { adaTandaBayarTambahan, rencanaBayarDraf } from "./rencana-bayar";
+import { adaTandaBayarTambahan, PESAN_LEBIH_SISA, rencanaBayarDraf } from "./rencana-bayar";
 import { cariSasaran, namaDalamBukti, saranSasaran, sasaranPesananLengkap, teksSaranSasaran, type PesananAktif } from "./sasaran";
 import { hariDari, hariDisebut, tanggalJakarta } from "./tanggal";
 
@@ -166,13 +166,17 @@ function periksaIsian(masukan: MasukanPeriksa): HasilPeriksa {
   cekBukti("kirim", kirim.bukti, [kirim.tanggal, kirim.jam, kirim.bagian_hari, kirim.cara, kirim.alamat].some((v) => v !== null));
   cekBukti("bayar", bayar.bukti, bayar.status !== null || bayar.nominal !== null);
 
-  // 6. Angka yang ditulis dengan kata di bukti harus sama dengan isian.
-  const cekAngka = (kolom: string, bukti: string | null, nilai: number | null) => {
+  // 6. Angka di bukti, ditulis dengan kata atau digit, harus sama dengan isian.
+  const cekAngka = (kolom: string, bukti: string | null, nilai: number | null, uang = false) => {
     if (nilai === null || !bukti) return;
     const angka = bacaAngka(bukti);
-    if (!angka.some((a) => a.kata)) return;
-    if (angka.some((a) => a.nilai === Math.abs(nilai))) lulus(kolom, "Angka cocok dengan pesan.");
-    else gagal(kolom, "Angka di pesan berbeda dengan isian.");
+    const kata = angka.some((a) => a.kata);
+    // Jumlah hasil hitungan ("tambah 5", "2 lusin") memang tidak tertulis sebagai digit.
+    if (!angka.length || (!kata && !uang && /\b(?:tambah\w*|kurang\w*|plus|lusin|kodi)\b|\+/i.test(bukti))) return;
+    // "DP 300" lazim berarti Rp300.000.
+    if (angka.some((a) => a.nilai === Math.abs(nilai) || (uang && a.nilai < 1000 && a.nilai * 1000 === nilai))) {
+      if (kata) lulus(kolom, "Angka cocok dengan pesan.");
+    } else gagal(kolom, "Angka di pesan berbeda dengan isian.");
   };
 
   // 3 dan 4. Menu dan jumlah.
@@ -295,7 +299,7 @@ function periksaIsian(masukan: MasukanPeriksa): HasilPeriksa {
     gagal("bayar.nominal", "Nominal belum jelas.");
     bertanya(URUTAN.bayar, bayar.status === "dp" ? "DP berapa?" : "Berapa nominalnya?");
   }
-  cekAngka("bayar.nominal", bayar.bukti, bayar.nominal);
+  cekAngka("bayar.nominal", bayar.bukti, bayar.nominal, true);
 
   // 8. Pesanan sasaran.
   let sasaran: PesananAktif | null = null;
@@ -358,7 +362,11 @@ function periksaIsian(masukan: MasukanPeriksa): HasilPeriksa {
     const rencana = rencanaBayarDraf(data, total, dibayar);
     if (ubah && rencana.peringatan) gagal("bayar.rencana", rencana.peringatan);
     if (ubah && rencana.catatan) lulus("bayar.rencana", rencana.catatan);
-    if (ubah ? rencana.jumlah + dibayar > total : bayar.nominal > total) gagal("bayar.nominal", "Nominal melebihi total pesanan.");
+    // Pemeriksa tetap menandai walau kutipannya hanya "lunas".
+    const tegas = rencanaBayarDraf({ intent: data.intent, bayar: { ...data.bayar, bukti: null } }, total, dibayar);
+    if (tegas.jumlah < 0) gagal("bayar.nominal", tegas.peringatan!);
+    else if (data.intent === "info_bayar" && bayar.nominal > total - dibayar) gagal("bayar.nominal", PESAN_LEBIH_SISA);
+    else if (ubah ? rencana.jumlah + dibayar > total : bayar.nominal > total) gagal("bayar.nominal", "Nominal melebihi total pesanan.");
     else lulus("bayar.nominal", "Nominal tidak melebihi total.");
   }
 

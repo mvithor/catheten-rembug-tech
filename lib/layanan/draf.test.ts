@@ -64,6 +64,21 @@ describe("ubah draf dari web", () => {
     } });
   });
 
+  it("A3 PATCH statusBayar lunas pada revisi DP kumulatif mengosongkan nominal dan kumulatif", async () => {
+    const orderId = "pesanan-1";
+    kueri.draf.findOne.mockResolvedValue(model({
+      id: "draf-1", status: "menunggu", jenis: "ubah", orderId, createdAt: SEKARANG, pemeriksaan: [],
+      data: ekstraksi({ intent: "ubah", bayar: { status: "dp", nominal: 500000, bukti: "DP 500rb", kumulatif: true } }),
+    }));
+    kueri.pesanan.findAll.mockResolvedValueOnce([model({ id: orderId, namaTampil: "Bu Rina", tanggalKirim: "2026-12-06",
+      jamKirim: "10:00", total: 700000, item: [] })]).mockResolvedValue([]);
+    kueri.pembayaran.findAll.mockResolvedValueOnce([{ orderId, dibayar: "500000" }]);
+    await expect(ubahDraf("akun-a", "draf-1", { statusBayar: "lunas" }, SEKARANG)).resolves.toMatchObject({ status: "ok" });
+    const [{ data }] = kueri.draf.update.mock.calls[0];
+    expect(data.bayar).toMatchObject({ status: "lunas", nominal: null });
+    expect(data.bayar.kumulatif).toBeUndefined();
+  });
+
   it("mempertahankan harga nota saat jumlah menu yang sama diedit", async () => {
     kueri.draf.findOne.mockResolvedValue(model({
       id: "draf-1", status: "menunggu", jenis: "pesanan_baru", orderId: null, createdAt: SEKARANG,

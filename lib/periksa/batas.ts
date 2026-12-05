@@ -1,6 +1,7 @@
 // Batas panjang isian AI (pagar luar topik). Fungsi murni.
 // Isian yang terlalu panjang hampir pasti bukan nama, alamat, atau menu, misalnya
 // permintaan menulis puisi yang tersalin sebagai nama pelanggan.
+import { PESAN_LEBIH_SISA, PESAN_LUNAS_KURANG } from "./rencana-bayar";
 import type { EkstraksiV1 } from "@/lib/kontrak";
 
 export const BATAS_ISIAN = { nama: 60, kataNama: 6, alamat: 200, item: 60, transkrip: 4000 } as const;
@@ -73,6 +74,7 @@ export function tanyaSebelumSetujui(pemeriksaan: { kolom: string; lulus: boolean
     if (kolom === "pelanggan.nama") tanya.add(NAMA.tanya);
     else if (kolom === "kirim.alamat" && pesan === ALAMAT.pesan) tanya.add(ALAMAT.tanya);
     else if (/^item\.\d+\.menu$/.test(kolom) && pesan === MENU.pesan) tanya.add(MENU.tanya);
+    else if (kolom === "bayar.nominal" && (pesan === PESAN_LUNAS_KURANG || pesan === PESAN_LEBIH_SISA)) tanya.add(pesan);
   }
   return tanya.size ? [...tanya].join("\n") : null;
 }
