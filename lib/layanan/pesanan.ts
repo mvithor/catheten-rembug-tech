@@ -12,6 +12,7 @@ import {
 } from "@/lib/kontrak";
 import { getDb, kueriAkun } from "@/lib/db";
 import { formatTanggal, formatUang } from "@/lib/format";
+import { tanggalJakarta } from "@/lib/periksa/tanggal";
 import { cariAtauBuatPelanggan } from "./pelanggan";
 import { GalatLayanan, kunciPesanan, MAKS_INTEGER, periksaPanjang, ringkasSatu, type DbTulis } from "./pembayaran";
 import { ambilPesananRingkas } from "./pesanan-ringkas";
@@ -47,18 +48,34 @@ export function saringTanggalKirim(dari?: string, sampai?: string): WhereOptions
   return { tanggalKirim: { ...(dari ? { [Op.gte]: dari } : {}), ...(sampai ? { [Op.lte]: sampai } : {}) } };
 }
 
-/** Terurut menurut tanggal kirim lalu jam. Dua kueri untuk berapa pun barisnya. */
+/**
+ * Urutan bawaan: hari ini dan sesudahnya dari yang terdekat, lalu yang lampau dari yang terbaru.
+ * Masukan sudah terurut naik; urutan jam dalam satu tanggal dipertahankan.
+ */
+export function urutkanTerdekat(pesanan: PesananRingkas[], hariIni: string): PesananRingkas[] {
+  const mendatang = pesanan.filter((baris) => baris.tanggalKirim >= hariIni);
+  const lampau = pesanan.filter((baris) => baris.tanggalKirim < hariIni)
+    .sort((a, b) => b.tanggalKirim.localeCompare(a.tanggalKirim));
+  return [...mendatang, ...lampau];
+}
+
+/**
+ * Dengan saringan tanggal terurut naik; tanpa itu memakai urutan bawaan (hari ini WIB).
+ * Dua kueri untuk berapa pun barisnya.
+ */
 export async function daftarPesanan(
   accountId: string,
   saring: QueryDaftarPesanan,
   model?: ModelDb,
+  sekarang = new Date(),
 ): Promise<DaftarPesanan> {
   // Status bayar diturunkan dari pembayaran, jadi disaring dan dipotong per halaman setelah dihitung.
   const pesanan = await ambilPesananRingkas(accountId, {
     ...saringTanggalKirim(saring.dari, saring.sampai),
     ...(saring.cara ? { cara: saring.cara } : {}),
   }, model);
-  return susunDaftarPesanan(pesanan, saring);
+  const berentang = Boolean(saring.dari || saring.sampai);
+  return susunDaftarPesanan(berentang ? pesanan : urutkanTerdekat(pesanan, tanggalJakarta(sekarang)), saring);
 }
 
 /** Teks yang disalin pemilik untuk menagih. Null bila tidak ada yang ditagih. */
