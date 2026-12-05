@@ -26,6 +26,25 @@ Kontrak **K6**, **K7**, **K8**. Dibaca semua. Kembali ke [[CATHETEN Spek 00 Inde
 
 Warna, huruf, dan menu mengikuti `DESIGN.md`.
 
+## K9 Struktur folder (tanpa `src/`)
+
+| Folder | Isi | Boleh diimpor oleh |
+|---|---|---|
+| `app/(dashboard)`, `app/masuk` | Halaman, `layout`, `loading`, `error` | |
+| `app/api` | Route handler **tipis**: cek sesi, validasi zod, panggil layanan, balas | |
+| `components/ui` | shadcn, tidak diubah tanpa perlu | halaman dan komponen |
+| `components/<area>` | Komponen per layar atau rangka | halaman |
+| `hooks` | Hook React | komponen klien |
+| `lib/kontrak` | Skema dan tipe bersama | semua |
+| `lib/format.ts` | **Satu-satunya** tempat format tanggal, jam, dan uang (K6). Fungsi murni | semua |
+| `lib/layanan/<ranah>.ts` | Kueri dan aturan usaha per ranah (hari ini, draf, pesanan, penjualan, pelanggan, menu). Dipakai route web **dan** perintah WhatsApp, sehingga angkanya sama. Status bayar dan sisa dihitung di sini saja | server |
+| `lib/proses` | Penyapu, pemilah, transaksi Setujui | server |
+| `lib/db`, `lib/ai`, `lib/wa`, `lib/periksa` | Database, adapter AI, WhatsApp, pemeriksaan | server |
+| `lib/ui` | Pengambil data sisi klien (`data.ts`) | komponen klien |
+| `db/` | Migrasi, model, seeder | server dan skrip |
+
+Komponen klien **tidak boleh** mengimpor `lib/db`, `lib/ai`, `lib/wa`, `lib/proses`, `lib/layanan`, atau `db/`.
+
 ## K7 Data demo
 
 Satu himpunan untuk mock dan seed. Label "Data contoh" terlihat di web. `D` = `SEED_BASE_DATE` (default hari ini). Untuk Demoday D = 6 Des 2026.
