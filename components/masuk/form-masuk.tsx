@@ -54,7 +54,7 @@ export function FormMasuk() {
           {galat.pesan}
         </p>
       )}
-      <Button type="submit" disabled={memuat} className="mt-3.5 h-12 rounded-tab text-section font-bold md:h-11">
+      <Button type="submit" disabled={memuat} className="mt-3.5 h-12 rounded-tab text-[0.9375rem] font-bold md:h-11">
         {memuat ? "Sedang masuk…" : "Masuk"}
       </Button>
     </form>

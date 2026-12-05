@@ -18,7 +18,7 @@ export function TautanKedaluwarsa({ tautanBot }: { tautanBot: string }) {
         </kbd>{" "}
         lagi ke kontak CATHETEN untuk tautan baru.
       </p>
-      <Button asChild className="mt-5 h-12 w-full gap-2.5 rounded-tab text-section font-bold md:h-11">
+      <Button asChild className="mt-5 h-12 w-full gap-2.5 rounded-tab text-[0.9375rem] font-bold md:h-11">
         <a href={tautanBot}>
           <MessageCircle className="size-5" aria-hidden="true" strokeWidth={1.75} />
           Buka WhatsApp

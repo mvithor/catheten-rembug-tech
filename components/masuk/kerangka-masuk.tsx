@@ -6,7 +6,7 @@ import { ContohChat } from "./contoh-chat";
 export function KerangkaMasuk({ kedaluwarsa, children }: { kedaluwarsa?: boolean; children: ReactNode }) {
   return (
     <div className="grid min-h-dvh grid-cols-[minmax(0,1fr)] grid-rows-[auto_auto_1fr] md:grid-cols-2 md:grid-rows-[1fr_auto]">
-      <main className="px-5 pt-18 md:flex md:flex-col md:justify-center md:px-8 md:py-12">
+      <main className="px-5 pt-18 md:col-start-1 md:row-span-2 md:row-start-1 md:flex md:flex-col md:justify-center md:px-8 md:py-20">
         <div className="mx-auto w-full max-w-[23.75rem]">
           <header>
             <Wordmark className="w-45 md:w-57.5" />
@@ -58,7 +58,7 @@ export function KerangkaMasuk({ kedaluwarsa, children }: { kedaluwarsa?: boolean
         </div>
       </aside>
 
-      <footer className="self-end px-5 pt-8 pb-6 text-center text-xs text-muted-foreground md:col-start-1 md:row-start-2 md:px-14 md:pb-10 md:text-left md:text-caption">
+      <footer className="self-end px-5 pt-8 pb-6 text-center text-xs text-muted-foreground md:col-start-1 md:row-start-2 md:px-8 md:pb-10 md:text-left lg:px-14 md:text-caption">
         Prototipe Jogja AI Innovation Sprint 2026
       </footer>
     </div>
