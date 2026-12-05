@@ -37,7 +37,7 @@ function gabungItem(lama: Item[], jawaban: Item[], menu: MenuAktif[]): Item[] {
       const awal = hasil[posisi];
       const akhir = timpa(awal, nama.length ? j : { ...j, menu: null, teks: null });
       // Jawaban tanpa angka jumlah tidak mengganti kutipan jumlah.
-      if (j.jumlah === null && j.selisih === null && awal.jumlah !== null) akhir.bukti = awal.bukti ?? j.bukti;
+      if (j.jumlah === null && j.selisih === null && (awal.jumlah !== null || awal.selisih !== null)) akhir.bukti = awal.bukti ?? j.bukti;
       if (j.jumlah !== null) akhir.selisih = null;
       else if (j.selisih !== null && awal.jumlah !== null) {
         akhir.jumlah = awal.jumlah + j.selisih;

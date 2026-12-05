@@ -11,6 +11,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { HARIAN_MEMAKAI_CONTOH, tanggalDemo, kekuranganDraf, ubahDraf } from "@/lib/ui/data/harian";
 import { ringkasPerubahanDraf } from "@/lib/ui/data/perubahan-draf";
+import { KOLOM_ANGKA_BELUM_DIPAKAI, pesanAngkaBelumDipakai } from "@/lib/periksa/batas";
 import { cariMenu, gabungItem, kunciMenu, samakan, sebutanMenu, terapkanPerubahan } from "@/lib/periksa/perubahan";
 import { rencanaBayarDraf } from "@/lib/periksa/rencana-bayar";
 import { judulKartuDraf, namaDitandai, namaTampilDraf, namaUntukKalimat } from "@/lib/ui/data/nama-draf";
@@ -114,7 +115,7 @@ export function KartuKeputusan({ draf, menu, judul, deskripsi, posisi, selesai, 
   const [menyimpan, setMenyimpan] = useState(false);
   const kunciSimpan = useRef(false);
   const [galat, setGalat] = useState("");
-  const [konfirmasi, setKonfirmasi] = useState({ buka: false, pesan: [] as string[] });
+  const [konfirmasi, setKonfirmasi] = useState<{ buka: boolean; pesan: string[]; angkaDiperiksa?: string }>({ buka: false, pesan: [] });
   const [items, setItems] = useState(() => isianItem(draf, menu));
   const [suntingUsulan, setSuntingUsulan] = useState(false);
 
@@ -160,11 +161,15 @@ export function KartuKeputusan({ draf, menu, judul, deskripsi, posisi, selesai, 
   const total = !itemDiubah && asal.sasaran ? ringkasan?.total ?? asal.sasaran.total : totalItem;
   const dibayar = jadwalLama?.dibayar ?? 0;
   const jumlahBayar = ringkasan ? rencanaBayarDraf({ intent: data.intent, bayar: { ...data.bayar, status: statusBayar, nominal } }, total, dibayar).jumlah : nominal ?? 0;
-  const dpValid = statusBayar !== "dp" || Boolean(nominal && nominal > 0 && (ringkasan ? jumlahBayar + dibayar <= total : total === 0 || nominal < total));
+  const dpValid = statusBayar !== "dp" || Boolean(nominal && nominal > 0 &&
+    (ringkasan ? jumlahBayar >= 0 && jumlahBayar + dibayar <= total : total === 0 || nominal < total));
   const kurangAsal = kekuranganDraf(asal);
   const isiKurang = (!itemsValid && (itemDiubah || kurangAsal.includes("item"))) || (asal.jenis === "pesanan_baru" && !tanggal);
   const namaValid = ubah.namaPelanggan === undefined || ubah.namaPelanggan.trim().length > 0;
   const pesan = pesanRagu(asal);
+  const angkaTertinggal = pesanAngkaBelumDipakai(asal.pemeriksaan);
+  const cekTampil = asal.pemeriksaan.filter((cek) => bukanGanda(cek)
+    && cek.kolom !== KOLOM_ANGKA_BELUM_DIPAKAI && (!ringkasan || cek.kolom !== "bayar.rencana"));
 
   function kolomDiubah(isi: UbahDraf) {
     setUbah((sebelum) => ({ ...sebelum, ...isi }));
@@ -215,7 +220,10 @@ export function KartuKeputusan({ draf, menu, judul, deskripsi, posisi, selesai, 
         return;
       }
       const masihRagu = pesanRagu(simpanan);
-      if (masihRagu.length > 0) setKonfirmasi({ buka: true, pesan: masihRagu });
+      if (masihRagu.length > 0) {
+        const angkaDiperiksa = pesanAngkaBelumDipakai(simpanan.pemeriksaan);
+        setKonfirmasi({ buka: true, pesan: masihRagu, angkaDiperiksa });
+      }
       else await putuskan();
     });
   }
@@ -248,6 +256,12 @@ export function KartuKeputusan({ draf, menu, judul, deskripsi, posisi, selesai, 
         <span className="hidden shrink-0 text-caption text-muted-foreground md:block">{posisi}</span>
       </div>
       <PeringatanGanda pemeriksaan={asal.pemeriksaan} />
+      {angkaTertinggal && (
+        <p role="note" className="mb-4 flex items-start gap-2 rounded-lg bg-perlu-cek-bg px-3 py-2 font-semibold text-perlu-cek wrap-anywhere">
+          <TriangleAlert aria-hidden="true" strokeWidth={1.75} className="mt-0.5 size-4 shrink-0" />
+          <span><span className="sr-only">Perlu dicek. </span>{angkaTertinggal}</span>
+        </p>
+      )}
       {sasaranBatal && asal.sasaran && (
         <p role="note" className="mb-4 flex items-start gap-2 rounded-lg bg-gagal-bg px-3 py-2 font-semibold text-gagal wrap-anywhere">
           <Ban aria-hidden="true" strokeWidth={1.75} className="mt-0.5 size-4 shrink-0" />
@@ -425,7 +439,7 @@ export function KartuKeputusan({ draf, menu, judul, deskripsi, posisi, selesai, 
             </Button>
           )}
         </div>
-        <PemeriksaanDraf pemeriksaan={asal.pemeriksaan.filter((cek) => bukanGanda(cek) && (!ringkasan || cek.kolom !== "bayar.rencana"))} />
+        {(!angkaTertinggal || cekTampil.length > 0) && <PemeriksaanDraf pemeriksaan={cekTampil} />}
       </div>
       <div className="fixed inset-x-0 bottom-(--bottom-bar-height) z-30 flex items-center gap-3 border-t bg-card px-5 py-3 md:static md:mt-5 md:px-0">
         <KonfirmasiTolak nama={namaKalimat} sibuk={memuat} onTolak={putuskan} />
@@ -441,7 +455,7 @@ export function KartuKeputusan({ draf, menu, judul, deskripsi, posisi, selesai, 
       </div>
       <KonfirmasiSetujui pesan={konfirmasi.pesan} deskripsi={deskripsi}
         open={konfirmasi.buka} onOpenChange={(buka) => setKonfirmasi((sebelum) => ({ ...sebelum, buka }))}
-        onSetujui={() => void putuskan()} />
+        onSetujui={() => void putuskan(undefined, konfirmasi.angkaDiperiksa)} />
     </article>
   );
 }

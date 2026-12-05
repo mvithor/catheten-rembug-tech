@@ -6,7 +6,7 @@ import { getDb, kueriAkun } from "@/lib/db";
 import { cariMenu, periksa, terapkanPerubahan, totalItem, type MenuAktif, type PesananAktif } from "@/lib/periksa";
 import { hargaPesanSah } from "@/lib/periksa/angka";
 import { buktiHargaManual } from "@/lib/periksa/menu-lain";
-import { gagalBatas, tanyaSebelumSetujui } from "@/lib/periksa/batas";
+import { gagalBatas, pesanAngkaBelumDipakai, tanyaSebelumSetujui } from "@/lib/periksa/batas";
 import { PERINGATAN_SASARAN_GANDA } from "@/lib/periksa/ganda";
 import { PESAN_LEBIH_SISA, PESAN_LUNAS_KURANG, rencanaBayarDraf } from "@/lib/periksa/rencana-bayar";
 import {
@@ -187,8 +187,10 @@ export async function ubahDraf(accountId: string, draftId: string, isi: UbahDraf
     const ubah = ubahData(lama.data, isi, menu, lama.pemeriksaan.some((satu) => satu.pesan === PESAN_LUNAS_KURANG));
     if (!ubah) return { status: "isian_salah", pesan: "Pilih menu yang masih aktif." };
     const pesan = await ambilPesanDraf(kueri, draftId, transaction);
+    const teks = teksPesanDraf(pesan);
     const cek = periksa({
-      ekstraksi: ubah.data, teks: teksPesanDraf(pesan), menu, pesananAktif, drafMenunggu, drafId: draftId, sekarang,
+      ekstraksi: ubah.data, teks, teksAngka: "", menu, pesananAktif, drafMenunggu, drafId: draftId, sekarang,
+      angkaSebelumnya: { teks: teks || lama.data.transkrip || "", peringatan: pesanAngkaBelumDipakai(lama.pemeriksaan) },
       janganAlihkan: true, sasaranTerpilih: dipilih, pelanggan, sumberMedia: sumberMediaDraf(pesan), itemManual: isi.item !== undefined,
       namaManual: isi.namaPelanggan !== undefined || (!lama.data.pelanggan.bukti
         && !lama.pemeriksaan.some((satu) => satu.kolom === "pelanggan.nama" && !satu.lulus)),

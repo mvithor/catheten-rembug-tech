@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DrafSchema, type Draf } from "@/lib/kontrak";
+import { KOLOM_ANGKA_BELUM_DIPAKAI } from "@/lib/periksa/batas";
 import { pesanGanda, salinTeksTanya } from "./ganda-tanya";
 import { KartuKeputusan, pesanRagu } from "./kartu-keputusan";
 
@@ -105,6 +106,16 @@ it("U8 dan U9 Perlu dicek menampilkan peringatan foto dan harga nota tanpa mengu
   expect(html).toContain("harga beda dari daftar menu");
   expect(html).toContain("Harga satuan Rp40.000");
   expect(html.match(/<button[^>]*id="setujui-draf"[^>]*>/)?.[0]).not.toMatch(/ disabled[ =>]/);
+});
+
+it("Perlu dicek menampilkan angka yang tertinggal sebelum kolom pesanan", () => {
+  const pesan = "Belum dipakai dari pesan: 150 box, Rp17.000. Periksa sebelum setuju.";
+  const draf = buatDraf({ pemeriksaan: [{ kolom: KOLOM_ANGKA_BELUM_DIPAKAI, lulus: false, pesan }] });
+  const html = renderKartu(draf);
+  expect(html).toContain(pesan);
+  expect(html.indexOf(pesan)).toBeLessThan(html.indexOf("Kolom pesanan"));
+  expect(html).not.toContain("Angka cocok dengan pesan.");
+  expect(pesanRagu(draf)).toContain(pesan);
 });
 
 describe("peringatan pesanan ganda", () => {

@@ -51,6 +51,7 @@ const ATURAN_TAMBAHAN = `Ketentuan isian:
 - \`box\`, \`dus\`, dan \`porsi\` adalah satuan. Untuk "50 porsi" atau "revisi jadi 35 porsi" tanpa nama menu, isi \`menu\` dan \`teks\` null, isi hanya jumlah dan bukti.
 - \`item.harga_satuan\` adalah harga satu unit yang tertulis di pesan atau nota. Tulis dalam rupiah, misalnya 40rb = 40000, dan sertakan kutipan harga di \`item.bukti_harga\`. Isi null bila harga satuan tidak disebut atau yang terlihat hanya total/DP.
 - Menu yang tidak ada di daftar (pesanan khusus, misalnya "nasi liwet 20 box harga 30rb") tetap ditulis sebagai item: \`menu\` null, nama sebutannya di \`teks\`, jumlah, dan harga bila disebut. Jangan mengarang harga.
+- Pada "tambah Paket A 6 kotak yang harga 32.000", isi \`selisih\` 6 dan \`harga_satuan\` 32000. Kutip jumlah dan harga di kolom bukti masing-masing. Isi \`jumlah\` null.
 - Jangan isi \`bayar.kumulatif\`. Program yang menentukan cara menerapkan keterangan pembayaran.
 - Pesan yang menyebut pesanan lengkap seperti "Bu Rina pesan Paket A 25 box Minggu jam 10" tetap memakai intent "pesanan_baru" meski namanya muncul di PESANAN AKTIF. Program yang mencocokkannya. Hanya pakai intent "ubah" ketika pesan meminta perubahan secara langsung.
 - Intent "ubah": isi hanya nilai BARU yang disebut. Nilai lama yang dipakai untuk menunjuk pesanan (hari, tanggal, atau "yang jam 10") jangan diisi ke \`kirim\`. \`pelanggan.nama\` tetap diisi bila disebut, termasuk sapaannya.
@@ -58,6 +59,7 @@ const ATURAN_TAMBAHAN = `Ketentuan isian:
 - Bukan pesanan, perubahan, pembatalan, atau info bayar: intent "bukan_pesanan", kolom lain null atau kosong, kecuali pertanyaan pemilik tentang data usaha yang tercatat (lihat "tanya_pesanan"). Pertanyaan umum di luar data usaha ini (pengetahuan umum, kode, jam buka) tetap "bukan_pesanan".
 ${ATURAN_TANYA}
 - \`menjawab_draf\` true bila ada DRAF AKTIF dan pesan menjawab pertanyaannya atau hanya mengoreksi isian yang sudah ada. Contoh "bukan 20, 25" berarti jumlah 25, bukan selisih; "jamnya ganti 11" berarti jam 11:00. Isi hanya nilai baru dengan bukti dari pesan ini, pertahankan \`intent\` draf. Pesanan lengkap baru dan nama lain selalu \`menjawab_draf\` false. Jawaban atas pertanyaan harga ("30rb") diisi di \`harga_satuan\` dan \`bukti_harga\` item yang ditanyakan, dengan \`teks\` nama menunya. Nama dengan pembeda ("Bu Rina Kaliurang") untuk draf "Bu Rina" diisi di \`pelanggan.nama\`.
+- Untuk koreksi "bukan 8 box, tambah 6 box", isi selisih 6 dengan bukti "tambah 6 box". Abaikan angka yang dibantah.
 - Menjawab "Pesanan yang mana?": frasa seperti "yang Selasa" menunjuk pesanan LAMA. Untuk draf "ubah", jangan membacanya sebagai tanggal baru: \`kirim.tanggal\` dan \`kirim.frasa_tanggal\` null. Untuk draf "batal" atau "info_bayar", itu tanggal pesanan yang ditunjuk.
 - \`pertanyaan\` paling banyak tiga, urutan: item dan jumlah, tanggal, nama, jam, alamat (bila diantar), pembayaran.`;
 

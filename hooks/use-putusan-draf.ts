@@ -26,7 +26,7 @@ export function usePutusanDraf(
     };
   }, [notifikasi]);
 
-  async function putuskan(alasan?: string) {
+  async function putuskan(alasan?: string, angkaDiperiksa?: string) {
     if (terkunci.current || !aktif.current) return;
     terkunci.current = true;
     setSibuk(true);
@@ -35,7 +35,7 @@ export function usePutusanDraf(
     const status = alasan ? "ditolak" : "disetujui";
     try {
       if (alasan) await tolakDraf(id, { alasan });
-      else await setujuiDraf(id);
+      else await setujuiDraf(id, angkaDiperiksa);
       const bisaUrungkan = !alasan && HARIAN_MEMAKAI_CONTOH;
       toast.success("Pesanan " + nama + " " + status, {
         duration: 5_000,
@@ -62,7 +62,7 @@ export function usePutusanDraf(
         description: sebab instanceof ApiWebError ? sebab.message : "Periksa sambungan lalu coba lagi.",
         duration: Infinity,
         closeButton: true,
-        action: { label: "Coba lagi", onClick: () => { void putuskan(alasan); } },
+        action: { label: "Coba lagi", onClick: () => { void putuskan(alasan, angkaDiperiksa); } },
       });
     }
   }

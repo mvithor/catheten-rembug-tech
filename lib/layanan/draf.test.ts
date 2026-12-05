@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ekstraksi, item, kirim, MENU, SEKARANG } from "@/lib/periksa/contoh";
-import { tanyaSebelumSetujui } from "@/lib/periksa/batas";
+import { KOLOM_ANGKA_BELUM_DIPAKAI, pesanAngkaBelumDipakai, tanyaSebelumSetujui } from "@/lib/periksa/batas";
 import { ubahDraf } from "./draf";
 
 const { kueri, transaction } = vi.hoisted(() => ({
@@ -143,6 +143,22 @@ describe("ubah draf dari web", () => {
     if (baru.status !== "ok") throw new Error(baru.status);
     expect(baru.draf.data.pelanggan).toMatchObject({ nama: "Bu Rina Kaliurang", pilihan: "baru" });
     expect(baru.draf.pemeriksaan.map(({ kolom }) => kolom)).not.toContain("saran.pelanggan");
+  });
+
+  it("PATCH memakai jumlah yang dikoreksi dan tetap menampilkan harga yang belum dipakai", async () => {
+    const pesan = "Belum dipakai dari pesan: 150 box, Rp17.000. Periksa sebelum setuju.";
+    kueri.draf.findOne.mockResolvedValue(model({
+      id: "draf-1", status: "menunggu", jenis: "pesanan_baru", orderId: null, createdAt: SEKARANG,
+      pemeriksaan: [{ kolom: KOLOM_ANGKA_BELUM_DIPAKAI, lulus: false, pesan }],
+      data: ekstraksi({ item: [item({ menu: "Snack Box", jumlah: 25, bukti: "25 box" })] }),
+    }));
+    kueri.pesanMasuk.findAll.mockResolvedValue([model({
+      tipe: "teks", diterimaPada: SEKARANG, isi: "Snack Box 25 box. Ada 150 box dengan harga 17.000.",
+    })]);
+    const hasil = await ubahDraf("akun-a", "draf-1", { item: [{ menuItemId: "m2", jumlah: 150 }] }, SEKARANG);
+    if (hasil.status !== "ok") throw new Error(hasil.status);
+    expect(pesanAngkaBelumDipakai(hasil.draf.pemeriksaan)).toBe("Belum dipakai dari pesan: Rp17.000. Periksa sebelum setuju.");
+    expect(hasil.draf.data.item[0].jumlah).toBe(150);
   });
 
   it("mengunci draf, memuat menu milik akun, lalu menyimpan isian yang dikoreksi", async () => {

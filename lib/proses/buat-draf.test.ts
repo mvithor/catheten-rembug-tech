@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ekstraksi, item, kirim, MENU, pesanan, SEKARANG } from "@/lib/periksa/contoh";
 import type { KelompokPesan } from "@/lib/layanan/pesan-masuk";
 import { TEKS_BUKAN_PESANAN } from "@/lib/wa/teks";
+import { pesanAngkaBelumDipakai } from "@/lib/periksa/batas";
 import { TEKS_TANYA_KOSONG } from "@/lib/wa/teks-jawab";
 import { buatDrafDariWeb, buatDrafDariWhatsApp } from "./buat-draf";
 import { penanganWhatsApp } from "./penangan-whatsapp";
@@ -176,6 +177,43 @@ describe("buat draf WhatsApp", () => {
     expect(kirimKartu).toHaveBeenCalledExactlyOnceWith(milikUji.nomorWa,
       expect.stringContaining("Snack Box x 25"), "draf-1", expect.any(String));
     expect(kueri.draf.update).toHaveBeenCalledExactlyOnceWith({ kartuWaId: "wamid.kartu" }, expect.any(Object));
+  });
+
+  it("membawa angka tertinggal antarbalasan WA dan menghapusnya setelah koreksi angka", async () => {
+    const isiAwal = "Bu Uji pesan 25 box Snack Box. Ada 150 box. Jumat 11 Des, DP Rp50.000.";
+    const aktif = {
+      id: "draf-1", status: "menunggu", jenis: "pesanan_baru", orderId: null, pertanyaan: [], pemeriksaan: [],
+      data: { ...data, item: [item({ menu: "Snack Box", jumlah: 25, bukti: "25 box Snack Box" })],
+        kirim: kirim({ tanggal: "2026-12-11", bukti: "Jumat 11 Des" }) },
+    };
+    ekstrak.mockResolvedValueOnce({ ...catatan, berhasil: true, data: aktif.data });
+    await buatDrafDariWhatsApp({ ...milikUji, pesan: [{ ...milikUji.pesan[0], isi: isiAwal }] }, SEKARANG);
+    Object.assign(aktif, kueri.draf.create.mock.calls[0][0]);
+    const gagal = "Belum dipakai dari pesan: 150 box. Periksa sebelum setuju.";
+    expect(pesanAngkaBelumDipakai(aktif.pemeriksaan)).toBe(gagal);
+    expect(kirimKartu.mock.lastCall?.[1]).toContain(gagal);
+
+    kueri.draf.findOne.mockImplementation(() => model(aktif));
+    kueri.draf.update.mockImplementation((ubah) => Object.assign(aktif, ubah));
+    const pesanRangkaian = [{ ...milikUji.pesan[0], isi: isiAwal }];
+    kueri.pesanMasuk.findAll.mockImplementation(() => pesanRangkaian.map(model));
+    async function balas(isi: string, jawaban: ReturnType<typeof ekstraksi>) {
+      ekstrak.mockResolvedValueOnce({ ...catatan, berhasil: true, data: jawaban });
+      const pesan = { ...milikUji.pesan[0], id: `balasan-${pesanRangkaian.length}`, isi };
+      await buatDrafDariWhatsApp({ ...milikUji, pesan: [pesan] }, SEKARANG, aktif.id);
+      pesanRangkaian.push(pesan);
+    }
+
+    await balas("Jamnya 11", ekstraksi({ menjawab_draf: true, kirim: kirim({ jam: "11:00", bukti: "Jamnya 11" }) }));
+    expect(pesanAngkaBelumDipakai(aktif.pemeriksaan)).toBe(gagal);
+    await balas("Bukan 150 box, jadinya 30 box", ekstraksi({ menjawab_draf: true,
+      item: [item({ jumlah: 30, bukti: "jadinya 30 box" })] }));
+    expect(pesanAngkaBelumDipakai(aktif.pemeriksaan)).toBeUndefined();
+    expect(kirimKartu.mock.lastCall?.[1]).toContain("Snack Box x 30");
+    await balas("Revisi jadi 35 box", ekstraksi({ menjawab_draf: true, item: [item({ jumlah: 35, bukti: "35 box" })] }));
+    expect(pesanAngkaBelumDipakai(aktif.pemeriksaan)).toBeUndefined();
+    expect(kirimKartu.mock.lastCall?.[1]).toContain("Snack Box x 35");
+    expect(kueri.draf.create).toHaveBeenCalledOnce();
   });
 
   it("mengisi pesanan sasaran tunggal dari nama lain pelanggan", async () => {

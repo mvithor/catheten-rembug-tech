@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { EkstraksiV1 } from "@/lib/kontrak";
+import { KOLOM_ANGKA_BELUM_DIPAKAI } from "@/lib/periksa/batas";
 import { ekstraksi, item, kirim, MENU, SEKARANG } from "@/lib/periksa/contoh";
 import { ringkasPerubahanDraf } from "@/lib/ui/data/perubahan-draf";
 import { putuskanDraf } from "./setujui";
@@ -239,6 +240,19 @@ describe("putusan draf", () => {
     ], { transaction });
     expect(kueri.pembayaran.create).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ jumlah: 300000 }), { transaction });
     expect(MENU[0].harga).toBe(35000);
+  });
+
+  it("menahan angka tertinggal di kedua kanal sampai peringatan terbaru ditegaskan di web", async () => {
+    const pesan = "Belum dipakai dari pesan: 150 box, Rp17.000. Periksa sebelum setuju.";
+    await expect(putuskanDraf({ ...setujui, angkaDiperiksa: pesan })).resolves.toMatchObject({ status: "belum_lengkap" });
+    draf.pemeriksaan = [{ kolom: KOLOM_ANGKA_BELUM_DIPAKAI, lulus: false, pesan }];
+    for (const opsi of [{}, { angkaDiperiksa: "peringatan dari kartu lama" }, { pesanId: "balasan-wa", angkaDiperiksa: pesan }]) {
+      await expect(putuskanDraf({ ...setujui, ...opsi })).resolves.toEqual({ status: "belum_lengkap", pesan });
+    }
+    expect(kueri.pesanan.create).not.toHaveBeenCalled();
+    expect(kueri.pembayaran.create).not.toHaveBeenCalled();
+    await expect(putuskanDraf({ ...setujui, angkaDiperiksa: pesan })).resolves.toMatchObject({ status: "disetujui" });
+    expect(kueri.pesanan.create).toHaveBeenCalledOnce();
   });
 
   it("mengunci draf dan membuat satu pesanan untuk dua permintaan", async () => {
