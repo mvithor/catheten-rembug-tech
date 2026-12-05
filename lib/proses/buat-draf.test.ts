@@ -211,7 +211,7 @@ describe("buat draf WhatsApp", () => {
     await buatDrafDariWhatsApp(milikUji, SEKARANG);
     expect(kueri.draf.findAll).toHaveBeenCalledTimes(1);
     expect(kirimKartu).toHaveBeenCalledWith(milikUji.nomorWa,
-      expect.stringMatching(/^Mungkin ganda\. Sudah ada pesanan Bu Uji, Selasa, 8 Des, Snack Box 25 \(menunggu dicek\)\.\nPesanan baru/),
+      expect.stringMatching(/^Mungkin ganda\. Mirip pesanan Bu Uji, Selasa, 8 Des, Snack Box 25 \(menunggu dicek\)\.\nPesanan baru/),
       "draf-1", "kartu:p0");
   });
 
