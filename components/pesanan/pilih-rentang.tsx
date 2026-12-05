@@ -68,7 +68,7 @@ export function PilihRentang({ nilai, onPilih, susunan = "tumpuk" }: {
           "[&_[data-range-middle=true]]:bg-accent",
           samping
             ? "p-3 [--cell-size:--spacing(9)]"
-            : "mx-auto w-full max-w-sm rounded-xl bg-muted p-0 [--cell-size:--spacing(10)] [&_button]:min-h-touch",
+            : "mx-auto w-full max-w-sm rounded-xl bg-muted p-0 [--cell-size:--spacing(10)] [&_button]:min-h-touch [&_nav_button]:size-touch",
         )}
       />
     </div>

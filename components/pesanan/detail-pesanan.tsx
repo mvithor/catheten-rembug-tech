@@ -91,7 +91,7 @@ function PesanAsli({ pesanan }: { pesanan: PesananDetail }) {
             &ldquo;
             {potongKutipan(pesanan.kutipan.teksAsli, pesanan.kutipan.bukti).map((potongan, urutan) =>
               potongan.sorot
-                ? <mark key={urutan} className="box-decoration-clone rounded-sm bg-pucuk-300 px-1 py-0.5 text-foreground">{potongan.teks}</mark>
+                ? <mark key={urutan} className="box-decoration-clone rounded-sm bg-pucuk-300 px-0.5 py-0.5 text-foreground">{potongan.teks}</mark>
                 : <span key={urutan}>{potongan.teks}</span>)}
             &rdquo;
           </blockquote>
