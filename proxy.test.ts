@@ -65,6 +65,8 @@ describe("proxy", () => {
     for (const sesi of [undefined, buatTokenSesi("akun-a")]) {
       const balasan = proxy(minta("/masuk?t=abc&ke=%2Fpesanan", sesi));
       expect(balasan.headers.get("location")).toBe("https://contoh.example/api/masuk/tautan?t=abc&ke=%2Fpesanan");
+      expect(balasan.headers.get("cache-control")).toBe("no-store");
+      expect(balasan.headers.get("referrer-policy")).toBe("no-referrer");
     }
   });
 

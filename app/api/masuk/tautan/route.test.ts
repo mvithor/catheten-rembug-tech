@@ -2,10 +2,11 @@ import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { buatTokenSesi, NAMA_COOKIE_SESI } from "@/lib/layanan/sesi";
 
-const { akunDariTautan } = vi.hoisted(() => ({ akunDariTautan: vi.fn() }));
+const { akunDariTautan, pemilikTautan } = vi.hoisted(() => ({ akunDariTautan: vi.fn(), pemilikTautan: vi.fn() }));
 vi.mock("@/lib/layanan/masuk", async (asli) => ({
   ...await asli<typeof import("@/lib/layanan/masuk")>(),
   akunDariTautan,
+  pemilikTautan,
 }));
 vi.mock("@/lib/db", () => ({ getDb: vi.fn(), kueriAkun: vi.fn() }));
 
@@ -50,10 +51,31 @@ describe("GET /api/masuk/tautan", () => {
     expect(cookieSesi(balasan)).toBe(false);
   });
 
-  it("token habis tetapi sudah masuk: tetap ke tujuan tanpa mengganti sesi", async () => {
+  it("token habis tetapi sesi akun yang sama masih berlaku: tetap ke tujuan tanpa mengganti sesi", async () => {
     akunDariTautan.mockResolvedValue(null);
+    pemilikTautan.mockResolvedValue("akun-a");
     const balasan = await GET(minta(`t=abc&ke=%2Fcek%2F${ID}`, buatTokenSesi("akun-a")));
+    expect(pemilikTautan).toHaveBeenCalledExactlyOnceWith("abc", `/cek/${ID}`);
     expect(balasan.headers.get("location")).toBe(`https://contoh.example/cek/${ID}`);
     expect(cookieSesi(balasan)).toBe(false);
+  });
+
+  it.each([
+    ["token tidak terdaftar", null],
+    ["token milik akun lain", "akun-b"],
+  ])("%s dengan sesi berlaku: ke halaman tautan kedaluwarsa", async (_judul, pemilik) => {
+    akunDariTautan.mockResolvedValue(null);
+    pemilikTautan.mockResolvedValue(pemilik);
+    const balasan = await GET(minta(`t=abc&ke=%2Fcek%2F${ID}`, buatTokenSesi("akun-a")));
+    expect(balasan.headers.get("location")).toBe("https://contoh.example/masuk?galat=tautan");
+    expect(cookieSesi(balasan)).toBe(false);
+  });
+
+  it("token sah tidak memeriksa pemilik tanpa masa berlaku", async () => {
+    akunDariTautan.mockResolvedValue("akun-b");
+    const balasan = await GET(minta("t=abc", buatTokenSesi("akun-a")));
+    expect(pemilikTautan).not.toHaveBeenCalled();
+    expect(balasan.headers.get("location")).toBe("https://contoh.example/");
+    expect(cookieSesi(balasan)).toBe(true);
   });
 });

@@ -68,11 +68,23 @@ export async function buatTautanMasuk(
   return tautan.toString();
 }
 
-// Token unik dicari sebelum accountId diketahui. `tujuan` harus sudah lewat tujuanMasuk.
+// Token unik dicari sebelum accountId diketahui. Tujuan dinormalkan di sini, bukan oleh pemanggil.
 export async function akunDariTautan(token: string, tujuan = "/", sekarang = new Date()): Promise<string | null> {
   const baris = await getDb().model.LoginToken.findOne({
     attributes: ["accountId"],
-    where: { tokenHash: hashToken(token, tujuan), berlakuSampai: { [Op.gt]: sekarang } },
+    where: { tokenHash: hashToken(token, tujuanMasuk(tujuan)), berlakuSampai: { [Op.gt]: sekarang } },
+  });
+  return baris?.getDataValue("accountId") ?? null;
+}
+
+/**
+ * Pemilik tautan tanpa memeriksa masa berlaku. Hanya untuk mengarahkan pengguna yang sesinya
+ * masih berlaku ke tujuan tautan lama miliknya sendiri; tidak pernah dipakai untuk membuat sesi.
+ */
+export async function pemilikTautan(token: string, tujuan = "/"): Promise<string | null> {
+  const baris = await getDb().model.LoginToken.findOne({
+    attributes: ["accountId"],
+    where: { tokenHash: hashToken(token, tujuanMasuk(tujuan)) },
   });
   return baris?.getDataValue("accountId") ?? null;
 }

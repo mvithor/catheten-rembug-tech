@@ -7,7 +7,7 @@ const model = { LoginToken: { findOne: vi.fn() }, Account: { findOne: vi.fn() } 
 const kueriAkun = vi.fn(() => ({ token }));
 vi.mock("@/lib/db", () => ({ getDb: () => ({ model }), kueriAkun }));
 
-const { akunDariTautan, buatTautanMasuk, cobaKodeDemo, masukDenganKodeDemo, tujuanMasuk } = await import("./masuk");
+const { akunDariTautan, buatTautanMasuk, cobaKodeDemo, masukDenganKodeDemo, pemilikTautan, tujuanMasuk } = await import("./masuk");
 
 const sekarang = new Date("2026-12-05T10:00:00+07:00");
 const hex = (teks: string) => createHash("sha256").update(teks).digest("hex");
@@ -57,6 +57,23 @@ describe("tautan masuk", () => {
     await akunDariTautan(mentah, "/cek", sekarang);
     const dicari = model.LoginToken.findOne.mock.calls.map(([q]) => q.where.tokenHash);
     expect(dicari).toEqual([tokenHash, hex(`${mentah}\n/cek`)]);
+  });
+
+  it("akunDariTautan menormalkan tujuan sendiri", async () => {
+    const id = "30000000-0000-4000-8000-000000000000";
+    model.LoginToken.findOne.mockResolvedValue(null);
+    await akunDariTautan("abc", `/PESANAN/${id}`, sekarang);
+    await akunDariTautan("abc", "https://jahat.example/", sekarang);
+    const dicari = model.LoginToken.findOne.mock.calls.map(([q]) => q.where.tokenHash);
+    expect(dicari).toEqual([hex(`abc\n/pesanan/${id}`), hex("abc")]);
+  });
+
+  it("pemilikTautan mencari lewat hash bertujuan tanpa batas waktu", async () => {
+    model.LoginToken.findOne.mockResolvedValueOnce(baris("akun-a")).mockResolvedValueOnce(null);
+    expect(await pemilikTautan("abc", "/cek")).toBe("akun-a");
+    expect(model.LoginToken.findOne.mock.calls[0][0].where).toEqual({ tokenHash: hex("abc\n/cek") });
+    expect(await pemilikTautan("abc", "//jahat.example")).toBeNull();
+    expect(model.LoginToken.findOne.mock.calls[1][0].where).toEqual({ tokenHash: hex("abc") });
   });
 
   it("tujuan di luar daftar diabaikan dan tautan memakai /", async () => {

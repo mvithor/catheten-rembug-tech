@@ -21,7 +21,10 @@ export function proxy(permintaan: NextRequest) {
     // Tujuan diteruskan apa adanya; route tautan yang memeriksanya.
     const ke = searchParams.get("ke");
     if (ke) tautan.searchParams.set("ke", ke);
-    return NextResponse.redirect(tautan);
+    const balasan = NextResponse.redirect(tautan);
+    balasan.headers.set("Cache-Control", "no-store");
+    balasan.headers.set("Referrer-Policy", "no-referrer");
+    return balasan;
   }
 
   if (pathname === "/" && permintaan.method === "GET" && !sesiPermintaan(permintaan)) {
