@@ -16,6 +16,7 @@ import {
 import { useData } from "@/hooks/use-data";
 import { formatUang } from "@/lib/format";
 import { ambilMenu } from "@/lib/ui/data/usaha";
+import { DialogMenu } from "./dialog-menu";
 
 function StatusMenu({ aktif }: { aktif: boolean }) {
   if (aktif) {
@@ -50,22 +51,19 @@ export function MenuView() {
             AI hanya menerima menu di daftar ini. Menu lain ditandai Perlu dicek.
           </p>
         </div>
-        {/* TODO(FE-5): sambungkan ke dialog tambah menu saat POST /api/web/menu tersedia. */}
-        <Button
-          type="button"
-          disabled
-          className="hidden h-10 shrink-0 gap-2 bg-muted px-4 font-semibold text-tinta-500 disabled:pointer-events-auto disabled:cursor-not-allowed disabled:opacity-100 md:inline-flex"
-        >
-          <Plus className="size-4" aria-hidden="true" strokeWidth={1.75} />
-          <span>Tambah menu</span>
-          <span className="rounded-sm bg-card px-1.5 py-0.5 text-xs font-semibold text-tinta-500">
-            Segera
-          </span>
-        </Button>
+        <DialogMenu
+          onTersimpan={muatUlang}
+          pemicu={
+            <Button type="button" className="hidden h-10 shrink-0 gap-2 px-4 font-semibold md:inline-flex">
+              <Plus className="size-4" aria-hidden="true" strokeWidth={1.75} />
+              Tambah menu
+            </Button>
+          }
+        />
       </div>
 
       {galat ? (
-        <ErrorState message={galat.message} onRetry={muatUlang} />
+        <ErrorState message={`Daftar menu belum bisa dimuat. ${galat.message}`} onRetry={muatUlang} />
       ) : memuat || !data ? (
         <LoadingState message="Memuat daftar menu…" />
       ) : daftarMenu.length === 0 ? (
@@ -73,18 +71,15 @@ export function MenuView() {
           title="Belum ada menu"
           description="Tambahkan daftar menu dan sebutan pelanggan supaya pesanan dari chat terbaca tepat."
           action={
-            /* TODO(FE-5): sambungkan ke dialog tambah menu saat POST /api/web/menu tersedia. */
-            <Button
-              type="button"
-              disabled
-              className="h-touch gap-2 bg-muted px-4 font-semibold text-tinta-500 disabled:pointer-events-auto disabled:cursor-not-allowed disabled:opacity-100 md:h-9"
-            >
-              <Plus className="size-4" aria-hidden="true" strokeWidth={1.75} />
-              <span>Tambah menu</span>
-              <span className="rounded-sm bg-card px-1.5 py-0.5 text-xs font-semibold text-tinta-500">
-                Segera
-              </span>
-            </Button>
+            <DialogMenu
+              onTersimpan={muatUlang}
+              pemicu={
+                <Button type="button" className="h-touch gap-2 px-4 font-semibold md:hidden">
+                  <Plus className="size-4" aria-hidden="true" strokeWidth={1.75} />
+                  Tambah menu
+                </Button>
+              }
+            />
           }
         />
       ) : (
@@ -137,33 +132,29 @@ export function MenuView() {
                       <StatusMenu aktif={menu.aktif} />
                     </TableCell>
                     <TableCell className="px-3 py-3.5 text-right align-middle">
-                      {/* TODO(FE-5): sambungkan ke dialog ubah menu saat PATCH /api/web/menu/:id tersedia. */}
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        disabled
-                        className="h-8 gap-1.5 text-tinta-500 disabled:pointer-events-auto disabled:cursor-not-allowed disabled:opacity-100"
-                      >
-                        <Pencil className="size-3.5" aria-hidden="true" strokeWidth={1.75} />
-                        <span>Ubah</span>
-                        <span className="rounded-sm bg-muted px-1.5 py-0.5 text-xs font-semibold text-tinta-500">
-                          Segera
-                        </span>
-                      </Button>
+                      <DialogMenu
+                        menu={menu}
+                        onTersimpan={muatUlang}
+                        pemicu={
+                          <Button type="button" variant="ghost" size="sm" aria-label={`Ubah ${menu.nama}`} className="h-8 gap-1.5 font-semibold">
+                            <Pencil className="size-3.5" aria-hidden="true" strokeWidth={1.75} />
+                            Ubah
+                          </Button>
+                        }
+                      />
                     </TableCell>
                   </TableRow>
                 ))}
               </TableBody>
             </Table>
             <p className="mt-4 text-caption text-tinta-700">
-              Sebutan bertambah saat pemilik membetulkan bacaan AI, supaya pesanan berikutnya terbaca benar.
+              Sebutan dipakai AI untuk mengenali menu di chat. Tambah atau hapus lewat tombol Ubah.
             </p>
           </div>
 
           <div className="space-y-4 md:hidden">
             <p className="text-caption text-tinta-700">
-              Sebutan di bawah tiap menu bertambah saat pemilik membetulkan bacaan AI.
+              Sebutan di bawah tiap menu dipakai AI untuk mengenali menu di chat.
             </p>
             <ul className="space-y-4">
               {daftarMenu.map((menu) => (
@@ -175,17 +166,21 @@ export function MenuView() {
                         <p className="mt-0.5 text-caption text-tinta-500">{menu.isi}</p>
                       )}
                     </div>
-                    {/* TODO(FE-5): sambungkan ke dialog ubah menu saat PATCH /api/web/menu/:id tersedia. */}
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      disabled
-                      className="h-11 shrink-0 gap-1 rounded-lg bg-muted px-2.5 text-xs font-semibold text-tinta-500 disabled:pointer-events-auto disabled:cursor-not-allowed disabled:opacity-100"
-                    >
-                      <Pencil className="size-3.5" aria-hidden="true" strokeWidth={1.75} />
-                      <span>Ubah</span>
-                      <span>· Segera</span>
-                    </Button>
+                    <DialogMenu
+                      menu={menu}
+                      onTersimpan={muatUlang}
+                      pemicu={
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          aria-label={`Ubah ${menu.nama}`}
+                          className="h-11 shrink-0 gap-1 rounded-lg bg-muted px-3 text-xs font-semibold"
+                        >
+                          <Pencil className="size-3.5" aria-hidden="true" strokeWidth={1.75} />
+                          Ubah
+                        </Button>
+                      }
+                    />
                   </div>
                   <div className="mt-2 flex flex-wrap items-center gap-2">
                     <p className="text-foreground">
@@ -209,18 +204,15 @@ export function MenuView() {
                 </li>
               ))}
             </ul>
-            {/* TODO(FE-5): sambungkan ke dialog tambah menu saat POST /api/web/menu tersedia. */}
-            <Button
-              type="button"
-              disabled
-              className="h-touch w-full gap-2 rounded-xl bg-santan-50 font-semibold text-tinta-500 disabled:pointer-events-auto disabled:cursor-not-allowed disabled:opacity-100"
-            >
-              <Plus className="size-4" aria-hidden="true" strokeWidth={1.75} />
-              <span>Tambah menu</span>
-              <span className="rounded-sm bg-muted px-1.5 py-0.5 text-xs font-semibold text-tinta-500">
-                Segera
-              </span>
-            </Button>
+            <DialogMenu
+              onTersimpan={muatUlang}
+              pemicu={
+                <Button type="button" className="h-touch w-full gap-2 rounded-xl font-semibold">
+                  <Plus className="size-4" aria-hidden="true" strokeWidth={1.75} />
+                  Tambah menu
+                </Button>
+              }
+            />
           </div>
         </>
       )}

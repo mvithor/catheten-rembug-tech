@@ -42,6 +42,7 @@ import {
   type FilterStatusPelanggan,
   type KolomUrutPelanggan,
 } from "@/lib/ui/data/usaha";
+import { DialogUbahPelanggan } from "./dialog-ubah-pelanggan";
 
 const PILIHAN_PER_HALAMAN = [10, 20, 50] as const;
 
@@ -187,7 +188,7 @@ export function PelangganView() {
       </div>
 
       {galat ? (
-        <ErrorState message={galat.message} onRetry={muatUlang} />
+        <ErrorState message={`Daftar pelanggan belum bisa dimuat. ${galat.message}`} onRetry={muatUlang} />
       ) : memuat || !data ? (
         <LoadingState message="Memuat daftar pelanggan…" />
       ) : terolah.length === 0 ? (
@@ -286,20 +287,22 @@ export function PelangganView() {
                       )}
                     </TableCell>
                     <TableCell className="px-3 py-3 text-right">
-                      {/* TODO(FE-5): sambungkan ke formulir ubah pelanggan saat PATCH /api/web/pelanggan/:id tersedia. */}
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        disabled
-                        className="h-8 gap-1.5 text-tinta-500 disabled:pointer-events-auto disabled:cursor-not-allowed disabled:opacity-100"
-                      >
-                        <Pencil className="size-3.5" aria-hidden="true" strokeWidth={1.75} />
-                        <span>Ubah</span>
-                        <span className="rounded-sm bg-muted px-1.5 py-0.5 text-xs font-semibold text-tinta-500">
-                          Segera
-                        </span>
-                      </Button>
+                      <DialogUbahPelanggan
+                        pelanggan={pelanggan}
+                        onTersimpan={muatUlang}
+                        pemicu={
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            aria-label={`Ubah ${pelanggan.nama}`}
+                            className="h-8 gap-1.5 font-semibold"
+                          >
+                            <Pencil className="size-3.5" aria-hidden="true" strokeWidth={1.75} />
+                            Ubah
+                          </Button>
+                        }
+                      />
                     </TableCell>
                   </TableRow>
                 ))}
@@ -401,17 +404,21 @@ export function PelangganView() {
                     <p className="min-w-0 truncate text-caption text-tinta-500">
                       {pelanggan.pesanan} pesanan · {pelanggan.alamat ?? formatUang(pelanggan.nilai)}
                     </p>
-                    {/* TODO(FE-5): sambungkan ke formulir ubah pelanggan saat PATCH /api/web/pelanggan/:id tersedia. */}
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      disabled
-                      className="h-11 shrink-0 gap-1 rounded-lg bg-muted px-2.5 text-xs font-semibold text-tinta-500 disabled:pointer-events-auto disabled:cursor-not-allowed disabled:opacity-100"
-                    >
-                      <Pencil className="size-3.5" aria-hidden="true" strokeWidth={1.75} />
-                      <span>Ubah</span>
-                      <span>· Segera</span>
-                    </Button>
+                    <DialogUbahPelanggan
+                      pelanggan={pelanggan}
+                      onTersimpan={muatUlang}
+                      pemicu={
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          aria-label={`Ubah ${pelanggan.nama}`}
+                          className="h-11 shrink-0 gap-1 rounded-lg bg-muted px-3 text-xs font-semibold"
+                        >
+                          <Pencil className="size-3.5" aria-hidden="true" strokeWidth={1.75} />
+                          Ubah
+                        </Button>
+                      }
+                    />
                   </div>
                 </li>
               ))}

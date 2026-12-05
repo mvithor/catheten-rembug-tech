@@ -1,16 +1,21 @@
+import type { ZodType } from "zod";
 import {
   DaftarMenuSchema,
   DaftarPelangganSchema,
+  MenuSchema,
+  PelangganSchema,
   PengaturanSchema,
   type DaftarMenu,
   type DaftarPelanggan,
+  type Menu,
   type Pelanggan,
   type Pengaturan,
   type QueryPelanggan,
+  type SimpanMenu,
+  type UbahPelanggan,
+  type UbahPengaturan,
 } from "@/lib/kontrak";
-import menuMock from "@/mock/menu.json";
-import pelangganMock from "@/mock/pelanggan.json";
-import pengaturanMock from "@/mock/pengaturan.json";
+import { apiWeb, ApiWebError } from "../api";
 
 export type FilterStatusPelanggan = "semua" | "belum_lunas";
 export type KolomUrutPelanggan = "nama" | "nilai" | "belumLunas";
@@ -20,34 +25,44 @@ type OpsiAmbil = {
   signal?: AbortSignal;
 };
 
-// TODO(API): ganti pembacaan mock dengan apiWeb setelah rute /api/web tersedia.
+/** Balasan di luar kontrak menjadi kalimat biasa, bukan rincian zod di layar. */
+export function bacaBalasan<T>(skema: ZodType<T>, muatan: unknown): T {
+  const hasil = skema.safeParse(muatan);
+  if (hasil.success) return hasil.data;
+  throw new ApiWebError("Balasan server tidak bisa dibaca.", 502);
+}
+
 export async function ambilPelanggan(
-  query: QueryPelanggan = {},
+  { cari }: QueryPelanggan = {},
   { signal }: OpsiAmbil = {},
 ): Promise<DaftarPelanggan> {
-  signal?.throwIfAborted();
-  const data = DaftarPelangganSchema.parse(pelangganMock);
-  const kataKunci = query.cari?.trim().toLowerCase();
-  if (!kataKunci) return data;
+  const jalur = cari ? `pelanggan?${new URLSearchParams({ cari })}` : "pelanggan";
+  return bacaBalasan(DaftarPelangganSchema, await apiWeb(jalur, { signal }));
+}
 
-  return {
-    baris: data.baris.filter((pelanggan) => {
-      const cocokNama = pelanggan.nama.toLowerCase().includes(kataKunci);
-      const cocokAlamat = pelanggan.alamat?.toLowerCase().includes(kataKunci) ?? false;
-      const cocokTelepon = pelanggan.telepon?.toLowerCase().includes(kataKunci) ?? false;
-      return cocokNama || cocokAlamat || cocokTelepon;
-    }),
-  };
+export async function ubahPelanggan(id: string, isi: UbahPelanggan): Promise<Pelanggan> {
+  const jalur = `pelanggan/${encodeURIComponent(id)}`;
+  return bacaBalasan(PelangganSchema, await apiWeb(jalur, { metode: "PATCH", isi }));
 }
 
 export async function ambilMenu({ signal }: OpsiAmbil = {}): Promise<DaftarMenu> {
-  signal?.throwIfAborted();
-  return DaftarMenuSchema.parse(menuMock);
+  return bacaBalasan(DaftarMenuSchema, await apiWeb("menu", { signal }));
+}
+
+export async function tambahMenu(isi: SimpanMenu): Promise<Menu> {
+  return bacaBalasan(MenuSchema, await apiWeb("menu", { metode: "POST", isi }));
+}
+
+export async function ubahMenu(id: string, isi: SimpanMenu): Promise<Menu> {
+  return bacaBalasan(MenuSchema, await apiWeb(`menu/${encodeURIComponent(id)}`, { metode: "PATCH", isi }));
 }
 
 export async function ambilPengaturan({ signal }: OpsiAmbil = {}): Promise<Pengaturan> {
-  signal?.throwIfAborted();
-  return PengaturanSchema.parse(pengaturanMock);
+  return bacaBalasan(PengaturanSchema, await apiWeb("pengaturan", { signal }));
+}
+
+export async function ubahPengaturan(isi: UbahPengaturan): Promise<Pengaturan> {
+  return bacaBalasan(PengaturanSchema, await apiWeb("pengaturan", { metode: "PATCH", isi }));
 }
 
 export function hitungRingkasanPelanggan(baris: readonly Pelanggan[]) {

@@ -3,11 +3,9 @@
 import { useCallback, useEffect } from "react";
 import { ErrorState, LoadingState } from "@/components/dashboard/states";
 import { TombolKeluar } from "@/components/dashboard/tombol-keluar";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { useData } from "@/hooks/use-data";
 import { ambilPengaturan } from "@/lib/ui/data/usaha";
+import { FormProfil } from "./form-profil";
 
 export function PengaturanView() {
   const pemuat = useCallback((signal: AbortSignal) => ambilPengaturan({ signal }), []);
@@ -29,7 +27,7 @@ export function PengaturanView() {
       </div>
 
       {galat ? (
-        <ErrorState message={galat.message} onRetry={muatUlang} />
+        <ErrorState message={`Pengaturan belum bisa dimuat. ${galat.message}`} onRetry={muatUlang} />
       ) : memuat || !data ? (
         <LoadingState message="Memuat pengaturan usaha…" />
       ) : (
@@ -55,17 +53,18 @@ export function PengaturanView() {
                 <span className="font-bold text-foreground">
                   {data.sambungan.whatsapp ? "Tersambung" : "Belum tersambung"}
                 </span>
-                <span className="text-caption text-tinta-700">
-                  {data.sambungan.whatsapp
-                    ? "Siap menerima terusan pesanan"
-                    : "Periksa sambungan WhatsApp akun"}
-                </span>
               </div>
 
               <div>
                 <p className="text-caption text-tinta-700">Kontak CATHETEN</p>
                 <p className="mt-0.5 text-lg font-bold text-foreground">[NOMOR CATHETEN]</p>
               </div>
+
+              <p className="text-tinta-700">
+                {data.sambungan.whatsapp
+                  ? "Teruskan chat pesanan ke kontak CATHETEN."
+                  : "WhatsApp belum dipasang di server. Pesanan tetap bisa ditambah lewat menu Tambah."}
+              </p>
 
               <p className="text-tinta-700">
                 Hanya pesan dari nomor pemilik yang dibaca. Pesan dari nomor lain diabaikan dan tidak disimpan.
@@ -81,67 +80,7 @@ export function PengaturanView() {
               <h2 id="judul-profil" className="mb-4 text-section font-bold">
                 Profil usaha
               </h2>
-              <div className="grid gap-4 sm:grid-cols-2">
-                <div className="space-y-1.5">
-                  <Label htmlFor="pengaturan-nama-usaha" className="font-semibold text-foreground">
-                    Nama usaha
-                  </Label>
-                  <Input
-                    id="pengaturan-nama-usaha"
-                    value={data.namaUsaha}
-                    readOnly
-                    className="h-touch rounded-lg border-input bg-card text-base text-foreground md:h-10 md:text-sm"
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="pengaturan-nama-pemilik" className="font-semibold text-foreground">
-                    Nama pemilik
-                  </Label>
-                  <Input
-                    id="pengaturan-nama-pemilik"
-                    value={data.namaPemilik}
-                    readOnly
-                    className="h-touch rounded-lg border-input bg-card text-base text-foreground md:h-10 md:text-sm"
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="pengaturan-nomor-pemilik" className="font-semibold text-foreground">
-                    Nomor WhatsApp pemilik
-                  </Label>
-                  <Input
-                    id="pengaturan-nomor-pemilik"
-                    value="[NOMOR PEMILIK]"
-                    readOnly
-                    className="h-touch rounded-lg border-input bg-card text-base text-foreground md:h-10 md:text-sm"
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="pengaturan-kota" className="font-semibold text-foreground">
-                    Kota
-                  </Label>
-                  <Input
-                    id="pengaturan-kota"
-                    value={data.kota ?? ""}
-                    placeholder="Belum diisi"
-                    readOnly
-                    className="h-touch rounded-lg border-input bg-card text-base text-foreground md:h-10 md:text-sm"
-                  />
-                </div>
-              </div>
-              <p className="mt-3 text-caption text-tinta-700">
-                Nomor WhatsApp pemilik juga menjadi identitas akun.
-              </p>
-              {/* TODO(FE-5): sambungkan ke PATCH /api/web/pengaturan saat pengubahan profil tersedia. */}
-              <Button
-                type="button"
-                disabled
-                className="mt-4 h-touch w-full gap-2 bg-muted px-4 font-semibold text-tinta-500 disabled:pointer-events-auto disabled:cursor-not-allowed disabled:opacity-100 sm:w-auto md:h-10"
-              >
-                <span>Simpan perubahan</span>
-                <span className="rounded-sm bg-card px-1.5 py-0.5 text-xs font-semibold text-tinta-500">
-                  Segera
-                </span>
-              </Button>
+              <FormProfil awal={data} />
             </section>
 
             <section
