@@ -3,6 +3,9 @@
   "namaPemilik": "Bu Sari",
   "kota": "Sleman",
   "demo": true,
+  "akunDemo": true,
+  "nomorCatheten": null,
+  "nomorPemilik": "0800-xxxx-x000",
   "sambungan": {
     "whatsapp": true
   }

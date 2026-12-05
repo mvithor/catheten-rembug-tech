@@ -15,7 +15,7 @@ import { formatTanggal, formatUang } from "@/lib/format";
 import { tanggalJakarta } from "@/lib/periksa/tanggal";
 import { cariAtauBuatPelanggan } from "./pelanggan";
 import { GalatLayanan, kunciPesanan, MAKS_INTEGER, periksaPanjang, ringkasSatu, type DbTulis } from "./pembayaran";
-import { ambilPesananRingkas } from "./pesanan-ringkas";
+import { ambilPesananRingkas, ambilRingkasUntukDetail } from "./pesanan-ringkas";
 
 type Saring = Pick<QueryDaftarPesanan, "status" | "cari" | "hal" | "per">;
 
@@ -95,8 +95,8 @@ export async function detailPesanan(accountId: string, id: string, model?: Model
   const pesanan = await kueri.pesanan.findOne({ where: { id }, attributes: ["kutipan"] });
   if (!pesanan) return null;
 
-  const [[ringkas], riwayat, pembayaran, menu] = await Promise.all([
-    ambilPesananRingkas(accountId, { id }, model),
+  const [ringkas, riwayat, pembayaran, menu] = await Promise.all([
+    ambilRingkasUntukDetail(accountId, id, model),
     kueri.riwayatPesanan.findAll({ where: { orderId: id }, order: [["createdAt", "ASC"]] }),
     kueri.pembayaran.findAll({ where: { orderId: id }, order: [["tanggal", "ASC"], ["createdAt", "ASC"]] }),
     kueri.menu.findAll({ attributes: ["nama", "satuan"] }),

@@ -9,6 +9,7 @@ import { daftarPelanggan, ubahPelanggan } from "./pelanggan";
 import { ambilPengaturan, ubahPengaturan } from "./pengaturan";
 
 const akun = "10000000-0000-4000-8000-000000000000";
+const nomorFiktif = "628000000000";
 const uuid = (awalan: number, nomor: number) => `${awalan}0000000-0000-4000-8000-${String(nomor).padStart(12, "0")}`;
 
 let sequelize: Sequelize;
@@ -44,7 +45,7 @@ function dbUji(banyak: number, ada = true) {
     if (teks.includes('FROM "public"."orders"')) return pesanan();
     if (teks.includes('FROM "public"."customers"')) return teks.includes('"Customer"."id" =') ? ada ? pelanggan()[0] : null : pelanggan();
     if (teks.includes('FROM "public"."menu_items"')) return teks.includes('"MenuItem"."id" =') ? ada ? menu() : null : [menu()];
-    return Account.build({ namaUsaha: "Dapur Bu Sari", namaPemilik: "Bu Sari", kota: "Sleman", demo: true } as never, { raw: true });
+    return Account.build({ namaUsaha: "Dapur Bu Sari", namaPemilik: "Bu Sari", kota: "Sleman", demo: true, nomorWa: nomorFiktif } as never, { raw: true });
   }) as never);
 
   return { model, sql };
@@ -57,7 +58,13 @@ describe("pelanggan", () => {
     expect(sql).toHaveLength(4);
     for (const perintah of sql) expect(perintah).toContain(`'${akun}'`);
     expect(hasil.baris).toHaveLength(banyak);
-    expect(hasil.baris[0]).toMatchObject({ pesanan: 1, nilai: 100000, belumLunas: 60000 });
+    expect(hasil.baris[0]).toMatchObject({ namaLain: ["Langganan 1"], pesanan: 1, nilai: 100000, belumLunas: 60000 });
+  });
+
+  it("mengembalikan nama lain pada baris hasil perubahan", async () => {
+    const { model } = dbUji(1);
+    expect(await ubahPelanggan(akun, uuid(4, 1), { alamat: "Balai" }, model))
+      .toMatchObject({ namaLain: ["Langganan 1"] });
   });
 
   it("mencari lewat nama lain, dan menjawab 404 untuk pelanggan akun lain", async () => {
@@ -89,17 +96,25 @@ describe("menu", () => {
 });
 
 describe("pengaturan", () => {
-  it("memberi profil dan status sambungan tanpa nilai lingkungan", async () => {
+  it("memberi profil, nomor publik, dan status sambungan dengan nomor pemilik tersamar", async () => {
     const { model, sql } = dbUji(1);
     vi.stubEnv("KIRIMDEV_API_KEY", "");
-    expect((await ambilPengaturan(akun, model)).sambungan.whatsapp).toBe(false);
+    vi.stubEnv("CATHETEN_WA_NUMBER", " ");
+    const awal = await ambilPengaturan(akun, model);
+    expect(awal).toMatchObject({
+      akunDemo: true, demo: true, nomorCatheten: null, nomorPemilik: "0800-xxxx-x000", sambungan: { whatsapp: false },
+    });
+    expect(JSON.stringify(awal)).not.toContain(nomorFiktif);
+    vi.stubEnv("CATHETEN_WA_NUMBER", nomorFiktif);
     for (const nama of ["KIRIMDEV_API_KEY", "KIRIMDEV_PHONE_NUMBER_ID", "KIRIMDEV_WEBHOOK_SECRET"]) {
       vi.stubEnv(nama, "rahasia-uji");
     }
     const hasil = PengaturanSchema.parse(
       await ubahPengaturan(akun, { namaUsaha: "Dapur", namaPemilik: "Bu Sari", kota: " " }, model),
     );
-    expect(hasil.sambungan.whatsapp).toBe(true);
+    expect(hasil).toMatchObject({
+      akunDemo: true, nomorCatheten: nomorFiktif, nomorPemilik: "0800-xxxx-x000", sambungan: { whatsapp: true },
+    });
     expect(JSON.stringify(hasil)).not.toContain("rahasia");
     for (const perintah of sql) expect(perintah).toMatch(/SELECT|UPDATE/);
     expect(sql).toHaveLength(3);

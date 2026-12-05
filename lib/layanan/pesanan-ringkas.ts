@@ -2,7 +2,7 @@
 // Dua kueri untuk berapa pun barisnya: pesanan beserta item, lalu satu agregat pembayaran.
 import { col, fn, Op, type Attributes, type Transaction, type WhereOptions } from "sequelize";
 import type { ModelDb, Order, OrderItem } from "@/db/models";
-import type { PesananRingkas } from "@/lib/kontrak";
+import type { PesananDetail, PesananRingkas } from "@/lib/kontrak";
 import { kueriAkun } from "@/lib/db";
 
 export function hitungBayar(total: number, dibayar: number): Pick<PesananRingkas, "dibayar" | "sisa" | "statusBayar"> {
@@ -11,14 +11,37 @@ export function hitungBayar(total: number, dibayar: number): Pick<PesananRingkas
 }
 
 type BarisPesanan = Attributes<Order> & { item?: Attributes<OrderItem>[] };
+type ItemRingkas = PesananRingkas["item"][number];
+
+function ringkasItem({ namaMenu, jumlah, hargaSatuan }: Attributes<OrderItem>): ItemRingkas {
+  return { namaMenu, jumlah, hargaSatuan };
+}
 
 /** Terurut menurut tanggal kirim lalu jam; pesanan tanpa jam di belakang. */
-export async function ambilPesananRingkas(
+export function ambilPesananRingkas(
   accountId: string,
   where: WhereOptions<Attributes<Order>>,
   model?: ModelDb,
   transaction?: Transaction,
 ): Promise<PesananRingkas[]> {
+  return ambilRingkas(accountId, where, ringkasItem, model, transaction);
+}
+
+export async function ambilRingkasUntukDetail(accountId: string, id: string, model?: ModelDb) {
+  const [hasil] = await ambilRingkas(accountId, { id }, (item): PesananDetail["item"][number] => ({
+    ...ringkasItem(item),
+    menuItemId: item.menuItemId ?? null,
+  }), model);
+  return hasil;
+}
+
+async function ambilRingkas<Item extends ItemRingkas>(
+  accountId: string,
+  where: WhereOptions<Attributes<Order>>,
+  pilihItem: (item: Attributes<OrderItem>) => Item,
+  model?: ModelDb,
+  transaction?: Transaction,
+): Promise<(PesananRingkas & { item: Item[] })[]> {
   const kueri = kueriAkun(accountId, model);
   const pesanan = (await kueri.pesanan.findAll({ where, include: [{ association: "item" }], ...(transaction ? { transaction } : {}) }))
     .map((baris) => baris.get({ plain: true }) as BarisPesanan);
@@ -37,7 +60,7 @@ export async function ambilPesananRingkas(
   return pesanan
     .sort((a, b) => urutan(a).localeCompare(urutan(b)) || a.namaTampil.localeCompare(b.namaTampil))
     .map((baris) => {
-      const item = (baris.item ?? []).map(({ namaMenu, jumlah, hargaSatuan }) => ({ namaMenu, jumlah, hargaSatuan }));
+      const item = (baris.item ?? []).map(pilihItem);
       return {
         id: baris.id,
         namaTampil: baris.namaTampil,

@@ -3,6 +3,7 @@
     {
       "id": "40000000-0000-4000-8000-000000000001",
       "nama": "Bu Ningsih",
+      "namaLain": [],
       "alamat": null,
       "telepon": null,
       "pesanan": 1,
@@ -12,6 +13,7 @@
     {
       "id": "40000000-0000-4000-8000-000000000002",
       "nama": "Bu Rina",
+      "namaLain": [],
       "alamat": "Jl. Melati 12",
       "telepon": null,
       "pesanan": 1,
@@ -21,6 +23,7 @@
     {
       "id": "40000000-0000-4000-8000-000000000006",
       "nama": "Bu Sinta",
+      "namaLain": [],
       "alamat": null,
       "telepon": null,
       "pesanan": 1,
@@ -30,6 +33,7 @@
     {
       "id": "40000000-0000-4000-8000-000000000005",
       "nama": "Bu Wulan",
+      "namaLain": [],
       "alamat": null,
       "telepon": null,
       "pesanan": 1,
@@ -39,6 +43,7 @@
     {
       "id": "40000000-0000-4000-8000-000000000004",
       "nama": "Mbak Dewi",
+      "namaLain": [],
       "alamat": null,
       "telepon": null,
       "pesanan": 1,
@@ -48,6 +53,7 @@
     {
       "id": "40000000-0000-4000-8000-000000000007",
       "nama": "Pak Bayu",
+      "namaLain": [],
       "alamat": null,
       "telepon": null,
       "pesanan": 1,
@@ -57,6 +63,7 @@
     {
       "id": "40000000-0000-4000-8000-000000000003",
       "nama": "Pak Darto",
+      "namaLain": [],
       "alamat": "Balai Kelurahan",
       "telepon": null,
       "pesanan": 1,
@@ -66,6 +73,7 @@
     {
       "id": "40000000-0000-4000-8000-000000000008",
       "nama": "Pak Wahyu",
+      "namaLain": [],
       "alamat": "Kantor Desa",
       "telepon": null,
       "pesanan": 1,
