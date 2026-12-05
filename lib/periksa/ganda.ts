@@ -70,7 +70,7 @@ export function cariGanda(masukan: {
       tanggal: draf.data.kirim.tanggal,
       item: draf.data.item.map((i) => ({ menu: i.menu ?? i.teks, jumlah: i.jumlah })),
     };
-    if (mirip(ini, lain)) return teksGanda(lain.nama[0] ?? null, lain.tanggal, lain.item, "menunggu dicek");
+    if (mirip(ini, lain)) return teksGanda(lain.nama.length ? nama : null, lain.tanggal, lain.item, "menunggu dicek");
   }
   return null;
 }

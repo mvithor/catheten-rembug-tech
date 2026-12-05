@@ -48,6 +48,7 @@ const ATURAN_TAMBAHAN = `Ketentuan isian:
 - Tanggal YYYY-MM-DD, jam HH:MM (24 jam, WIB), nominal bilangan bulat rupiah. Pakai kalender di bagian WAKTU SEKARANG. \`frasa_tanggal\` adalah kata asli yang menyebut tanggal.
 - \`cara\`: "diantar" atau "diambil". Kurir pelanggan dianggap "diambil".
 - Pesan teks: \`transkrip\` null.
+- \`box\`, \`dus\`, dan \`porsi\` adalah satuan. Untuk "50 porsi" atau "revisi jadi 35 porsi" tanpa nama menu, isi \`menu\` dan \`teks\` null, isi hanya jumlah dan bukti.
 - \`item.harga_satuan\` adalah harga satu unit yang tertulis di pesan atau nota. Tulis dalam rupiah, misalnya 40rb = 40000, dan sertakan kutipan harga di \`item.bukti_harga\`. Isi null bila harga satuan tidak disebut atau yang terlihat hanya total/DP.
 - Jangan isi \`bayar.kumulatif\`. Program yang menentukan cara menerapkan keterangan pembayaran.
 - Pesan yang menyebut pesanan lengkap seperti "Bu Rina pesan Paket A 25 box Minggu jam 10" tetap memakai intent "pesanan_baru" meski namanya muncul di PESANAN AKTIF. Program yang mencocokkannya. Hanya pakai intent "ubah" ketika pesan meminta perubahan secara langsung.

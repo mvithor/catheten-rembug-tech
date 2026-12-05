@@ -4,7 +4,7 @@ import { formatUang } from "@/lib/format";
 import { bacaAngka } from "./angka";
 import { periksaBatas } from "./batas";
 import { cariGanda, type DrafMenunggu } from "./ganda";
-import { cariMenu, itemSama, terapkanPerubahan, totalItem, totalItemDraf, type MenuAktif } from "./perubahan";
+import { cariMenu, itemSama, sebutanMenu, terapkanPerubahan, totalItem, totalItemDraf, type MenuAktif } from "./perubahan";
 import { cariSasaran, namaDalamBukti, saranSasaran, sasaranPesananLengkap, teksSaranSasaran, type PesananAktif } from "./sasaran";
 import { hariDari, hariDisebut, tanggalJakarta } from "./tanggal";
 
@@ -180,7 +180,7 @@ function periksaIsian(masukan: MasukanPeriksa): HasilPeriksa {
   if (baru || ubah) {
     data.item.forEach((item, i) => {
       // Sebutan asli pelanggan disimpan di `teks`, dipakai saat bertanya.
-      const sebutan = kosongkan(item.teks) ?? kosongkan(item.menu);
+      const sebutan = sebutanMenu({ menu: item.teks, teks: item.menu });
       const cocok = cariMenu(item.menu, menu) ?? cariMenu(item.teks, menu);
       item.menu = cocok?.nama ?? null;
       item.teks = sebutan;
@@ -188,7 +188,7 @@ function periksaIsian(masukan: MasukanPeriksa): HasilPeriksa {
       const merujukLama = ubah && !sebutan;
       if (cocok) lulus(`item.${i}.menu`, "Menu ada di daftar.");
       else if (!merujukLama) {
-        gagal(`item.${i}.menu`, "Menu tidak ada di daftar.");
+        gagal(`item.${i}.menu`, sebutan ? "Menu tidak ada di daftar." : "Menu belum disebut.");
         bertanya(URUTAN.item, sebutan ? `"${sebutan}" itu menu yang mana?` : "Menu yang mana?");
       }
 
@@ -221,6 +221,12 @@ function periksaIsian(masukan: MasukanPeriksa): HasilPeriksa {
       gagal("item", "Pesanan belum disebut.");
       bertanya(URUTAN.item, "Pesan apa dan berapa?");
     }
+    if (baru) data.item.forEach((item, i) => {
+      if ((item.harga_satuan ?? cariMenu(item.menu, menu)?.harga) === 0) {
+        gagal(`item.${i}.menu`, "Harga menu Rp0. Periksa menu dan harganya.");
+        bertanya(URUTAN.item, "Menu yang mana?");
+      }
+    });
   }
 
   // 5. Tanggal tidak lampau dan cocok dengan nama hari.
@@ -307,6 +313,10 @@ function periksaIsian(masukan: MasukanPeriksa): HasilPeriksa {
           gagal(`item.${i}.menu`, "Menu yang diubah belum jelas.");
           bertanya(URUTAN.item, "Menu yang mana?");
         });
+      }
+      if (ubah && data.item.length && terapkanPerubahan(sasaran.item, data.item, menu).some((i) => i.hargaSatuan <= 0)) {
+        gagal("item", "Ada menu berharga Rp0. Periksa menu dan harganya.");
+        bertanya(URUTAN.item, "Menu yang mana?");
       }
     } else {
       pilihanSasaran = calon;

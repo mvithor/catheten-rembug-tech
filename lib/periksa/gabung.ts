@@ -1,6 +1,6 @@
 // Menggabungkan jawaban pemilik (menjawab_draf) ke data draf. Hanya kolom terisi yang menimpa.
 import type { EkstraksiV1 } from "@/lib/kontrak";
-import { cariMenu, samakan, type MenuAktif } from "./perubahan";
+import { cariMenu, samakan, sebutanMenu, type MenuAktif } from "./perubahan";
 import { namaCocok } from "./sasaran";
 
 type Item = EkstraksiV1["item"][number];
@@ -14,7 +14,8 @@ function timpa<T extends object>(lama: T, baru: T): T {
   return hasil;
 }
 
-const namaItem = (item: Item) => [item.menu, item.teks].filter((n): n is string => Boolean(n)).map(samakan);
+const namaItem = (item: Item) => [sebutanMenu(item), sebutanMenu({ menu: item.teks, teks: null })]
+  .filter((n): n is string => Boolean(n)).map(samakan);
 
 function gabungItem(lama: Item[], jawaban: Item[], menu: MenuAktif[]): Item[] {
   const hasil = lama.map((item) => ({ ...item }));
@@ -33,7 +34,7 @@ function gabungItem(lama: Item[], jawaban: Item[], menu: MenuAktif[]): Item[] {
     if (posisi < 0) hasil.push({ ...j });
     else {
       const awal = hasil[posisi];
-      const akhir = timpa(awal, j);
+      const akhir = timpa(awal, nama.length ? j : { ...j, menu: null, teks: null });
       if (j.jumlah !== null) akhir.selisih = null;
       else if (j.selisih !== null && awal.jumlah !== null) {
         akhir.jumlah = awal.jumlah + j.selisih;
@@ -89,17 +90,17 @@ export function jawabanUntukDraf(lama: EkstraksiV1, jawaban: EkstraksiV1, teks: 
   const nama = jawaban.pelanggan.nama;
   const namaLama = lama.pelanggan.nama;
   if (nama && namaLama && !namaCocok(nama, [namaLama])) return false;
-  const berisiPesanan = jawaban.item.some((i) => (i.menu || i.teks) && i.jumlah !== null);
+  const berisiPesanan = jawaban.item.some((i) => sebutanMenu(i) && i.jumlah !== null);
   const pesanLengkap = berisiPesanan && (Boolean(jawaban.kirim.tanggal && (nama || jawaban.kirim.jam || jawaban.kirim.cara || jawaban.bayar.status))
     || /\b(?:pesan|pesanan baru|order)\b/i.test(teks));
   if (pesanLengkap) return false;
-  const koreksi = lama.intent === "pesanan_baru" && /\b(?:bukan|ganti|ubah|koreksi|ralat|seharusnya|harusnya|maksudnya)\b/i.test(teks)
+  const koreksi = lama.intent === "pesanan_baru" && /\b(?:bukan|ganti|ubah|revisi|koreksi|ralat|seharusnya|harusnya|maksudnya|jadi)\b/i.test(teks)
     && (jawaban.item.length > 0 || Boolean(jawaban.kirim.jam || jawaban.kirim.tanggal));
   return (jawaban.intent === lama.intent && jawaban.menjawab_draf)
     || (koreksi && (jawaban.intent === "ubah" || jawaban.intent === "pesanan_baru"));
 }
 
 export function menuKoreksiAmbigu(lama: EkstraksiV1, jawaban: EkstraksiV1) {
-  const tanpaMenu = jawaban.item.some(({ menu, teks, jumlah, selisih }) => !menu && !teks && (jumlah !== null || selisih !== null));
+  const tanpaMenu = jawaban.item.some((i) => !sebutanMenu(i) && (i.jumlah !== null || i.selisih !== null));
   return tanpaMenu && lama.item.length > 1 && lama.item.filter((i) => i.jumlah === null && i.selisih === null).length !== 1;
 }

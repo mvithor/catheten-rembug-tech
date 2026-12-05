@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { ekstraksi, kirim, MENU, SEKARANG } from "@/lib/periksa/contoh";
+import { ekstraksi, item, kirim, MENU, SEKARANG } from "@/lib/periksa/contoh";
 import { ubahDraf } from "./draf";
 
 const { kueri, transaction } = vi.hoisted(() => ({
@@ -38,6 +38,17 @@ beforeEach(() => {
 });
 
 describe("ubah draf dari web", () => {
+  it("mempertahankan harga nota saat jumlah menu yang sama diedit", async () => {
+    kueri.draf.findOne.mockResolvedValue(model({
+      id: "draf-1", status: "menunggu", jenis: "pesanan_baru", orderId: null, createdAt: SEKARANG,
+      pemeriksaan: [], data: ekstraksi({ item: [item({ menu: "Paket A", jumlah: 10, harga_satuan: 40000, bukti_harga: "@40rb" })],
+        bayar: { status: "dp", nominal: 375000, bukti: "DP 375rb" },
+      }),
+    }));
+    await expect(ubahDraf("akun-a", "draf-1", { item: [{ menuItemId: "m1", jumlah: 10 }] }, SEKARANG))
+      .resolves.toMatchObject({ status: "ok", draf: { data: { item: [{ harga_satuan: 40000, jumlah: 10 }] } } });
+  });
+
   it("mengunci draf, memuat menu milik akun, lalu menyimpan isian yang dikoreksi", async () => {
     await expect(ubahDraf("akun-a", "draf-1", {
       namaPelanggan: "Bu Uji", item: [{ menuItemId: "m2", jumlah: 25 }],

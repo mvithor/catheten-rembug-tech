@@ -19,6 +19,20 @@ const nama = (nilai: string) => ({ nama: nilai, bukti: nilai });
 const jumlah = (nilai: number) => item({ menu: "Paket A", jumlah: nilai, bukti: `Paket A ${nilai} box` });
 const minggu = kirim({ tanggal: "2026-12-06", jam: "10:00", frasa_tanggal: "Minggu", bukti: "Minggu jam 10" });
 
+it("menandai satuan di pesanan baru dan menyasar menu tunggal pada revisi jumlah", () => {
+  const baru = periksaUji("Desi mau pesan 50 porsi", ekstraksi({ pelanggan: nama("Desi"),
+    item: [item({ teks: "50 porsi", jumlah: 50, bukti: "50 porsi" })],
+  }));
+  expect(baru.data.item[0]).toMatchObject({ menu: null, teks: null, jumlah: 50 });
+  expect(baru.pemeriksaan).toContainEqual({ kolom: "item.0.menu", lulus: false, pesan: "Menu belum disebut." });
+  expect(teksKartu({ ...baru, jenis: "pesanan_baru", menu: MENU })).toContain("Belum jelas: menu");
+  const ubah = periksaUji("Bu Rina revisi jadi 35 porsi", ekstraksi({ intent: "ubah", pelanggan: nama("Bu Rina"),
+    item: [item({ teks: "35 porsi", jumlah: 35, bukti: "35 porsi" })],
+  }));
+  expect(ubah.orderId).toBe(rina.id);
+  expect(terapkanPerubahan(rina.item, ubah.data.item, MENU)).toEqual([{ ...rina.item[0], jumlah: 35 }]);
+});
+
 it("U1 memilih perubahan untuk nama dan tanggal yang cocok, dan mengganti jumlah", () => {
   const pesan = (nilai: number) => `Rina pesan Paket A ${nilai} box Minggu jam 10`;
   const data = (nilai: number) => ekstraksi({ pelanggan: nama("Rina"), item: [jumlah(nilai)], kirim: minggu });

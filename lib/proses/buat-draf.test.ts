@@ -116,7 +116,10 @@ describe("buat draf WhatsApp", () => {
     expect(aktif.data.item[0].jumlah).toBe(25);
     await kirimJawaban("jamnya ganti 11", ekstraksi({ menjawab_draf: true, kirim: kirim({ jam: "11:00", bukti: "jamnya ganti 11" }) }));
     expect(aktif.data.kirim.jam).toBe("11:00");
-    expect(kirimKartu.mock.calls.map(([, , id]) => id)).toEqual(["lama", "lama"]);
+    await kirimJawaban("revisi jadi 35 porsi", ekstraksi({ intent: "ubah",
+      item: [item({ teks: "35 porsi", jumlah: 35, bukti: "35 porsi" })] }));
+    expect(aktif.data.item).toMatchObject([{ menu: "Snack Box", jumlah: 35 }]);
+    expect(kirimKartu.mock.calls.map(([, , id]) => id)).toEqual(["lama", "lama", "lama"]);
     expect(ekstrak.mock.calls[0][1].drafAktif.pertanyaan).toEqual([]);
     expect(kueri.draf.findOne.mock.calls[0][0].where.nomorWa).toBe(milikUji.nomorWa);
 
@@ -128,7 +131,7 @@ describe("buat draf WhatsApp", () => {
     expect(kueri.draf.create.mock.calls.map(([draf]) => [draf.jenis, draf.data.pelanggan.nama])).toEqual([
       ["pesanan_baru", "Desi"], ["pesanan_baru", "Bu Uji"],
     ]);
-    expect(aktif.data.item[0].jumlah).toBe(25);
+    expect(aktif.data.item[0].jumlah).toBe(35);
   });
 
   it("memeriksa bukti dari semua pesan, menautkan pesan, dan menyimpan ID kartu", async () => {
