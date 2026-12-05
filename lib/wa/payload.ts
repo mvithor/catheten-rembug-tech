@@ -1,0 +1,97 @@
+// Pengurai payload webhook berformat Meta. Jenis lain diabaikan, payload rusak menghasilkan null.
+import { z } from "zod";
+
+export type PesanWa = {
+  from: string;
+  wamid: string;
+  /** Detik epoch. */
+  timestamp: number;
+  tipe: "teks" | "suara" | "foto" | "tombol";
+  /** Teks pesan, caption media, atau id tombol. */
+  isi: string | null;
+  mediaId: string | null;
+  mediaUrl: string | null;
+  mimeType: string | null;
+  diteruskan: boolean;
+  phoneNumberId: string | null;
+};
+
+const teks = z.string().min(1).optional().catch(undefined);
+const Kirim = z.object({ media_url: teks }).optional().catch(undefined);
+const Media = z.object({ id: teks, mime_type: teks, caption: teks }).optional().catch(undefined);
+
+const Pesan = z.object({
+  from: z.string().regex(/^\d+$/),
+  id: z.string().min(1),
+  timestamp: z.union([z.string().regex(/^\d+$/), z.int().positive()]).transform(Number),
+  type: z.string(),
+  text: z.object({ body: z.string() }).optional().catch(undefined),
+  audio: Media,
+  image: Media,
+  interactive: z.object({ button_reply: z.object({ id: z.string().min(1) }) }).optional().catch(undefined),
+  context: z.object({ forwarded: z.boolean().optional(), frequently_forwarded: z.boolean().optional() })
+    .optional().catch(undefined),
+  kirim: Kirim,
+});
+
+const Payload = z.object({
+  entry: z.array(z.object({
+    changes: z.array(z.object({
+      value: z.object({
+        metadata: z.object({ phone_number_id: teks }).optional().catch(undefined),
+        messages: z.array(z.unknown()).min(1),
+        kirim: Kirim,
+      }),
+    })).min(1),
+  })).min(1),
+  kirim: Kirim,
+});
+
+/** Mengambil `entry[0].changes[0].value.messages[0]`. Menerima objek atau string JSON. */
+export function uraiPayload(masukan: unknown): PesanWa | null {
+  let mentah = masukan;
+  if (typeof mentah === "string") {
+    try {
+      mentah = JSON.parse(mentah);
+    } catch {
+      return null;
+    }
+  }
+  const payload = Payload.safeParse(mentah);
+  if (!payload.success) return null;
+  const { value } = payload.data.entry[0].changes[0];
+  const hasil = Pesan.safeParse(value.messages[0]);
+  if (!hasil.success) return null;
+  const p = hasil.data;
+
+  const dasar = {
+    from: p.from,
+    wamid: p.id,
+    timestamp: p.timestamp,
+    mediaId: null,
+    mediaUrl: null,
+    mimeType: null,
+    diteruskan: Boolean(p.context?.forwarded || p.context?.frequently_forwarded),
+    phoneNumberId: value.metadata?.phone_number_id ?? null,
+  };
+
+  if (p.type === "text") {
+    return p.text ? { ...dasar, tipe: "teks", isi: p.text.body } : null;
+  }
+  if (p.type === "interactive") {
+    return p.interactive ? { ...dasar, tipe: "tombol", isi: p.interactive.button_reply.id } : null;
+  }
+  if (p.type !== "audio" && p.type !== "image") return null;
+
+  const media = p[p.type];
+  const mediaUrl = (p.kirim ?? value.kirim ?? payload.data.kirim)?.media_url ?? null;
+  if (!media?.id && !mediaUrl) return null;
+  return {
+    ...dasar,
+    tipe: p.type === "audio" ? "suara" : "foto",
+    isi: media?.caption ?? null,
+    mediaId: media?.id ?? null,
+    mediaUrl,
+    mimeType: media?.mime_type ?? null,
+  };
+}
