@@ -34,7 +34,7 @@ export function cobaKodeDemo(header: Headers, sekarang = Date.now()): number | n
 const sha256 = (teks: string) => createHash("sha256").update(teks).digest();
 
 // Tujuan tautan hanya jalur internal yang dikenal, agar tautan tidak bisa dipakai mengalihkan ke situs lain.
-const POLA_TUJUAN = /^\/(?:(?:cek|pesanan)(?:\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})?)?$/;
+const POLA_TUJUAN = /^\/(?:(?:cek|pesanan)(?:\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})?|penjualan|pelanggan|menu)?$/;
 
 /** Tujuan aman setelah masuk. Nilai di luar daftar diabaikan menjadi "/". */
 export function tujuanMasuk(nilai: string | null | undefined): string {
