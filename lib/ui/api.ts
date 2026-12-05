@@ -7,6 +7,9 @@ type OpsiApiWeb = {
   signal?: AbortSignal;
 };
 
+/** Cadangan 429 bila server (atau proksi) tidak mengirim pesan. */
+export const PESAN_BATAS_PEMAKAIAN = "Batas 60 pesan per jam tercapai. Coba lagi nanti.";
+
 export class ApiWebError extends Error {
   constructor(
     pesan: string,
@@ -133,7 +136,9 @@ async function bacaJson(respons: Response, signal?: AbortSignal): Promise<unknow
     typeof hasil === "object" && hasil !== null ? (hasil as Record<string, unknown>) : {};
   const pesanCadangan = respons.status === 401
     ? "Sesi berakhir. Masuk lagi untuk melanjutkan."
-    : "Permintaan belum berhasil.";
+    : respons.status === 429
+      ? PESAN_BATAS_PEMAKAIAN
+      : "Permintaan belum berhasil.";
 
   throw new ApiWebError(
     typeof bentukGalat.pesan === "string" && bentukGalat.pesan.trim() ? bentukGalat.pesan : pesanCadangan,
