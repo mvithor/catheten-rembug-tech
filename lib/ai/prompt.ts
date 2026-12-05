@@ -2,7 +2,7 @@
 import type { Part } from "@google/genai";
 import kamus from "@/docs/data/kamus.json";
 import { formatTanggal } from "@/lib/format";
-import type { EkstraksiV1 } from "@/lib/kontrak";
+import type { EkstraksiV1, TanyaPesanan } from "@/lib/kontrak";
 import type { MenuAktif } from "@/lib/periksa/perubahan";
 import type { PesananAktif } from "@/lib/periksa/sasaran";
 import { tanggalJakarta } from "@/lib/periksa/tanggal";
@@ -49,7 +49,8 @@ const ATURAN_TAMBAHAN = `Ketentuan isian:
 - Pesan teks: \`transkrip\` null.
 - Intent "ubah": isi hanya nilai BARU yang disebut. Nilai lama yang dipakai untuk menunjuk pesanan (hari atau tanggal lama) jangan diisi ke \`kirim\`. \`pelanggan.nama\` tetap diisi bila disebut.
 - Intent "batal" dan "info_bayar": \`kirim.tanggal\` hanya menunjuk tanggal pesanan yang sudah ada, bila disebut.
-- Bukan pesanan, perubahan, pembatalan, atau info bayar: intent "bukan_pesanan", kolom lain null atau kosong.
+- Bukan pesanan, perubahan, pembatalan, atau info bayar: intent "bukan_pesanan", kolom lain null atau kosong, kecuali pertanyaan pemilik tentang pesanan yang tercatat (lihat "tanya_pesanan"). Pertanyaan umum di luar pesanan usaha ini (pengetahuan umum, kode, jam buka) tetap "bukan_pesanan".
+- Pertanyaan tentang pesanan yang sudah tercatat (isi pesanan, jadwal kirim, sudah bayar atau belum, siapa yang belum bayar): intent "tanya_pesanan". Isi hanya \`tanya\`, jangan menjawab; kolom lain null atau kosong dan \`pertanyaan\` kosong. \`tanya.nama\` nama pelanggan yang disebut. \`tanya.tanggal_dari\` dan \`tanya.tanggal_sampai\` rentang tanggal kirim dari kalender ("kemarin" atau satu hari: keduanya tanggal itu; "minggu ini": Senin sampai Minggu). \`tanya.status_bayar\` hanya bila pertanyaannya menyaring: "belum bayar" atau "belum lunas" = "belum_lunas", "belum DP sama sekali" = "belum_bayar", "sudah lunas" = "lunas". \`tanya.topik\`: "isi", "bayar", atau "jadwal". Intent lain: \`tanya\` null.
 - \`menjawab_draf\` true hanya bila ada DRAF AKTIF dan pesan ini menjawab pertanyaannya. Saat itu \`intent\` sama dengan intent draf dan hanya kolom yang dijawab yang diisi; kolom lain null atau kosong.
 - Menjawab "Pesanan yang mana?": frasa seperti "yang Selasa" menunjuk pesanan LAMA. Untuk draf "ubah", jangan membacanya sebagai tanggal baru: \`kirim.tanggal\` dan \`kirim.frasa_tanggal\` null. Untuk draf "batal" atau "info_bayar", itu tanggal pesanan yang ditunjuk.
 - \`pertanyaan\` paling banyak tiga, urutan: item dan jumlah, tanggal, nama, jam, alamat (bila diantar), pembayaran.`;
@@ -78,11 +79,34 @@ function tulisContoh(c: ContohPrompt): string {
     .join("\n");
 }
 
+/** Contoh pertanyaan pemilik. Terpisah dari contoh-prompt.jsonl yang dijaga sama persis. */
+export const CONTOH_TANYA: { diterima: string; isi: string; tanya: TanyaPesanan }[] = [
+  {
+    diterima: "2026-12-05", isi: "Bu Rina kemarin pesan apa? sudah DP belum?",
+    tanya: { nama: "Bu Rina", tanggal_dari: "2026-12-04", tanggal_sampai: "2026-12-04", status_bayar: null, topik: "isi" },
+  },
+  {
+    diterima: "2026-12-10", isi: "pesanan Sabtu apa saja?",
+    tanya: { nama: null, tanggal_dari: "2026-12-12", tanggal_sampai: "2026-12-12", status_bayar: null, topik: "isi" },
+  },
+  {
+    diterima: "2026-12-05", isi: "siapa yang belum bayar minggu ini?",
+    tanya: { nama: null, tanggal_dari: "2026-11-30", tanggal_sampai: "2026-12-06", status_bayar: "belum_lunas", topik: "bayar" },
+  },
+];
+
+const tulisContohTanya = ({ diterima, isi, tanya }: (typeof CONTOH_TANYA)[number]) => [
+  `Jenis: teks dari pemilik. Diterima: ${namaHari(diterima)} ${diterima}.`,
+  `Pesan: ${isi}`,
+  `Isian: ${JSON.stringify({ intent: "tanya_pesanan", tanya })}`,
+].join("\n");
+
 const INSTRUKSI = [
   INSTRUKSI_TETAP,
   ATURAN_TAMBAHAN,
   `KAMUS (Indonesia dan Jawa):\n${KAMUS_RINGKAS}`,
   `CONTOH (diringkas; keluaranmu tetap lengkap sesuai skema, termasuk \`bukti\`; menu contoh tidak berlaku, pakai daftar MENU):\n\n${CONTOH_PROMPT.map(tulisContoh).join("\n\n")}`,
+  `CONTOH PERTANYAAN PEMILIK (kolom lain null atau kosong):\n\n${CONTOH_TANYA.map(tulisContohTanya).join("\n\n")}`,
 ].join("\n\n");
 
 // "<" di-escape agar data tidak bisa meniru penanda.
@@ -92,11 +116,14 @@ function tulisWaktu(sekarang: Date): string {
   const hariIni = tanggalJakarta(sekarang);
   // WIB selalu UTC+7.
   const jam = new Date(sekarang.getTime() + 7 * 3_600_000).toISOString().slice(11, 16);
-  const kalender = Array.from({ length: 14 }, (_, i) => {
-    const tanggal = new Date(Date.parse(`${hariIni}T00:00:00Z`) + i * 86_400_000).toISOString().slice(0, 10);
+  const hari = (geser: number) => {
+    const tanggal = new Date(Date.parse(`${hariIni}T00:00:00Z`) + geser * 86_400_000).toISOString().slice(0, 10);
     return `${tanggal} ${namaHari(tanggal)}`;
-  });
-  return `WAKTU SEKARANG: ${namaHari(hariIni)} ${hariIni}, jam ${jam} WIB\nKalender: ${kalender.join("; ")}`;
+  };
+  const kalender = Array.from({ length: 14 }, (_, i) => hari(i));
+  // Hari lampau hanya untuk pertanyaan pemilik ("kemarin", "minggu ini").
+  const lalu = Array.from({ length: 7 }, (_, i) => hari(i - 7));
+  return `WAKTU SEKARANG: ${namaHari(hariIni)} ${hariIni}, jam ${jam} WIB\nKalender: ${kalender.join("; ")}\nKalender lalu: ${lalu.join("; ")}`;
 }
 
 function tulisKonteks({ sekarang, menu, pesananAktif, drafAktif }: KonteksAI): string {
