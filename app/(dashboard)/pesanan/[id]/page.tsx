@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
-import { UpcomingPage } from "@/components/dashboard/states";
+import { DetailPesanan } from "@/components/pesanan/detail-pesanan";
 
 export const metadata: Metadata = { title: "Detail pesanan" };
 
-export default function Page() {
-  return <UpcomingPage title="Detail pesanan" description="Rincian pesanan belum tersedia." />;
+export default async function Page({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  return <DetailPesanan id={id} />;
 }
