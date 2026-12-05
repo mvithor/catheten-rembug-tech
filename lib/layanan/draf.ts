@@ -10,6 +10,8 @@ import {
 import { ambilPesananRingkas } from "./pesanan-ringkas";
 import { teksTanyaPelanggan } from "./teks-tanya";
 
+const BUKTI_TIDAK_ADA = "Isian ini tidak ditemukan di pesan.";
+
 type BarisDraf = Attributes<Draft> & { pesan?: Attributes<InboxMessage>[] };
 
 // Saran jam tidak disimpan. Diturunkan lagi lewat pemeriksa agar aturannya satu.
@@ -173,9 +175,15 @@ export async function ubahDraf(accountId: string, draftId: string, isi: UbahDraf
       [cek.data.kirim.cara, "kirim.cara"],
       [cek.data.kirim.alamat, "kirim.alamat"],
     ] as const;
+    // Teks pesan tidak berubah antar-PATCH, jadi bukti hanya bisa hilang karena ubah manual
+    // (bukti dikosongkan). Kegagalan bukti hanya dipertahankan bila sudah ada sebelum PATCH ini.
+    const gagalBuktiLama = new Set(lama.pemeriksaan
+      .filter(({ lulus, pesan }) => !lulus && pesan === BUKTI_TIDAK_ADA)
+      .map(({ kolom }) => kolom));
     const pemeriksaan = cek.pemeriksaan.filter(({ kolom, pesan }) => {
       if (kolom === "sasaran") return false;
-      if (pesan !== "Isian ini tidak ditemukan di pesan.") return true;
+      if (pesan !== BUKTI_TIDAK_ADA) return true;
+      if (!gagalBuktiLama.has(kolom)) return false;
       if (kolom === "kirim" && kirimManual.every(([nilai, kunci]) => nilai === null || ubah.manual(kunci))) return false;
       return !ubah.manual(kolom) && !(kolom === "bayar" && (ubah.manual("bayar.status") || ubah.manual("bayar.nominal")));
     });
