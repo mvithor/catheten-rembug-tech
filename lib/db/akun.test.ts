@@ -92,6 +92,18 @@ describe("pembantu kueri per akun", () => {
     });
   });
 
+  it("memuat relasi tanpa include bersarang melalui validasi Sequelize", async () => {
+    const sequelize = new Sequelize(opsiKoneksi("postgresql://fixture@invalid.example/contoh"));
+    try {
+      const { Order } = siapkanModel(sequelize);
+      const pilih = vi.spyOn(sequelize.getQueryInterface(), "select").mockResolvedValue([]);
+      await expect(tabelAkun(Order, "akun-a").findAll({ include: [{ association: "item" }] })).resolves.toEqual([]);
+      expect(pilih).toHaveBeenCalledTimes(1);
+    } finally {
+      await sequelize.close();
+    }
+  });
+
   it("mengabaikan nomor dengan format yang tidak terdaftar tanpa kueri", async () => {
     const sequelize = new Sequelize(opsiKoneksi("postgresql://fixture@invalid.example/contoh"));
     try {

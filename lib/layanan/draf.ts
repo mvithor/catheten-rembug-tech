@@ -27,7 +27,7 @@ export function hitungDrafMenunggu(accountId: string, model?: ModelDb): Promise<
 export async function daftarDraf(accountId: string, model?: ModelDb): Promise<Draf[]> {
   const draf = (await kueriAkun(accountId, model).draf.findAll({
     where: { status: "menunggu" },
-    include: [{ association: "pesan", include: [] }], // lihat catatan di pesanan-ringkas.ts
+    include: [{ association: "pesan" }],
     order: [["createdAt", "ASC"]],
   })).map((baris) => baris.get({ plain: true }) as BarisDraf);
 

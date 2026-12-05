@@ -23,8 +23,8 @@ export async function ambilSasaranDraf(kueri: Kueri, sekarang: Date, transaction
   const baris = await kueri.pesanan.findAll({
     where: { status: "aktif", tanggalKirim: { [Op.gte]: tanggalJakarta(sekarang) } },
     include: [
-      { association: "item", attributes: ["id", "namaMenu", "jumlah", "hargaSatuan"], include: [] },
-      { association: "pelanggan", attributes: ["id", "nama", "namaLain"], include: [] },
+      { association: "item", attributes: ["id", "namaMenu", "jumlah", "hargaSatuan"] },
+      { association: "pelanggan", attributes: ["id", "nama", "namaLain"] },
     ],
     transaction,
   });

@@ -19,8 +19,7 @@ export async function ambilPesananRingkas(
   model?: ModelDb,
 ): Promise<PesananRingkas[]> {
   const kueri = kueriAkun(accountId, model);
-  // `include: []` wajib: pembantu akun mengirim `include: undefined`, yang ditolak Sequelize.
-  const pesanan = (await kueri.pesanan.findAll({ where, include: [{ association: "item", include: [] }] }))
+  const pesanan = (await kueri.pesanan.findAll({ where, include: [{ association: "item" }] }))
     .map((baris) => baris.get({ plain: true }) as BarisPesanan);
   if (!pesanan.length) return [];
 
