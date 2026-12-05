@@ -1,11 +1,12 @@
 // Teks bot (Spek 04). Kalimat yang dikunci spek tidak diubah.
 import { formatJam, formatTanggal, formatUang } from "@/lib/format";
-import type { Draf, EkstraksiV1, JenisDraf, PesananRingkas } from "@/lib/kontrak";
+import { jenisDrafUsaha, type Draf, type EkstraksiV1, type JenisDraf, type JenisDrafUsaha, type PesananRingkas } from "@/lib/kontrak";
 import { totalItemDraf, type ItemPesanan, type MenuAktif } from "@/lib/periksa/perubahan";
 import { saranJam, type HasilPeriksa } from "@/lib/periksa/periksa";
 import { ringkasSasaran, teksSaranSasaran, type PesananAktif } from "@/lib/periksa/sasaran";
 import { tanyaSebelumSetujui } from "@/lib/periksa/batas";
 import { ringkasPerubahanDraf, tulisanPerubahan } from "@/lib/ui/data/perubahan-draf";
+import { BATAS_KARTU_WA, teksKartuDataUsaha } from "./teks-data-usaha";
 
 export const TEKS_TOLAK = "Draf dibuang. Tidak ada yang disimpan.";
 export const TEKS_BUKAN_PESANAN =
@@ -30,8 +31,8 @@ export const teksPesananSudahTersimpan = (masukan: { nama: string | null; jam: s
   `Pesanan ${masukan.nama ?? "ini"} sudah tersimpan pukul ${formatJam(masukan.jam)}. Untuk mengubah atau membatalkan, buka: ${masukan.tautan}`;
 export const teksUbahSudahTersimpan = (tautan: string) => `Pesanan sudah tersimpan. Ubah lewat tautan ini: ${tautan}`;
 
-const BATAS_KARTU = 1024;
-const JUDUL: Record<JenisDraf, string> = {
+const BATAS_KARTU = BATAS_KARTU_WA;
+const JUDUL: Record<Exclude<JenisDraf, JenisDrafUsaha>, string> = {
   pesanan_baru: "Pesanan baru",
   ubah: "Perubahan pesanan",
   batal: "Batalkan pesanan",
@@ -119,12 +120,13 @@ function nilaiBayar({ status, nominal }: EkstraksiV1["bayar"]): string {
 /** Kartu draf, paling panjang 1024 karakter. `sasaran` diisi untuk ubah, batal, dan info bayar. */
 export function teksKartu(masukan: {
   jenis: JenisDraf;
-  data: EkstraksiV1;
+  data: Draf["data"];
   pemeriksaan: Draf["pemeriksaan"];
   sasaran?: PesananAktif | null;
   menu?: MenuAktif[];
 }): string {
   const { jenis, pemeriksaan, sasaran, menu } = masukan;
+  if (jenisDrafUsaha(jenis)) return teksKartuDataUsaha(masukan.data, pemeriksaan);
   // Alamat dan menu yang gagal batas tidak dicetak, begitu pula kutipannya.
   const gagalBatas = new Set(pemeriksaan.filter((p) => p.kolom !== "pelanggan.nama" && tanyaSebelumSetujui([p]))
     .map((p) => p.kolom));

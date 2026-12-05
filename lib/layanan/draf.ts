@@ -2,6 +2,7 @@
 import { Op, type Attributes } from "sequelize";
 import type { Draft, InboxMessage, ModelDb } from "@/db/models";
 import type { Draf, UbahDraf } from "@/lib/kontrak";
+import { jenisDrafUsaha } from "@/lib/kontrak";
 import { getDb, kueriAkun } from "@/lib/db";
 import { cariMenu, periksa, terapkanPerubahan, totalItem, type MenuAktif, type PesananAktif } from "@/lib/periksa";
 import { hargaPesanSah } from "@/lib/periksa/angka";
@@ -27,7 +28,7 @@ export function hitungDrafMenunggu(accountId: string, model?: ModelDb): Promise<
   return kueriAkun(accountId, model).draf.count({ where: { status: "menunggu" } });
 }
 
-function bentukDraf(baris: BarisDraf, sasaran: Draf["sasaran"], menu: MenuAktif[], saran = saranDraf(baris.data)): Draf {
+function bentukDraf(baris: BarisDraf, sasaran: Draf["sasaran"], menu: MenuAktif[], saran?: Draf["saran"]): Draf {
   const pesan = (baris.pesan ?? [])
     .filter(({ tipe }) => tipe !== "tombol")
     .sort((a, b) => a.diterimaPada.getTime() - b.diterimaPada.getTime());
@@ -42,7 +43,7 @@ function bentukDraf(baris: BarisDraf, sasaran: Draf["sasaran"], menu: MenuAktif[
     data: baris.data,
     pemeriksaan: baris.pemeriksaan,
     pertanyaan: baris.pertanyaan.slice(0, 3),
-    saran,
+    saran: saran ?? (jenisDrafUsaha(baris.jenis) ? {} : saranDraf(baris.data)),
     sasaran,
     teksTanya: teksTanyaPelanggan(baris.jenis, baris.data, menu, baris.pemeriksaan),
   };
@@ -165,6 +166,9 @@ export async function ubahDraf(accountId: string, draftId: string, isi: UbahDraf
     if (!baris) return { status: "tidak_ada" };
     const lama = baris.get({ plain: true });
     if (lama.status !== "menunggu") return { status: "sudah_diputus" };
+    if (jenisDrafUsaha(lama.jenis)) {
+      return { status: "isian_salah", pesan: "Tolak perubahan ini lalu kirim pesan baru untuk memperbaikinya." };
+    }
 
     const menu = await ambilMenuDraf(kueri, transaction);
     const baru = lama.jenis === "pesanan_baru";

@@ -125,7 +125,7 @@ export function MobileNavigation({ pathname, menunggu, whatsapp }: {
               {href === perluDicek.href && menunggu !== undefined && menunggu > 0 && (
                 <span className="absolute -top-1 right-0 min-w-[1.125rem] rounded-full bg-perlu-cek px-1 text-xs leading-[1.125rem] font-bold text-white">
                   {menunggu}
-                  <span className="sr-only"> pesanan yang perlu dicek</span>
+                  <span className="sr-only"> kartu yang perlu dicek</span>
                 </span>
               )}
             </span>

@@ -1,6 +1,6 @@
 import { Op, type Attributes, type Transaction } from "sequelize";
 import type { Draft, Order } from "@/db/models";
-import type { JenisDraf } from "@/lib/kontrak";
+import { jenisDrafUsaha, type JenisDraf, type JenisDrafUsaha } from "@/lib/kontrak";
 import { getDb, kueriAkun } from "@/lib/db";
 import { ambilMenuDraf, ambilPesanDraf, sumberDraf, teksPesanDraf } from "@/lib/layanan/konteks-draf";
 import { ALASAN_TOLAK_PESANAN_BATAL, teksTotalKurang } from "@/lib/layanan/pesanan";
@@ -16,10 +16,12 @@ import {
 import { hargaPesanSah } from "@/lib/periksa/angka";
 import { rencanaBayarDraf } from "@/lib/periksa/rencana-bayar";
 import { drafMasihBaru } from "./pemilah";
+import { GalatPersetujuanUsaha, setujuiDataUsaha } from "./setujui-data-usaha";
 
 type HasilPutusan =
   | { status: "disetujui"; orderId: string; balas: boolean }
-  | { status: "ditolak"; balas: boolean }
+  | { status: "disetujui"; orderId: null; jenisUsaha: JenisDrafUsaha; balas: boolean }
+  | { status: "ditolak"; balas: boolean; jenisUsaha?: JenisDrafUsaha }
   | { status: "tidak_ada" | "sudah_diputus" | "kartu_basi" | "kartu_belum_dilihat" }
   | { status: "belum_lengkap"; pesan: string };
 
@@ -34,14 +36,14 @@ type MasukanPutusan = {
 
 type Konteks = {
   kueri: ReturnType<typeof kueriAkun>;
-  draf: Attributes<Draft>;
+  draf: Attributes<Draft> & { jenis: Exclude<JenisDraf, JenisDrafUsaha> };
   transaction: Transaction;
   sekarang: Date;
 };
 
 type ItemSimpan = { menuItemId: string | null; namaMenu: string; jumlah: number; hargaSatuan: number };
 const MAKS_INTEGER = 2_147_483_647;
-const KETERANGAN: Record<JenisDraf, string> = {
+const KETERANGAN: Record<Konteks["draf"]["jenis"], string> = {
   pesanan_baru: "Pesanan dicatat.",
   ubah: "Pesanan diubah.",
   batal: "Pesanan dibatalkan.",
@@ -282,11 +284,13 @@ export async function putuskanDraf(masukan: MasukanPutusan): Promise<HasilPutusa
   const { accountId, draftId, pesanId, aksi, sekarang = new Date() } = masukan;
   const { sequelize } = getDb();
   const kueri = kueriAkun(accountId);
-  return sequelize.transaction(async (transaction) => {
+  return sequelize.transaction<HasilPutusan>(async (transaction) => {
     const where = { id: draftId };
     const baris = await kueri.draf.findOne({ where, transaction, lock: transaction.LOCK.UPDATE });
     if (!baris) return { status: "tidak_ada" };
     const draf = baris.get({ plain: true });
+    const jenis = draf.jenis;
+    const usaha = jenisDrafUsaha(jenis) ? { jenisUsaha: jenis } : {};
 
     if (draf.status !== "menunggu") {
       const balas = async () => Boolean(pesanId && await kueri.pesanMasuk.findOne({
@@ -295,7 +299,10 @@ export async function putuskanDraf(masukan: MasukanPutusan): Promise<HasilPutusa
       if (aksi === "setujui" && draf.status === "disetujui" && draf.orderId) {
         return { status: "disetujui", orderId: draf.orderId, balas: await balas() };
       }
-      if (aksi === "tolak" && draf.status === "ditolak") return { status: "ditolak", balas: await balas() };
+      if (aksi === "setujui" && draf.status === "disetujui" && jenisDrafUsaha(jenis)) {
+        return { status: "disetujui", orderId: null, jenisUsaha: jenis, balas: await balas() };
+      }
+      if (aksi === "tolak" && draf.status === "ditolak") return { status: "ditolak", balas: await balas(), ...usaha };
       return { status: "sudah_diputus" };
     }
 
@@ -311,7 +318,12 @@ export async function putuskanDraf(masukan: MasukanPutusan): Promise<HasilPutusa
         status: "ditolak", ditolakPada: sekarang, alasanTolak: masukan.alasan?.trim().slice(0, 255) || null,
       }, { where, transaction });
       if (pesanId) await kueri.pesanMasuk.update({ draftId }, { where: { id: pesanId }, transaction });
-      return { status: "ditolak", balas: true };
+      return { status: "ditolak", balas: true, ...usaha };
+    }
+
+    if (jenisDrafUsaha(jenis)) {
+      const pesan = await setujuiDataUsaha(accountId, kueri, draf, transaction, sekarang, pesanId);
+      return pesan ? belumLengkap(pesan) : { status: "disetujui", orderId: null, jenisUsaha: jenis, balas: true };
     }
 
     // Nama yang gagal diperiksa atau isian yang gagal batas harus dijawab dulu. Hanya di web,
@@ -326,15 +338,18 @@ export async function putuskanDraf(masukan: MasukanPutusan): Promise<HasilPutusa
       }
       return belumLengkap(tanya);
     }
-    const perubahan = await setujuiDraf({ kueri, draf, sekarang, transaction });
+    const perubahan = await setujuiDraf({ kueri, draf: { ...draf, jenis }, sekarang, transaction });
     if ("status" in perubahan) return perubahan;
     await kueri.riwayatPesanan.create({
-      ...perubahan, draftId, keterangan: KETERANGAN[draf.jenis],
+      ...perubahan, draftId, keterangan: KETERANGAN[jenis],
     }, { transaction });
     await kueri.draf.update({
       status: "disetujui", orderId: perubahan.orderId, disetujuiPada: sekarang,
     }, { where, transaction });
     if (pesanId) await kueri.pesanMasuk.update({ draftId }, { where: { id: pesanId }, transaction });
     return { status: "disetujui", orderId: perubahan.orderId, balas: true };
+  }).catch((galat: unknown) => {
+    if (galat instanceof GalatPersetujuanUsaha) return belumLengkap(galat.message);
+    throw galat;
   });
 }

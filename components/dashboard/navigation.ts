@@ -38,7 +38,7 @@ export function judulHalaman(pathname: string) {
   ) ?? hariIni;
 
   if (halaman === perluDicek && pathname !== halaman.href) {
-    return { judul: "Periksa pesanan", induk: perluDicek };
+    return { judul: "Periksa kartu", induk: perluDicek };
   }
 
   if (halaman === pesanan && pathname !== halaman.href) {

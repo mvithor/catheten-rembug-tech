@@ -16,6 +16,7 @@ export function namaTampilDraf(
   cadangan = "Pelanggan",
 ): string {
   if (namaDitandai(draf.pemeriksaan)) return NAMA_BELUM_JELAS;
+  if (draf.data.perubahanUsaha) return draf.data.perubahanUsaha.nama;
   return draf.data.pelanggan.nama?.trim() || draf.sasaran?.namaTampil || cadangan;
 }
 

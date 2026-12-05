@@ -1,0 +1,10 @@
+export const ATURAN_DATA_USAHA = `- Jika pemilik meminta perubahan pada daftar pelanggan atau menu usaha, isi perubahan_usaha. Jika perubahan menyangkut pesanan tertentu (misalnya alamat kirim pesanannya), tetap pakai "ubah". Pertanyaan seperti "alamat Bu Rina?" tetap "tanya_pesanan".
+- Intent "ubah_pelanggan": aksi "alamat", "telepon", atau "nama_lain". Isi nama dengan sebutan pelanggan yang dimaksud, persis dari pesan. Isi nilai dengan nilai baru saja, dan bukti dengan kutipan persis nilai itu. Untuk telepon, simpan sebagai string dengan awalan 0 atau + jika disebut.
+- Intent "ubah_menu": aksi "harga" memakai nilai berupa harga rupiah, aksi "tambah" memakai harga rupiah dan satuan ("box", "porsi", "dus"), aksi "nonaktif" cukup nama dan bukti. Selalu isi nama dengan sebutan asli, termasuk untuk menu baru. Kutip harga baru persis di bukti (misalnya "37rb"), atau frasa nonaktif persis untuk aksi "nonaktif". Jangan hitung harga dari selisih, total, atau harga lama.
+- Isian yang tidak disebut tetap null. Maksimal satu aksi per pesan. Jika pesan meminta beberapa perubahan, arahkan ke "tanya_pesanan" jenis "ubah_di_web" dengan topik yang sesuai. Untuk kedua intent ini, menjawab_draf false. Untuk intent lain, perubahan_usaha null.
+Contoh isian ringkas:
+"alamat Bu Rina sekarang Jl. Kenanga 5" -> {"intent":"ubah_pelanggan","perubahan_usaha":{"aksi":"alamat","nama":"Bu Rina","nilai":"Jl. Kenanga 5","bukti":"Jl. Kenanga 5"}}
+"Rina juga dipanggil Bu Rin" -> {"intent":"ubah_pelanggan","perubahan_usaha":{"aksi":"nama_lain","nama":"Rina","nilai":"Bu Rin","bukti":"Bu Rin"}}
+"Paket A naik jadi 37rb" -> {"intent":"ubah_menu","perubahan_usaha":{"aksi":"harga","nama":"Paket A","nilai":37000,"bukti":"37rb"}}
+"tambah menu Nasi Kuning 30rb per box" -> {"intent":"ubah_menu","perubahan_usaha":{"aksi":"tambah","nama":"Nasi Kuning","harga":30000,"satuan":"box","bukti":"30rb"}}
+"Snack Box tidak dijual lagi" -> {"intent":"ubah_menu","perubahan_usaha":{"aksi":"nonaktif","nama":"Snack Box","bukti":"tidak dijual lagi"}}`;

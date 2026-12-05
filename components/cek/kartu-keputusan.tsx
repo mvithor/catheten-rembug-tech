@@ -16,7 +16,7 @@ import { rencanaBayarDraf } from "@/lib/periksa/rencana-bayar";
 import { judulKartuDraf, namaDitandai, namaTampilDraf, namaUntukKalimat } from "@/lib/ui/data/nama-draf";
 import { tanggalAcuanPesanan } from "@/lib/ui/data/pesanan";
 import { usePutusanDraf, type PutusanDraf } from "@/hooks/use-putusan-draf";
-import { CaraKirimSchema, type Draf, type Menu, type UbahDraf } from "@/lib/kontrak";
+import { CaraKirimSchema, jenisDrafUsaha, type Draf, type Menu, type UbahDraf } from "@/lib/kontrak";
 import { formatTanggal, formatUang } from "@/lib/ui/format";
 import { toast } from "sonner";
 import { KutipanDraf, PemeriksaanDraf } from "./bukti-cek";
@@ -24,6 +24,7 @@ import { bukanGanda, PeringatanGanda, SalinTeksTanya } from "./ganda-tanya";
 import { KonfirmasiSetujui, KonfirmasiTolak } from "./konfirmasi-cek";
 import { KutipanIsian } from "./kutipan-isian";
 import { kelasIsian, kelasRagu, PilihanBayar, PilihanJam } from "./pilihan-cek";
+import { KartuDataUsaha } from "./kartu-data-usaha";
 
 type IsianItem = { id: number; menuItemId: string; jumlah: string };
 
@@ -82,7 +83,7 @@ function Kolom({ id, label, ragu, bukti, children, className }: {
   );
 }
 
-export function KartuKeputusan({ draf, menu, judul, deskripsi, posisi, selesai, onUrungkan }: {
+type PropertiKartu = {
   draf: Draf;
   menu: Menu[];
   judul: string;
@@ -90,7 +91,13 @@ export function KartuKeputusan({ draf, menu, judul, deskripsi, posisi, selesai, 
   posisi: string;
   selesai: (status: PutusanDraf) => void;
   onUrungkan: (id: string) => void;
-}) {
+};
+
+export function KartuKeputusan(properti: PropertiKartu) {
+  return jenisDrafUsaha(properti.draf.jenis) ? <KartuDataUsaha {...properti} /> : <KartuPesanan {...properti} />;
+}
+
+function KartuPesanan({ draf, menu, judul, deskripsi, posisi, selesai, onUrungkan }: PropertiKartu) {
   const [asal, setAsal] = useState(draf);
   const [drafTerakhir, setDrafTerakhir] = useState(draf);
   const [ubah, setUbah] = useState<UbahDraf>({});

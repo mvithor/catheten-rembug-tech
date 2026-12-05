@@ -13,13 +13,16 @@ import { useData } from "@/hooks/use-data";
 import { namaTampilDraf } from "@/lib/ui/data/nama-draf";
 import { INTERVAL_HARIAN_MS, usePerubahanHarian } from "@/hooks/use-harian";
 import type { PutusanDraf } from "@/hooks/use-putusan-draf";
-import type { Draf } from "@/lib/kontrak";
+import { jenisDrafUsaha, type Draf } from "@/lib/kontrak";
 import { ambilDraf, ambilMenuCek, labelSumber } from "@/lib/ui/data/harian";
 import { formatTanggal } from "@/lib/ui/format";
 import { bukanGanda } from "./ganda-tanya";
 import { KartuKeputusan } from "./kartu-keputusan";
 
-const labelJenis = { pesanan_baru: "Pesanan baru", ubah: "Perubahan", batal: "Pembatalan", info_bayar: "Pembayaran" };
+const labelJenis = {
+  pesanan_baru: "Pesanan baru", ubah: "Perubahan", batal: "Pembatalan", info_bayar: "Pembayaran",
+  ubah_pelanggan: "Perubahan pelanggan", ubah_menu: "Perubahan menu",
+};
 const keputusanSelesai = {
   disetujui: "Pesanan sudah masuk jadwal dan daftar masak.",
   ditolak: "Pesanan ditolak dan tidak masuk jadwal.",
@@ -30,18 +33,23 @@ const deskripsiSetujui = {
   ubah: "Perubahan akan dicatat pada pesanan terkait.",
   batal: "Pesanan terkait akan dibatalkan.",
   info_bayar: "Pembayaran akan dicatat pada pesanan terkait.",
+  ubah_pelanggan: "Nilai baru akan disimpan di data pelanggan.",
+  ubah_menu: "Berlaku untuk pesanan baru.",
 };
 const hasilSetujui = {
   pesanan_baru: keputusanSelesai.disetujui,
   ubah: "Perubahan sudah dicatat pada pesanan terkait.",
   batal: "Pesanan terkait sudah dibatalkan.",
   info_bayar: "Pembayaran sudah dicatat pada pesanan terkait.",
+  ubah_pelanggan: "Data pelanggan diperbarui.",
+  ubah_menu: "Daftar menu diperbarui.",
 };
 const namaPelanggan = (draf: Draf) => namaTampilDraf(draf);
+const namaKeputusan = (draf: Draf) => jenisDrafUsaha(draf.jenis) ? labelJenis[draf.jenis] : "Pesanan " + namaPelanggan(draf);
 
 function Antrean({ antrean, terpilih }: { antrean: Draf[]; terpilih?: string }) {
   return (
-    <nav aria-label="Pesanan yang perlu dicek" className="min-w-0 rounded-xl lg:bg-muted lg:p-1.5">
+    <nav aria-label="Antrean Perlu dicek" className="min-w-0 rounded-xl lg:bg-muted lg:p-1.5">
       <ul className="grid grid-cols-2 gap-2 md:grid-cols-3 lg:grid-cols-1">
         {antrean.map((draf) => {
           const jumlah = new Set([
@@ -50,6 +58,7 @@ function Antrean({ antrean, terpilih }: { antrean: Draf[]; terpilih?: string }) 
           ]).size;
           const aktif = draf.id === terpilih;
           const tanggal = draf.data.kirim.tanggal ?? draf.sasaran?.tanggalKirim;
+          const usaha = jenisDrafUsaha(draf.jenis);
           return (
             <li key={draf.id} className="min-w-0">
               <Link
@@ -69,11 +78,13 @@ function Antrean({ antrean, terpilih }: { antrean: Draf[]; terpilih?: string }) 
                     </span>
                   )}
                 </div>
-                <p className="hidden text-caption text-tinta-700 lg:block">
-                  {draf.data.item.map(({ menu, teks, jumlah }) => [menu ?? teks, jumlah ? "× " + jumlah : null].filter(Boolean).join(" ")).join(", ") || labelJenis[draf.jenis]}
-                </p>
+                {!usaha && (
+                  <p className="hidden text-caption text-tinta-700 lg:block">
+                    {draf.data.item.map(({ menu, teks, jumlah }) => [menu ?? teks, jumlah ? "× " + jumlah : null].filter(Boolean).join(" ")).join(", ") || labelJenis[draf.jenis]}
+                  </p>
+                )}
                 <p className="text-caption text-muted-foreground">
-                  {tanggal ? formatTanggal(tanggal) : "Tanggal belum disebut"}
+                  {usaha ? labelJenis[draf.jenis] : tanggal ? formatTanggal(tanggal) : "Tanggal belum disebut"}
                   <span className="hidden lg:inline"> · {labelSumber[draf.sumber]}</span>
                 </p>
               </Link>
@@ -128,9 +139,8 @@ export function CekScreen() {
   return (
     <>
       <PageTitle>Perlu dicek</PageTitle>
-      <p className="-mt-2 mb-5 hidden text-muted-foreground md:block">Pesanan masuk jadwal setelah disetujui.</p>
       {memuat && (
-        <LoadingState message="Memuat pesanan yang perlu dicek…" className="bg-transparent p-0 md:bg-transparent md:p-0">
+        <LoadingState message="Memuat antrean Perlu dicek…" className="bg-transparent p-0 md:bg-transparent md:p-0">
           <div className="grid gap-5 lg:grid-cols-[minmax(10rem,15rem)_minmax(0,1fr)]">
             <div className="grid grid-cols-2 content-start gap-2 lg:grid-cols-1">
               <Skeleton className="h-14 animate-none rounded-xl bg-card md:bg-muted" />
@@ -151,7 +161,7 @@ export function CekScreen() {
         </div>
       )}
       {data && (
-        <div ref={isi} tabIndex={-1} aria-label="Hasil pemeriksaan pesanan">
+        <div ref={isi} tabIndex={-1} aria-label="Hasil pemeriksaan">
           {pilihan?.status === "menunggu" ? (
             <div className="grid items-start gap-5 md:gap-6 lg:grid-cols-[minmax(10rem,15rem)_minmax(0,1fr)]">
               <Antrean antrean={antrean} terpilih={pilihan.id} />
@@ -161,8 +171,8 @@ export function CekScreen() {
             </div>
           ) : pilihan ? (
             <EmptyState
-              title={"Pesanan " + namaPelanggan(pilihan)}
-              description={keputusanSelesai[pilihan.status]}
+              title={namaKeputusan(pilihan)}
+              description={jenisDrafUsaha(pilihan.jenis) ? `Perubahan ini sudah ${pilihan.status}.` : keputusanSelesai[pilihan.status]}
               action={
                 <div className="flex flex-wrap items-center gap-3">
                   <StatusChip status={pilihan.status} />
@@ -172,14 +182,19 @@ export function CekScreen() {
             />
           ) : terakhir && !idAktif ? (
             <EmptyState
-              title={"Pesanan " + namaPelanggan(terakhir.draf) + " " + terakhir.status}
-              description={terakhir.status === "disetujui" ? hasilSetujui[terakhir.draf.jenis] : keputusanSelesai.ditolak}
-              action={<Button asChild className="h-touch md:h-9"><Link href="/">Lihat Hari ini</Link></Button>}
+              title={namaKeputusan(terakhir.draf) + " " + terakhir.status}
+              description={terakhir.status === "disetujui" ? hasilSetujui[terakhir.draf.jenis]
+                : jenisDrafUsaha(terakhir.draf.jenis) ? "Perubahan tidak disimpan." : keputusanSelesai.ditolak}
+              action={<Button asChild className="h-touch md:h-9">
+                {terakhir.draf.jenis === "ubah_pelanggan" ? <Link href="/pelanggan">Lihat Pelanggan</Link>
+                  : terakhir.draf.jenis === "ubah_menu" ? <Link href="/menu">Lihat Menu dan harga</Link>
+                    : <Link href="/">Lihat Hari ini</Link>}
+              </Button>}
             />
           ) : (
             <EmptyState
-              title={idAktif ? "Pesanan tidak ditemukan di antrean" : "Semua pesanan sudah dicek"}
-              description={idAktif ? "Pesanan mungkin sudah diputuskan. Kembali ke antrean untuk memeriksa pesanan lain." : "Pesanan baru muncul di sini setelah pesan pelanggan diteruskan ke CATHETEN."}
+              title={idAktif ? "Kartu tidak ditemukan di antrean" : "Antrean kosong"}
+              description={idAktif ? "Kartu mungkin sudah diputuskan. Buka antrean untuk melihat kartu lain." : "Pesanan dan perubahan data usaha dari WhatsApp muncul di sini."}
               action={<Button asChild variant="secondary" className="h-touch md:h-9"><Link href={idAktif ? "/cek" : "/"}>{idAktif ? "Kembali ke Perlu dicek" : "Lihat Hari ini"}</Link></Button>}
             />
           )}

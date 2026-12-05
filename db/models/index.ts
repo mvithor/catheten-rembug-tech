@@ -1,9 +1,9 @@
-import { type Model, type ModelAttributes, type Optional, type Sequelize } from "sequelize";
+import { DataTypes, type Model, type ModelAttributes, type Optional, type Sequelize } from "sequelize";
 import type {
   CaraBayar,
   CaraKirim,
   Draf,
-  EkstraksiV1,
+  DataDraf,
   JenisDraf,
   JenisRiwayatPesanan,
   PesananDetail,
@@ -18,12 +18,17 @@ import type {
 } from "../../lib/kontrak";
 import { kolomTabel } from "./kolom-k1";
 import { kolomTabelNomor, kolomTambahanNomor } from "./kolom-nomor";
+import { JenisDrafSchema } from "../../lib/kontrak/data";
 
 // Kolom model = skema G1 ditambah kolom dari migrasi sesudahnya.
 const kolomModel = {
   ...kolomTabel,
   ...kolomTabelNomor,
-  drafts: { ...kolomTabel.drafts, ...kolomTambahanNomor.drafts },
+  drafts: {
+    ...kolomTabel.drafts,
+    ...kolomTambahanNomor.drafts,
+    jenis: { ...kolomTabel.drafts.jenis, type: DataTypes.ENUM(...JenisDrafSchema.options) },
+  },
   inbox_messages: { ...kolomTabel.inbox_messages, ...kolomTambahanNomor.inbox_messages },
 };
 
@@ -80,7 +85,7 @@ export type Draft = ModelTabel<{
   accountId: string;
   jenis: JenisDraf;
   status: StatusDraf;
-  data: EkstraksiV1;
+  data: DataDraf;
   pemeriksaan: Draf["pemeriksaan"];
   pertanyaan: string[];
   orderId: string | null;

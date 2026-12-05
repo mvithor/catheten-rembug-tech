@@ -28,9 +28,12 @@ export function konfigurasiDariLingkungan(
   return { apiKey, phoneNumberId };
 }
 
-/** Tiga tombol kartu draf (Spek 04). Dipakai bersama oleh semua penyedia. */
-export function tombolKartu(draftId: string) {
-  return [["setujui", "Setujui"], ["ubah", "Ubah"], ["tolak", "Tolak"]].map(([aksi, judul]) => ({
+export type OpsiKartuWa = { bolehUbah: boolean };
+
+/** Tombol kartu draf, dipakai bersama oleh semua penyedia. */
+export function tombolKartu(draftId: string, { bolehUbah = true }: Partial<OpsiKartuWa> = {}) {
+  const aksiKartu = [["setujui", "Setujui"], ...(bolehUbah ? [["ubah", "Ubah"]] : []), ["tolak", "Tolak"]];
+  return aksiKartu.map(([aksi, judul]) => ({
     type: "reply" as const,
     reply: { id: `${aksi}:${draftId}`, title: judul },
   }));
@@ -73,8 +76,9 @@ export function buatKlienKirimdev(konfig: KonfigurasiKirimdev) {
     teks: string,
     draftId: string,
     kunciIdempoten: string,
+    opsi?: OpsiKartuWa,
   ): Promise<HasilKirim & { cadangan: boolean }> {
-    const tombol = tombolKartu(draftId);
+    const tombol = tombolKartu(draftId, opsi);
     const hasil = await kirim(
       {
         to: tujuan(ke),

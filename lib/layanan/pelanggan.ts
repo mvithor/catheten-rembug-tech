@@ -32,12 +32,13 @@ async function denganHitungan(
   accountId: string,
   pelanggan: BarisPelanggan[],
   model?: ModelDb,
+  transaction?: Transaction,
 ): Promise<Pelanggan[]> {
   if (!pelanggan.length) return [];
   const where = { customerId: { [Op.in]: pelanggan.map(({ id }) => id) }, status: { [Op.ne]: "batal" as const } };
   const [rujukan, pesanan] = await Promise.all([
-    kueriAkun(accountId, model).pesanan.findAll({ attributes: ["id", "customerId"], where }),
-    ambilPesananRingkas(accountId, where, model),
+    kueriAkun(accountId, model).pesanan.findAll({ attributes: ["id", "customerId"], where, transaction }),
+    ambilPesananRingkas(accountId, where, model, transaction),
   ]);
   const ringkas = new Map(pesanan.map((baris) => [baris.id, baris]));
   const milik = new Map<string, PesananRingkas[]>();
@@ -81,6 +82,7 @@ export async function ubahPelanggan(
   id: string,
   masukan: UbahPelanggan,
   model?: ModelDb,
+  transaction?: Transaction,
 ): Promise<Pelanggan> {
   const kueri = kueriAkun(accountId, model);
   const kosongNull = (label: string, teks: string | null) => periksaPanjang(label, teks?.trim() ?? "") || null;
@@ -91,9 +93,9 @@ export async function ubahPelanggan(
   if (masukan.alamat !== undefined) ubah.alamat = masukan.alamat?.trim() || null;
 
   // Nama pada pesanan lama tetap: itu nama saat dicatat.
-  if (Object.keys(ubah).length) await kueri.pelanggan.update(ubah, { where: { id } });
-  const baris = await kueri.pelanggan.findOne({ where: { id } });
+  if (Object.keys(ubah).length) await kueri.pelanggan.update(ubah, { where: { id }, transaction });
+  const baris = await kueri.pelanggan.findOne({ where: { id }, transaction });
   if (!baris) throw new GalatLayanan(404, "pelanggan_tidak_ada", "Pelanggan tidak ditemukan.");
-  const [hasil] = await denganHitungan(accountId, [baris.get({ plain: true })], model);
+  const [hasil] = await denganHitungan(accountId, [baris.get({ plain: true })], model, transaction);
   return hasil;
 }

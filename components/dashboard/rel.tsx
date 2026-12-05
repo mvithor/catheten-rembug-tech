@@ -18,7 +18,7 @@ function Butir({ pathname, href, label, icon: Icon, menunggu = 0 }: {
     <Link
       href={href}
       aria-current={pathname === href ? "page" : undefined}
-      aria-label={menunggu > 0 ? `${label}, ${menunggu} pesanan` : label}
+      aria-label={menunggu > 0 ? `${label}, ${menunggu} kartu` : label}
       className={cn(butirClass, aktif ? "font-bold text-foreground" : "text-tinta-700")}
     >
       <span

@@ -8,6 +8,7 @@ import type { PesananAktif } from "@/lib/periksa/sasaran";
 import { tanggalJakarta } from "@/lib/periksa/tanggal";
 import { CONTOH_PROMPT, type ContohPrompt } from "./contoh";
 import { ATURAN_TANYA, BAGIAN_CONTOH_TANYA } from "./prompt-tanya";
+import { ATURAN_DATA_USAHA } from "./prompt-data-usaha";
 
 export type BerkasAI = {
   data: Uint8Array;
@@ -54,7 +55,8 @@ const ATURAN_TAMBAHAN = `Ketentuan isian:
 - Pesan yang menyebut pesanan lengkap seperti "Bu Rina pesan Paket A 25 box Minggu jam 10" tetap memakai intent "pesanan_baru" meski namanya muncul di PESANAN AKTIF. Program yang mencocokkannya. Hanya pakai intent "ubah" ketika pesan meminta perubahan secara langsung.
 - Intent "ubah": isi hanya nilai BARU yang disebut. Nilai lama yang dipakai untuk menunjuk pesanan (hari, tanggal, atau "yang jam 10") jangan diisi ke \`kirim\`. \`pelanggan.nama\` tetap diisi bila disebut, termasuk sapaannya.
 - Intent "batal" dan "info_bayar": \`kirim.tanggal\` hanya menunjuk tanggal pesanan yang sudah ada, bila disebut.
-- Bukan pesanan, perubahan, pembatalan, atau info bayar: intent "bukan_pesanan", kolom lain null atau kosong, kecuali pertanyaan pemilik tentang data usaha yang tercatat (lihat "tanya_pesanan"). Pertanyaan umum di luar data usaha ini (pengetahuan umum, kode, jam buka) tetap "bukan_pesanan".
+- Pesan di luar pesanan dan data usaha memakai intent "bukan_pesanan", kolom lain null atau kosong. Pertanyaan umum di luar data usaha ini (pengetahuan umum, kode, jam buka) tetap "bukan_pesanan".
+${ATURAN_DATA_USAHA}
 ${ATURAN_TANYA}
 - \`menjawab_draf\` true bila ada DRAF AKTIF dan pesan menjawab pertanyaannya atau hanya mengoreksi isian yang sudah ada. Contoh "bukan 20, 25" berarti jumlah 25, bukan selisih; "jamnya ganti 11" berarti jam 11:00. Isi hanya nilai baru dengan bukti dari pesan ini, pertahankan \`intent\` draf. Pesanan lengkap baru dan nama lain selalu \`menjawab_draf\` false.
 - Menjawab "Pesanan yang mana?": frasa seperti "yang Selasa" menunjuk pesanan LAMA. Untuk draf "ubah", jangan membacanya sebagai tanggal baru: \`kirim.tanggal\` dan \`kirim.frasa_tanggal\` null. Untuk draf "batal" atau "info_bayar", itu tanggal pesanan yang ditunjuk.
