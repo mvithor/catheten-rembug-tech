@@ -1,4 +1,5 @@
 export * from "./angka";
+export * from "./batas";
 export * from "./gabung";
 export * from "./ganda";
 export * from "./periksa";

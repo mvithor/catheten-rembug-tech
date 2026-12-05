@@ -5,7 +5,9 @@ import { samakan, terapkanPerubahan, type ItemPesanan, type MenuAktif } from "@/
 import type { PesananAktif } from "@/lib/periksa/sasaran";
 
 export const TEKS_TOLAK = "Draf dibuang. Tidak ada yang disimpan.";
-export const TEKS_BUKAN_PESANAN = "Ini sepertinya bukan pesanan, jadi tidak saya catat.";
+export const TEKS_BUKAN_PESANAN =
+  "CATHETEN hanya mencatat pesanan. Teruskan chat pesanan pelanggan ke sini, atau ketik HARI INI untuk jadwal dan WEB untuk tautan dasbor.";
+export const TEKS_BATAS_PEMAKAIAN = "Batas 60 pesan per jam tercapai. Coba lagi nanti.";
 export const TEKS_GAGAL_BACA = "Maaf, pesan belum berhasil dibaca. Coba kirim ulang.";
 export const TEKS_HARI_INI_KOSONG = "Hari ini belum ada kiriman.";
 export const TEKS_JUDUL_TANYA = "Teruskan pesan berikut ke pelanggan:";

@@ -26,6 +26,8 @@ export type KonteksAI = {
 };
 
 const MAKS_PESANAN = 20;
+/** Teks pesan yang diteruskan ke AI dipotong sepanjang ini, untuk web dan WhatsApp. */
+export const MAKS_TEKS_AI = 2000;
 
 export const jenisMime = (mimeType: string) => mimeType.split(";")[0].trim().toLowerCase();
 
@@ -120,7 +122,7 @@ function tulisKonteks({ sekarang, menu, pesananAktif, drafAktif }: KonteksAI): s
 
 export function susunPrompt(masukan: MasukanAI, konteks: KonteksAI): { instruksi: string; bagian: Part[] } {
   const bagian: Part[] = [{ text: tulisKonteks(konteks) }];
-  const teks = masukan.teks?.trim();
+  const teks = masukan.teks?.trim().slice(0, MAKS_TEKS_AI);
   if (teks) bagian.push({ text: `<pesan>\n${teks.replace(/<(?=\s*\/?\s*pesan)/gi, "‹")}\n</pesan>` });
   if (masukan.berkas?.length) {
     bagian.push({ text: "Lampiran berikut adalah pesan pelanggan. Tulis transkripnya dulu." });

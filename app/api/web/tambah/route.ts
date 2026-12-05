@@ -2,6 +2,7 @@ import type { NextRequest } from "next/server";
 import { TambahSchema } from "@/lib/kontrak";
 import { asalSama, balasAsalDitolak, balasGalat, layaniWeb } from "@/lib/layanan/sesi";
 import { tambahDariBerkas, tambahDariTeks } from "@/lib/layanan/tambah";
+import { TEKS_BATAS_PEMAKAIAN } from "@/lib/wa/teks";
 
 const MAKS_BERKAS = 5 * 1024 * 1024;
 // Kelonggaran untuk batas dan header multipart.
@@ -37,12 +38,16 @@ export function POST(permintaan: NextRequest) {
       hasil = await tambahDariBerkas(accountId, berkas);
     } else {
       const isi = TambahSchema.safeParse(await permintaan.json().catch(() => null));
-      if (!isi.success) return balasGalat(400, "isian_salah", "Tempel atau ketik teks pesanan.");
+      if (!isi.success) {
+        const terlaluPanjang = isi.error.issues.find((masalah) => masalah.code === "too_big");
+        return balasGalat(400, "isian_salah", terlaluPanjang?.message ?? "Tempel atau ketik teks pesanan.");
+      }
       hasil = await tambahDariTeks(accountId, isi.data.teks);
     }
     switch (hasil.status) {
       case "ok": return { draftId: hasil.draftId };
       case "bukan_pesanan": return balasGalat(400, "bukan_pesanan", "Pesan ini sepertinya bukan pesanan. Periksa teks yang ditempel.");
+      case "batas_pemakaian": return balasGalat(429, "batas_pemakaian", TEKS_BATAS_PEMAKAIAN);
       case "gagal_baca": return balasGalat(500, "gagal_baca", "Teks pesanan belum bisa dibaca. Coba lagi.");
     }
   });
