@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { DrafDitambahSchema, PenjualanSchema } from "@/lib/kontrak";
+import { DrafDitambahSchema, PenjualanSchema, TipeMediaEkspor } from "@/lib/kontrak";
 import contoh from "@/mock/pesanan.json";
 import detail from "@/mock/pesanan-detail.json";
 import { belumDibayarLainnya, bulanBerjalan, geserBulan, muatPenjualan } from "./penjualan";
@@ -9,6 +9,7 @@ import {
   rentangCepat,
   tanggalAcuanPesanan,
   tambahPesanan,
+  unduhEkspor,
   urlEkspor,
   waktuWib,
 } from "./pesanan";
@@ -75,6 +76,30 @@ describe("data pesanan", () => {
   it("menyusun alamat ekspor", () => {
     expect(urlEkspor({ dari: "2026-12-01", isi: ["pesanan", "masak"] }))
       .toBe("/api/web/ekspor.xlsx?dari=2026-12-01&isi=pesanan%2Cmasak");
+  });
+
+  it("mengambil Excel dengan nama berkas dari header", async () => {
+    const fetch = vi.fn().mockResolvedValue(new Response("isi xlsx", {
+      headers: {
+        "Content-Type": TipeMediaEkspor,
+        "Content-Disposition": 'attachment; filename="catheten-2026-12-05.xlsx"',
+      },
+    }));
+    vi.stubGlobal("fetch", fetch);
+    const hasil = await unduhEkspor({ dari: "2026-12-05", isi: ["masak"] });
+    expect(hasil.nama).toBe("catheten-2026-12-05.xlsx");
+    expect(hasil.berkas.type).toBe(TipeMediaEkspor);
+    expect(fetch).toHaveBeenCalledWith("/api/web/ekspor.xlsx?dari=2026-12-05&isi=masak", expect.objectContaining({
+      method: "GET", credentials: "same-origin", headers: { Accept: TipeMediaEkspor },
+    }));
+  });
+
+  it("menampilkan galat ekspor dan menolak respons sukses yang bukan Excel", async () => {
+    vi.stubGlobal("fetch", vi.fn()
+      .mockResolvedValueOnce(Response.json({ pesan: "Pilih isi unduhan." }, { status: 400 }))
+      .mockResolvedValueOnce(Response.json({ pesan: "Balasan JSON." })));
+    await expect(unduhEkspor({ isi: ["masak"] })).rejects.toMatchObject({ status: 400, message: "Pilih isi unduhan." });
+    await expect(unduhEkspor({ isi: ["masak"] })).rejects.toThrow("Berkas Excel tidak bisa dibaca.");
   });
 });
 

@@ -1,8 +1,11 @@
 import { addDays, endOfMonth, format, parseISO, startOfMonth, subMonths } from "date-fns";
 import {
+  BerkasEksporSchema,
   DaftarPesananSchema,
   PesananDetailSchema,
   QueryDaftarPesananSchema,
+  QueryEksporSchema,
+  TipeMediaEkspor,
   type CaraKirim,
   type DaftarPesanan,
   type DrafDitambah,
@@ -11,10 +14,7 @@ import {
   type StatusBayar,
 } from "@/lib/kontrak";
 import daftarDraf from "@/mock/draf.json";
-import { apiWeb, ApiWebError } from "../api";
-
-/** Unduhan GET /api/web/ekspor.xlsx belum ada. Ubah ke true setelah rutenya jadi. */
-export const EKSPOR_TERSEDIA: boolean = false;
+import { apiWeb, ApiWebError, berkasApiWeb } from "../api";
 
 /** POST /api/web/tambah belum ada: "Baca pesanan" membuka kartu contoh. */
 export const TAMBAH_MEMAKAI_CONTOH: boolean = true;
@@ -66,12 +66,31 @@ export async function tambahPesanan(teks: string, signal?: AbortSignal): Promise
   return { draftId: contoh.id };
 }
 
-export function urlEkspor({ dari, sampai, isi }: { dari?: string; sampai?: string; isi: IsiEkspor[] }) {
+type PilihanEkspor = { dari?: string; sampai?: string; isi: IsiEkspor[] };
+
+function queryEkspor({ dari, sampai, isi }: PilihanEkspor) {
   const query = new URLSearchParams();
   if (dari) query.set("dari", dari);
   if (sampai) query.set("sampai", sampai);
   query.set("isi", isi.join(","));
-  return `/api/web/ekspor.xlsx?${query}`;
+  return query;
+}
+
+export function urlEkspor(pilihan: PilihanEkspor) {
+  return `/api/web/ekspor.xlsx?${queryEkspor(pilihan)}`;
+}
+
+export async function unduhEkspor(pilihan: PilihanEkspor, signal?: AbortSignal) {
+  const query = queryEkspor(pilihan);
+  if (!QueryEksporSchema.safeParse(Object.fromEntries(query)).success) {
+    throw new Error("Periksa rentang tanggal dan isi unduhan.");
+  }
+  const { berkas, disposisi } = await berkasApiWeb(`ekspor.xlsx?${query}`, TipeMediaEkspor, signal);
+  if (!BerkasEksporSchema.safeParse(berkas).success || berkas.size === 0) {
+    throw new Error("Berkas Excel tidak bisa dibaca. Coba lagi.");
+  }
+  const nama = disposisi?.match(/filename="([a-z0-9-]+\.xlsx)"/i)?.[1] ?? "catheten.xlsx";
+  return { berkas, nama };
 }
 
 // Nilai kalender (bukan teks tampilan): "YYYY-MM-DD" ke Date lokal dan sebaliknya.

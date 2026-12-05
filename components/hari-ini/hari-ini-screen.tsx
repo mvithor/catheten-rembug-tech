@@ -135,7 +135,7 @@ export function HariIniScreen() {
           )}
         </div>
         {HARIAN_MEMAKAI_CONTOH && <div className="md:hidden print:hidden"><OwnerAvatar /></div>}
-        {data && data.jadwal.length > 0 && <AlatDapur className="hidden flex-wrap gap-2 md:flex print:hidden" />}
+        {data && data.jadwal.length > 0 && <AlatDapur tanggal={data.tanggal} className="hidden flex-wrap gap-2 md:flex print:hidden" />}
       </header>
       {memuat && (
         <LoadingState className="bg-transparent p-0 md:bg-transparent md:p-0" message={hari ? "Memuat jadwal " + judul + "…" : "Memuat jadwal…"}>
@@ -194,7 +194,7 @@ export function HariIniScreen() {
                 <div className="order-2 xl:order-none"><JadwalHarian jadwal={data.jadwal} berikutnyaId={berikutnya?.id} /></div>
               </div>
               <div className="contents xl:grid xl:gap-4">
-                <div className="order-1 xl:order-none"><DaftarMasak daftar={data.daftarMasak} alat /></div>
+                <div className="order-1 xl:order-none"><DaftarMasak daftar={data.daftarMasak} tanggalAlat={data.tanggal} /></div>
                 <div className="order-3 xl:order-none"><PembayaranHarian pembayaran={data.pembayaran} /></div>
                 <div className="order-4 xl:order-none"><PerubahanHarian perubahan={data.perubahan} /></div>
               </div>

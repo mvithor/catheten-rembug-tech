@@ -53,7 +53,7 @@ export function DaftarPesanan() {
           <PageTitle>Pesanan</PageTitle>
           <p className="hidden text-muted-foreground md:-mt-3 md:mb-5 md:block">Diurutkan menurut hari kirim.</p>
         </div>
-        {!mobile && <DialogUnduhExcel awal={saringan.dari && saringan.sampai ? { dari: saringan.dari, sampai: saringan.sampai } : undefined} />}
+        <DialogUnduhExcel className="mb-4 md:mb-0" awal={saringan.dari && saringan.sampai ? { dari: saringan.dari, sampai: saringan.sampai } : undefined} />
       </div>
 
       <div className="mb-7 flex flex-col gap-4 md:mb-4 md:flex-row md:flex-wrap md:items-center md:justify-between md:gap-3">
