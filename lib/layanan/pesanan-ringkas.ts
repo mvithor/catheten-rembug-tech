@@ -1,6 +1,6 @@
 // Satu-satunya tempat status bayar, dibayar, dan sisa dihitung (Spek 02).
 // Dua kueri untuk berapa pun barisnya: pesanan beserta item, lalu satu agregat pembayaran.
-import { col, fn, Op, type Attributes, type WhereOptions } from "sequelize";
+import { col, fn, Op, type Attributes, type Transaction, type WhereOptions } from "sequelize";
 import type { ModelDb, Order, OrderItem } from "@/db/models";
 import type { PesananRingkas } from "@/lib/kontrak";
 import { kueriAkun } from "@/lib/db";
@@ -17,9 +17,10 @@ export async function ambilPesananRingkas(
   accountId: string,
   where: WhereOptions<Attributes<Order>>,
   model?: ModelDb,
+  transaction?: Transaction,
 ): Promise<PesananRingkas[]> {
   const kueri = kueriAkun(accountId, model);
-  const pesanan = (await kueri.pesanan.findAll({ where, include: [{ association: "item" }] }))
+  const pesanan = (await kueri.pesanan.findAll({ where, include: [{ association: "item" }], ...(transaction ? { transaction } : {}) }))
     .map((baris) => baris.get({ plain: true }) as BarisPesanan);
   if (!pesanan.length) return [];
 
@@ -28,6 +29,7 @@ export async function ambilPesananRingkas(
     where: { orderId: { [Op.in]: pesanan.map(({ id }) => id) } },
     group: [col("order_id")],
     raw: true,
+    ...(transaction ? { transaction } : {}),
   }) as unknown as { orderId: string; dibayar: string | number }[];
   const dibayar = new Map(jumlahBayar.map((baris) => [baris.orderId, Number(baris.dibayar)]));
 
