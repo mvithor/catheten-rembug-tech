@@ -269,6 +269,11 @@ export function PelangganView() {
                   <TableRow key={pelanggan.id} className="hover:bg-santan-50">
                     <TableCell className="px-3 py-3 font-bold text-foreground">
                       {pelanggan.nama}
+                      {!!pelanggan.namaLain?.length && (
+                        <p className="max-w-60 wrap-anywhere whitespace-normal text-caption font-normal text-muted-foreground">
+                          {pelanggan.namaLain.join(" · ")}
+                        </p>
+                      )}
                     </TableCell>
                     <TableCell className="px-3 py-3 text-tinta-700">
                       {pelanggan.alamat ?? <span className="text-tinta-500">Belum dicatat</span>}
@@ -400,6 +405,9 @@ export function PelangganView() {
                       <span className="shrink-0 text-caption font-semibold text-tinta-700">Lunas</span>
                     )}
                   </div>
+                  {!!pelanggan.namaLain?.length && (
+                    <p className="mt-1 wrap-anywhere text-caption text-muted-foreground">{pelanggan.namaLain.join(" · ")}</p>
+                  )}
                   <div className="mt-1 flex items-center justify-between gap-2">
                     <p className="min-w-0 truncate text-caption text-tinta-500">
                       {pelanggan.pesanan} pesanan · {pelanggan.alamat ?? formatUang(pelanggan.nilai)}
