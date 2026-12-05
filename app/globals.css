@@ -152,6 +152,10 @@
   transition: none;
 }
 
+[data-slot="sidebar-menu"] {
+  gap: 0.25rem;
+}
+
 [data-slot="sidebar-menu-button"] {
   transition: background-color 150ms, color 150ms;
 }

@@ -7,7 +7,7 @@ import { SidebarContent, SidebarFooter, SidebarHeader } from "@/components/ui/si
 import { halamanAktif, harian, pengaturan, perluDicek, sambunganWhatsApp, tambah, usaha } from "./navigation";
 import { Tanda } from "./wordmark";
 
-const butirClass = "group flex w-20 flex-col items-center gap-1 rounded-tab py-1.5 text-center text-xs leading-4";
+const butirClass = "group/butir flex w-20 flex-col items-center gap-1 rounded-tab py-1.5 text-center text-xs leading-4";
 
 function Butir({ pathname, href, label, icon: Icon, menunggu = 0 }: {
   pathname: string;
@@ -24,7 +24,7 @@ function Butir({ pathname, href, label, icon: Icon, menunggu = 0 }: {
       <span
         className={cn(
           "relative flex h-7.5 w-12 items-center justify-center rounded-full transition-colors duration-150",
-          aktif ? "bg-pucuk-300 shadow-current" : "group-hover:bg-card group-active:bg-accent",
+          aktif ? "bg-pucuk-300 shadow-current" : "group-hover/butir:bg-card group-active/butir:bg-accent",
         )}
       >
         <Icon className={cn("size-5", aktif ? "text-primary" : "text-input")} aria-hidden="true" strokeWidth={1.75} />
@@ -53,7 +53,7 @@ export function Rel({ pathname, menunggu, whatsapp, akun }: {
         <Tanda />
         <span className="sr-only">CATHETEN</span>
         <Link href={tambah.href} aria-label={tambah.label} aria-current={pathname === tambah.href ? "page" : undefined} className={cn(butirClass, "py-0 font-bold text-foreground")}>
-          <span className="flex size-touch items-center justify-center rounded-full bg-primary text-primary-foreground transition-colors duration-150 group-hover:bg-zaitun-800 group-active:bg-zaitun-800">
+          <span className="flex size-touch items-center justify-center rounded-full bg-primary text-primary-foreground transition-colors duration-150 group-hover/butir:bg-zaitun-800 group-active/butir:bg-zaitun-800">
             <tambah.icon className="size-5" aria-hidden="true" strokeWidth={1.75} />
           </span>
           Tambah
@@ -64,7 +64,7 @@ export function Rel({ pathname, menunggu, whatsapp, akun }: {
           {[harian, usaha].map((kelompok, urutan) => (
             <ul
               key={kelompok[0].href}
-              className={cn("flex flex-col items-center gap-0.5", urutan > 0 && "mt-2 before:mb-1.5 before:h-px before:w-14 before:bg-border")}
+              className={cn("flex flex-col items-center gap-1", urutan > 0 && "mt-2 before:mb-1.5 before:h-px before:w-14 before:bg-border")}
             >
               {kelompok.map((item) => (
                 <li key={item.href}>
@@ -76,7 +76,7 @@ export function Rel({ pathname, menunggu, whatsapp, akun }: {
         </nav>
       </SidebarContent>
       <SidebarFooter className="items-center gap-2 p-0">
-        <nav aria-label="Pengaturan usaha" className="flex flex-col items-center gap-0.5">
+        <nav aria-label="Pengaturan usaha" className="flex flex-col items-center gap-1">
           <Link
             href={sambunganWhatsApp.href}
             aria-label={`${statusWa}, buka ${sambunganWhatsApp.label}`}
