@@ -34,8 +34,14 @@ describe("periksa pesanan baru", () => {
     expect(hasil.data.kirim.jam).toBeNull();
     expect(hasil.saran).toEqual({ jamKirim: "15:00" });
     expect(gagal(hasil)).toEqual(["kirim.jam", "kirim.alamat", "bayar.status"]);
-    expect(hasil.pertanyaan).toEqual(["Diantar ke alamat mana?", "Pembayarannya bagaimana?"]);
+    expect(hasil.pertanyaan).toEqual(["Sore jam berapa?", "Diantar ke alamat mana?", "Pembayarannya bagaimana?"]);
     expect(hasil.data.pertanyaan).toEqual(hasil.pertanyaan);
+  });
+
+  it("menanyakan jam bila hanya bagian hari yang disebut, dengan saran tetap ada", () => {
+    const hasil = jalankan({ ...ayu, kirim: { ...ayu.kirim, cara: "diambil" }, bayar: { status: "lunas", nominal: null, bukti: "sonten" } }, teksAyu);
+    expect(hasil.saran).toEqual({ jamKirim: "15:00" });
+    expect(hasil.pertanyaan).toEqual(["Sore jam berapa?"]);
   });
 
   it("membatasi tiga pertanyaan: item, tanggal, nama", () => {
