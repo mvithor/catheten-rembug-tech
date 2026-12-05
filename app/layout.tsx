@@ -10,7 +10,7 @@ const jakarta = Plus_Jakarta_Sans({
 });
 
 export const metadata: Metadata = {
-  title: "CATHETEN",
+  title: { default: "CATHETEN", template: "%s | CATHETEN" },
   description: "Pencatatan pesanan katering rumahan dari WhatsApp",
 };
 
