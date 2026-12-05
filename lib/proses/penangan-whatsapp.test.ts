@@ -18,8 +18,7 @@ vi.mock("@/lib/layanan/hari-ini", () => ({ ambilHariIni }));
 vi.mock("@/lib/layanan/masuk", () => ({ buatTautanMasuk }));
 vi.mock("@/lib/wa", async (asli) => ({
   ...await asli<typeof import("@/lib/wa")>(),
-  buatKlienKirimdev: () => ({ kirimTeks }),
-  konfigurasiDariLingkungan: () => ({}),
+  buatKlienWa: () => ({ kirimTeks }),
 }));
 
 const kelompok = (draftId?: string): KelompokPesan => ({

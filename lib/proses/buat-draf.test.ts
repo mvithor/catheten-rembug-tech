@@ -20,8 +20,7 @@ vi.mock("@/lib/db", () => ({ getDb: () => ({ sequelize: { transaction: transaksi
 vi.mock("@/lib/ai", () => ({ ekstrak }));
 vi.mock("@/lib/wa", async (asli) => ({
   ...await asli<typeof import("@/lib/wa")>(),
-  buatKlienKirimdev: () => ({ kirimKartu, kirimTeks, unduhMedia }),
-  konfigurasiDariLingkungan: () => ({}),
+  buatKlienWa: () => ({ kirimKartu, kirimTeks, unduhMedia }),
 }));
 
 const milikUji: KelompokPesan = {

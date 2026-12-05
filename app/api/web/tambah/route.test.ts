@@ -16,7 +16,7 @@ const { kueri, kueriAkun, ekstrak, transaksi, klienWa } = vi.hoisted(() => ({
 }));
 vi.mock("@/lib/db", () => ({ getDb: () => ({ sequelize: { transaction: transaksi } }), kueriAkun }));
 vi.mock("@/lib/ai", () => ({ ekstrak }));
-vi.mock("@/lib/wa", async (asli) => ({ ...await asli<typeof import("@/lib/wa")>(), buatKlienKirimdev: klienWa }));
+vi.mock("@/lib/wa", async (asli) => ({ ...await asli<typeof import("@/lib/wa")>(), buatKlienWa: klienWa }));
 
 const akun = "akun-sesi";
 const draftId = "b7d3036d-5a0a-4642-b50c-8c3bfa4e894b";

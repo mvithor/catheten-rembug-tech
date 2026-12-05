@@ -47,20 +47,34 @@ const Payload = z.object({
   kirim: Kirim,
 });
 
-/** Mengambil `entry[0].changes[0].value.messages[0]`. Menerima objek atau string JSON. */
-export function uraiPayload(masukan: unknown): PesanWa | null {
-  let mentah = masukan;
-  if (typeof mentah === "string") {
-    try {
-      mentah = JSON.parse(mentah);
-    } catch {
-      return null;
-    }
+const Nilai = z.object({
+  metadata: z.object({ phone_number_id: teks }).optional().catch(undefined),
+  messages: z.array(z.unknown()).optional().catch(undefined),
+  kirim: Kirim,
+});
+
+const PayloadLonggar = z.object({
+  entry: z.array(z.object({
+    changes: z.array(z.object({ value: z.unknown() })).optional().catch(undefined),
+  })),
+  kirim: Kirim,
+});
+
+type Kirim = z.infer<typeof Kirim>;
+
+function bacaJson(masukan: unknown): unknown {
+  if (typeof masukan !== "string") return masukan;
+  try {
+    return JSON.parse(masukan);
+  } catch {
+    return undefined;
   }
-  const payload = Payload.safeParse(mentah);
-  if (!payload.success) return null;
-  const { value } = payload.data.entry[0].changes[0];
-  const hasil = Pesan.safeParse(value.messages[0]);
+}
+
+function uraiPesan(
+  mentah: unknown, metadata: { phone_number_id?: string } | undefined, kirimLuar: Kirim[],
+): PesanWa | null {
+  const hasil = Pesan.safeParse(mentah);
   if (!hasil.success) return null;
   const p = hasil.data;
 
@@ -72,7 +86,7 @@ export function uraiPayload(masukan: unknown): PesanWa | null {
     mediaUrl: null,
     mimeType: null,
     diteruskan: Boolean(p.context?.forwarded || p.context?.frequently_forwarded),
-    phoneNumberId: value.metadata?.phone_number_id ?? null,
+    phoneNumberId: metadata?.phone_number_id ?? null,
   };
 
   if (p.type === "text") {
@@ -84,7 +98,7 @@ export function uraiPayload(masukan: unknown): PesanWa | null {
   if (p.type !== "audio" && p.type !== "image") return null;
 
   const media = p[p.type];
-  const mediaUrl = (p.kirim ?? value.kirim ?? payload.data.kirim)?.media_url ?? null;
+  const mediaUrl = [p.kirim, ...kirimLuar].find((k) => k?.media_url)?.media_url ?? null;
   if (!media?.id && !mediaUrl) return null;
   return {
     ...dasar,
@@ -94,4 +108,33 @@ export function uraiPayload(masukan: unknown): PesanWa | null {
     mediaUrl,
     mimeType: media?.mime_type ?? null,
   };
+}
+
+/** Mengambil `entry[0].changes[0].value.messages[0]`. Menerima objek atau string JSON. */
+export function uraiPayload(masukan: unknown): PesanWa | null {
+  const payload = Payload.safeParse(bacaJson(masukan));
+  if (!payload.success) return null;
+  const { value } = payload.data.entry[0].changes[0];
+  return uraiPesan(value.messages[0], value.metadata, [value.kirim, payload.data.kirim]);
+}
+
+/**
+ * Semua pesan yang dikenali dari satu POST (Meta dapat menggabungkan beberapa entry, change,
+ * dan pesan). Change tanpa `messages`, misalnya `statuses` kirim/terbaca, dilewati.
+ */
+export function uraiSemuaPesan(masukan: unknown): PesanWa[] {
+  const payload = PayloadLonggar.safeParse(bacaJson(masukan));
+  if (!payload.success) return [];
+  const hasil: PesanWa[] = [];
+  for (const entry of payload.data.entry) {
+    for (const change of entry.changes ?? []) {
+      const nilai = Nilai.safeParse(change.value);
+      if (!nilai.success) continue;
+      for (const mentah of nilai.data.messages ?? []) {
+        const pesan = uraiPesan(mentah, nilai.data.metadata, [nilai.data.kirim, payload.data.kirim]);
+        if (pesan) hasil.push(pesan);
+      }
+    }
+  }
+  return hasil;
 }
