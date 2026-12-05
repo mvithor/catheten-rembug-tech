@@ -6,6 +6,15 @@ Stack: Next.js (App Router, TypeScript), Tailwind, shadcn/ui, Sequelize 6 + Supa
 ## Spek sprint
 Baca `docs/spek/` (indeks: berkas "00"; rencana fase: "01"), lalu spek peranmu. Spek mengalahkan dokumen lama; `DESIGN.md` mengalahkan untuk tampilan. Hanya Koordinator Utama yang mengubah `docs/spek/`.
 
+## Struktur folder dan berkas (wajib; tanpa `src/`)
+- `app/(dashboard)`, `app/masuk`: halaman beserta `layout`, `loading`, `error`. `app/api`: route handler tipis (sesi, zod, panggil layanan, balas); tanpa aturan usaha di route.
+- `components/ui`: shadcn. `components/<area>/`: komponen per layar. `hooks/`: hook React.
+- `lib/kontrak`: skema dan tipe bersama. `lib/format.ts`: SATU-SATUNYA format tanggal, jam, uang; jangan membuat formatter lain.
+- `lib/layanan/<ranah>.ts`: kueri dan aturan usaha, dipakai route web dan perintah WhatsApp. Status bayar dan sisa dihitung di sini saja.
+- `lib/proses`: penyapu, pemilah, transaksi Setujui. `lib/db`, `lib/ai`, `lib/wa`, `lib/periksa`: server. `lib/ui`: pengambil data klien. `db/`: migrasi, model, seeder.
+- Komponen klien dilarang mengimpor `lib/db`, `lib/ai`, `lib/wa`, `lib/proses`, `lib/layanan`, atau `db/`.
+- Sebelum membuat fungsi atau komponen baru, cari dulu yang sudah ada dan pakai ulang. Hanya ubah berkas dalam batas spekmu; jangan menimpa milik penulis lain.
+
 ## Aturan
 - Kode produk dimulai 5 Des 2026 (aturan panitia). Sebelumnya hanya dokumen.
 - Cabang: main = hanya yang dipublikasikan ke GitHub; sprint = integrasi dan sumber deploy; tugas/<gerbang>-<nama> = worker (lokal, tidak pernah di-push).
