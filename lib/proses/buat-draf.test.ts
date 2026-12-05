@@ -648,12 +648,14 @@ describe("balasan satu kata dan jawaban tanpa perubahan", () => {
   it("percobaan ulang suara yang aksinya gagal sebelum memutus memakai transkrip tersimpan: tanpa unduh, AI, atau catatan ganda", async () => {
     kueri.draf.findOne.mockResolvedValue(model(aktif()));
     transkrip("Satujui");
-    await buatDrafDariWhatsApp(suara, SEKARANG, "draf-1");
+    // Objek pesan baru: lampiran diingat per objek pesan dalam satu sapuan.
+    const baru = { ...suara, pesan: [{ ...suara.pesan[0] }] };
+    await buatDrafDariWhatsApp(baru, SEKARANG, "draf-1");
     expect(ekstrak).toHaveBeenCalledOnce();
     expect(kueri.panggilanAi.create).toHaveBeenCalledOnce();
     // Pemutusan gagal, lalu penyapu mengulang pesan yang sama: transkrip sudah tersimpan.
     kueri.pesanMasuk.findOne.mockResolvedValue(model({ transkrip: "Satujui" }));
-    await expect(buatDrafDariWhatsApp(suara, SEKARANG, "draf-1")).resolves.toEqual({ status: "aksi", aksi: "setujui", draftId: "draf-1", ditunda: false });
+    await expect(buatDrafDariWhatsApp(baru, SEKARANG, "draf-1")).resolves.toEqual({ status: "aksi", aksi: "setujui", draftId: "draf-1", ditunda: false });
     expect(ekstrak).toHaveBeenCalledOnce();
     expect(unduhMedia).toHaveBeenCalledOnce();
     expect(kueri.panggilanAi.create).toHaveBeenCalledOnce();

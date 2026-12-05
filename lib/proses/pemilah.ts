@@ -45,6 +45,8 @@ export function pilahPesan(
 
   // Balasan (geser) pada kartu yang masih menunggu menunjuk kartu itu, berapa pun kartu lain dan umurnya.
   const rujuk = pesan.drafKonteks?.status === "menunggu" ? pesan.drafKonteks.id : null;
+  // Kartu yang dibalas sudah diputus: pesan ini tidak boleh mengenai kartu lain yang kebetulan menunggu.
+  const rujukDiputus = pesan.drafKonteks && !rujuk ? pesan.drafKonteks.id : null;
 
   if (pesan.tipe === "teks") {
     const teks = pesan.isi?.trim().toLowerCase();
@@ -57,12 +59,16 @@ export function pilahPesan(
     const aksi = pesanDiteruskan({ tipe: pesan.tipe, mediaUrl: pesan.mediaUrl ?? null }) ? null : kenaliKataAksi(teks);
     // Dengan lebih dari satu kartu menunggu, kata aksi tidak menunjuk kartu mana. Percobaan ulang
     // yang sudah tertaut ke draf tetap memutus kartu itu.
+    // "ya"/"tolak" pada kartu yang sudah diputus dijawab dengan keadaan kartu itu.
+    if (rujukDiputus && aksi && !pesan.draftId) return { jenis: "aksi_draf", aksi, draftId: rujukDiputus };
     const jumlah = drafAktif?.jumlahMenunggu ?? 1;
     if (draftId && aksi && jumlah > 1 && !pesan.draftId && !rujuk) return { jenis: "aksi_ambigu", jumlah };
     if (draftId && aksi) return { jenis: "aksi_draf", aksi, draftId };
   }
 
   if (rujuk) return { jenis: "jawaban_draf", draftId: rujuk };
+  // Diproses sebagai pesan baru; koreksi pada kartu yang sudah disetujui ditujukan ke pesanannya (buat-draf).
+  if (rujukDiputus) return { jenis: "draf_baru" };
   if (drafAktif && drafMasihBaru(drafAktif.dibuatPada, sekarang)) {
     return { jenis: "jawaban_draf", draftId: drafAktif.id };
   }

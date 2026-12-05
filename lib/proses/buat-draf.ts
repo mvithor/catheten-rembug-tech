@@ -18,11 +18,11 @@ import { pesanAngkaBelumDipakai } from "@/lib/periksa/batas";
 import { pulihkanIntentPesanan } from "@/lib/periksa/data-usaha";
 import { jawabanUntukDraf, menuKoreksiAmbigu } from "@/lib/periksa/gabung";
 import { menuUntukDraf } from "@/lib/periksa/perubahan";
-import { cariSasaran, namaCocok } from "@/lib/periksa/sasaran";
+import { cariSasaran, namaCocok, namaDalamBukti } from "@/lib/periksa/sasaran";
 import { jawabTanggalKirim, masalahTanggalKirim, tanyaTanggalKirim } from "@/lib/periksa/tanggal";
 import { buatKlienWa, TEKS_BUKAN_PESANAN, TEKS_JUDUL_TANYA, teksKartu } from "@/lib/wa";
 import { TEKS_KARTU_TANPA_PERUBAHAN, TEKS_TANPA_PERUBAHAN, teksSasaranDraf } from "@/lib/wa/teks";
-import { TEKS_BANYAK_PESANAN } from "@/lib/wa/teks-pilah";
+import { TEKS_BANYAK_PESANAN, teksKartuSenama } from "@/lib/wa/teks-pilah";
 import { kenaliKataAksi, type KataAksi } from "./kata-aksi";
 import { jawabTanya } from "./jawab-tanya";
 import { ambilDrafLama, teksKartuLama } from "./balasan-draf";
@@ -106,18 +106,28 @@ async function balasTeks(kelompok: KelompokPesan, teks: string, tujuan: string) 
   if (!hasil.ok) throw new Error("Balasan WhatsApp gagal dikirim.");
 }
 
+// Lampiran yang sama dipakai pemilah lalu ekstraksi dalam satu sapuan: diunduh sekali per pesan.
+const lampiranTerunduh = new WeakMap<PesanDiklaim, BerkasAI>();
+
 export async function unduhLampiran(media: PesanDiklaim[]): Promise<BerkasAI[]> {
   if (!media.length) return [];
   const klien = buatKlienWa();
   const berkas: BerkasAI[] = [];
   for (const pesan of media) {
+    const simpanan = lampiranTerunduh.get(pesan);
+    if (simpanan) {
+      berkas.push(simpanan);
+      continue;
+    }
     const hasil = await klien.unduhMedia({ wamid: pesan.waMessageId ?? "", mediaUrl: rujukanMedia(pesan) });
     if (!hasil.ok) throw new Error("Lampiran tidak dapat diunduh.");
     const jenis = pesan.tipe === "suara" ? "audio/" : "image/";
     const mimeType = hasil.mimeType?.toLowerCase().startsWith(jenis)
       ? hasil.mimeType
       : pesan.tipe === "suara" ? "audio/ogg" : "image/jpeg";
-    berkas.push({ data: hasil.data, mimeType });
+    const satu = { data: hasil.data, mimeType };
+    lampiranTerunduh.set(pesan, satu);
+    berkas.push(satu);
   }
   return berkas;
 }
@@ -151,7 +161,7 @@ export async function buatDrafDariWhatsApp(
 
 type HasilBuatDraf =
   | { status: "aksi"; aksi: KataAksi; draftId: string; ditunda: boolean }
-  | { status: "gagal_baca" | "tanya_pesanan" | "bukan_pesanan" }
+  | { status: "gagal_baca" | "tanya_pesanan" | "bukan_pesanan" | "banyak_pesanan" }
   | { status: "tanpa_sasaran"; pesan: string }
   | { status: "ok"; draftId: string }
   | undefined;
@@ -252,14 +262,29 @@ async function buatDraf(
     });
     return aksiSuara;
   }
+  // Satu pesan berisi beberapa pesanan: bot tidak menebak pembagiannya, tidak membuat kartu, dan tidak
+  // menerapkan sebagian isinya ke kartu yang menunggu. Berlaku juga untuk Tambah di web.
+  if (hasil?.data.banyak_pesanan && hasil.data.intent !== "bukan_pesanan" && hasil.data.intent !== "tanya_pesanan"
+    && hasil.data.intent !== "selesai" && !jenisDrafUsaha(hasil.data.intent)) {
+    await kueri.panggilanAi.create(catatanAi(hasil, null));
+    if (!kelompok) return { status: "banyak_pesanan" } as const;
+    await balasTeks(kelompok, TEKS_BANYAK_PESANAN, "banyak-pesanan");
+    return;
+  }
   // Koreksi yang menyebut nama pelanggan dari kartu lain yang masih menunggu ("pak hendro jadinya 80 box")
   // ditujukan ke kartu itu, bukan dicari di pesanan tersimpan. Dibaca ulang dengan kartu itu sebagai draf aktif.
   if (kelompok && hasil && !whatsapp?.dialihkan && hasil.data.intent === "ubah" && hasil.data.pelanggan.nama
+    && namaDalamBukti(hasil.data.pelanggan.nama, hasil.data.pelanggan.bukti ?? "", [teks, hasil.data.transkrip].filter(Boolean).join("\n"))
     && !cariSasaran({ ekstraksi: hasil.data, teks, pesananAktif, sekarang }).length) {
     const lain = await drafMenungguBernama(kueri, kelompok.nomorWa, hasil.data.pelanggan.nama, aktif?.id);
     if (lain.length === 1) {
       await kueri.panggilanAi.create(catatanAi(hasil, lain[0]));
       return buatDraf(kueri, pesan, sekarang, { kelompok, draftAktifId: lain[0], dialihkan: true });
+    }
+    if (lain.length > 1) {
+      await kueri.panggilanAi.create(catatanAi(hasil, null));
+      await balasTeks(kelompok, teksKartuSenama(lain.length, hasil.data.pelanggan.nama), "kartu-senama");
+      return;
     }
   }
   if (hasil?.data.intent === "tanya_pesanan") {
@@ -352,12 +377,6 @@ async function buatDraf(
   }
 
   if (!hasil) return;
-  // Satu pesan berisi beberapa pesanan: bot tidak menebak pembagiannya dan tidak membuat kartu.
-  if (kelompok && hasil.data.banyak_pesanan && hasil.data.intent !== "bukan_pesanan") {
-    await kueri.panggilanAi.create(catatanAi(hasil, null));
-    await balasTeks(kelompok, TEKS_BANYAK_PESANAN, "banyak-pesanan");
-    return;
-  }
   if (hasil.data.intent === "bukan_pesanan") {
     await kueri.panggilanAi.create(catatanAi(hasil, null));
     if (kelompok) await balasTeks(kelompok, TEKS_BUKAN_PESANAN, "bukan-pesanan");

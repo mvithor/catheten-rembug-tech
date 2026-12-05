@@ -196,6 +196,15 @@ export async function klaimPesanMasuk(): Promise<KelompokPesan[]> {
   return [...kelompok.values()];
 }
 
+/**
+ * Menutup pesan satu sub-kelompok yang sudah selesai diproses, sebelum sub-kelompok berikutnya.
+ * Bila yang berikutnya gagal, percobaan ulang hanya mengulang yang gagal.
+ */
+export async function tandaiPesanSelesai(accountId: string, id: string[]) {
+  if (!id.length) return;
+  await kueriAkun(accountId).pesanMasuk.update({ status: "selesai", galat: null }, { where: { id: { [Op.in]: id }, status: "diproses" } });
+}
+
 export async function simpanHasilSapuan(hasil: HasilPesan[]) {
   if (!hasil.length) return;
   await getDb().sequelize.query(`

@@ -5,7 +5,7 @@ import { getDb, kueriAkun } from "@/lib/db";
 import { batasAiTercapai, tandaiPesanKenaBatas } from "@/lib/layanan/batas-ai";
 import { ambilHariIni } from "@/lib/layanan/hari-ini";
 import { buatTautanMasuk } from "@/lib/layanan/masuk";
-import { konteksTombol, type KelompokPesan } from "@/lib/layanan/pesan-masuk";
+import { konteksTombol, tandaiPesanSelesai, type KelompokPesan } from "@/lib/layanan/pesan-masuk";
 import {
   buatKlienWa, TEKS_BATAS_PEMAKAIAN, TEKS_GAGAL_BACA, TEKS_KARTU_DIPERBARUI, TEKS_KARTU_TIDAK_BERLAKU, TEKS_TOLAK,
   teksHariIni, teksTersimpan, teksUbah,
@@ -158,8 +158,15 @@ async function buatDanPutuskan(kelompok: KelompokPesan, draftAktifId?: string) {
 
 /** Pesan dalam satu jendela dipilah per urusan dulu; tiap kelompok mendapat kartunya sendiri. */
 async function buatPerUrusan(kelompok: KelompokPesan, draftAktifId?: string) {
-  for (const pesan of await pilahKelompok(kelompok, unduhLampiran)) {
-    await buatDanPutuskan({ ...kelompok, pesan }, draftAktifId);
+  const bagian = await pilahKelompok(kelompok, unduhLampiran);
+  if (bagian.length === 1) return buatDanPutuskan(kelompok, draftAktifId);
+  for (const [urutan, pesan] of bagian.entries()) {
+    const sub = { ...kelompok, pesan };
+    // Batas pemakaian AI dicek lagi untuk tiap kelompok; kelompok pertama sudah dicek pemanggil.
+    if (urutan === 0) await buatDanPutuskan(sub, draftAktifId);
+    else await denganBatasAi(sub, () => buatDanPutuskan(sub, draftAktifId));
+    // Ditutup per kelompok: bila kelompok berikutnya gagal, yang ini tidak diproses atau dibalas ulang.
+    await tandaiPesanSelesai(kelompok.accountId, pesan.map(({ id }) => id));
   }
 }
 

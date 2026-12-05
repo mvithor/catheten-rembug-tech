@@ -36,7 +36,8 @@ async function tambahDariWeb(accountId: string, masukan: MasukanWeb, sekarang: D
   if (hasil.status === "gagal_baca") {
     await kueri.pesanMasuk.update({ status: "gagal", galat: "Pesan belum berhasil dibaca." }, { where });
   }
-  if (hasil.status === "bukan_pesanan" || hasil.status === "tanya_pesanan" || hasil.status === "tanpa_sasaran") {
+  if (hasil.status === "bukan_pesanan" || hasil.status === "tanya_pesanan" || hasil.status === "tanpa_sasaran"
+    || hasil.status === "banyak_pesanan") {
     await kueri.pesanMasuk.update({ status: "selesai" }, { where });
   }
   return hasil;

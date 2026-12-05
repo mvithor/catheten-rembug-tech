@@ -26,10 +26,12 @@ describe("balasan (geser) pada kartu tertentu", () => {
       .toEqual({ jenis: "jawaban_draf", draftId: "draf-dibalas" });
   });
 
-  it.each(["disetujui", "ditolak"])("balasan pada kartu yang sudah %s diperlakukan seperti pesan biasa", (status) => {
+  it.each(["disetujui", "ditolak"])("balasan pada kartu yang sudah %s tidak mengenai kartu lain yang menunggu", (status) => {
+    // Koreksi diproses sebagai pesan baru (buat-draf menujukannya ke pesanan kartu itu bila disetujui).
     expect(pilahPesan({ tipe: "teks", isi: "jamnya jadi jam 9", ...rujuk(status) }, terbaru, sekarang))
-      .toEqual({ jenis: "jawaban_draf", draftId: "draf-terbaru" });
-    expect(pilahPesan({ tipe: "teks", isi: "ya", ...rujuk(status) }, terbaru, sekarang))
-      .toEqual({ jenis: "aksi_ambigu", jumlah: 3 });
+      .toEqual({ jenis: "draf_baru" });
+    // Kata aksi dijawab dengan keadaan kartu yang dibalas, bukan memutus kartu terbaru.
+    expect(pilahPesan({ tipe: "teks", isi: "ya", ...rujuk(status) }, { ...terbaru, jumlahMenunggu: 1 }, sekarang))
+      .toEqual({ jenis: "aksi_draf", aksi: "setujui", draftId: "draf-dibalas" });
   });
 });

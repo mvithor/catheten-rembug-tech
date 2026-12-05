@@ -10,6 +10,10 @@ export async function up(db: QueryInterface) {
   await db.sequelize.transaction(async (transaction) => {
     await db.addColumn(tabel("inbox_messages"), "konteks_wa_id", { ...kolomTambahanKonteks.inbox_messages.konteksWaId }, { transaction });
     await db.addColumn(tabel("drafts"), "kartu_wa_lama", { ...kolomTambahanKonteks.drafts.kartuWaLama }, { transaction });
+    // Balasan dicocokkan ke kartu terkini atau kartu versi lama milik akun yang sama.
+    await db.sequelize.query(
+      "CREATE INDEX drafts_kartu_wa_id ON public.drafts (account_id, kartu_wa_id) WHERE kartu_wa_id IS NOT NULL", { transaction });
+    await db.sequelize.query("CREATE INDEX drafts_kartu_wa_lama ON public.drafts USING GIN (kartu_wa_lama)", { transaction });
     await db.sequelize.query(`
       CREATE FUNCTION public.catat_kartu_wa_lama() RETURNS trigger
       LANGUAGE plpgsql SET search_path = '' AS $$

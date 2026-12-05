@@ -33,14 +33,16 @@ function rencanaKelompok(kelompok: KelompokPesan, sekarang: Date): Pekerjaan[] {
   for (const asli of kelompok.pesan) {
     let pesan = asli;
     let rute = pilahPesan(pesan, kelompok.drafAktif, sekarang);
+    // Balasan (geser) pada kartu yang menunggu menunjuk kartu itu, jadi tidak pernah ditunda.
+    const menunjukKartu = pesan.drafKonteks?.status === "menunggu";
     // Suara satu kata ("setujui") baru terbaca setelah AI. Bila didahului pesan baru, tandai dulu
     // agar kata aksinya tidak memutus draf lama, juga pada percobaan ulang.
-    if (pesan.tipe === "suara" && !pesan.draftId && adaPesanBaru && rute.jenis === "jawaban_draf" && !suaraDitunda(pesan)) {
+    if (pesan.tipe === "suara" && !pesan.draftId && adaPesanBaru && !menunjukKartu && rute.jenis === "jawaban_draf" && !suaraDitunda(pesan)) {
       pesan = { ...pesan, mediaUrl: tambahPenanda(pesan.mediaUrl, PENANDA_SUARA_DITUNDA) };
     }
     // Teks "ya"/"tolak" tidak menunjuk kartu. Setelah pesan baru, yang dimaksud pemilik belum tentu
     // draf lama. Pesan yang sudah tertaut draf (percobaan ulang keputusan) tetap diproses.
-    if (putusanSudahDitunda(pesan) || (rute.jenis === "aksi_draf" && pesan.tipe === "teks" && !pesan.draftId && adaPesanBaru)) {
+    if (putusanSudahDitunda(pesan) || (rute.jenis === "aksi_draf" && pesan.tipe === "teks" && !pesan.draftId && adaPesanBaru && !pesan.drafKonteks)) {
       rute = { jenis: "putusan_ditunda" };
     }
     // Teks yang sudah dijawab "ada N kartu" tetap dijawab sama pada percobaan ulang.

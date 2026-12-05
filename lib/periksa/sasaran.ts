@@ -107,7 +107,7 @@ type MasukanSasaran = {
 export function cariSasaran(masukan: MasukanSasaran): PesananAktif[] {
   const calon = cariSasaranMentah(masukan);
   if (masukan.ekstraksi.intent !== "info_bayar" || calon.length < 2) return calon;
-  const belumLunas = calon.filter((p) => p.dibayar == null || p.dibayar < p.total);
+  const belumLunas = calon.filter((p) => p.dibayar == null ? p.statusBayar !== "lunas" : p.dibayar < p.total);
   if (belumLunas.length) return belumLunas;
   // Semua sudah lunas: yang dimaksud pesanan yang masih berjalan, bukan riwayat.
   const hariIni = tanggalJakarta(masukan.sekarang);

@@ -154,7 +154,7 @@ export function jawabanUntukDraf(lama: EkstraksiV1, jawaban: EkstraksiV1, teks: 
   const nama = jawaban.pelanggan.nama;
   const namaLama = lama.pelanggan.nama && (namaDalamBukti(lama.pelanggan.nama, lama.pelanggan.bukti ?? "") ?? lama.pelanggan.nama);
   const namaJawaban = nama && (namaDalamBukti(nama, jawaban.pelanggan.bukti ?? "", isi) ?? nama);
-  const tandaKoreksi = /\b(?:bukan|ganti|ubah|revisi|koreksi|ralat|seharusnya|harusnya|maksudnya|jadi)\b/i.test(isi);
+  const tandaKoreksi = /\b(?:bukan|ganti|ubah|revisi|koreksi|ralat|seharusnya|harusnya|maksudnya|jadi(?:nya)?)\b/i.test(isi);
   const berisiPesanan = jawaban.item.some((i) => sebutanMenu(i) && i.jumlah !== null);
   // Nama berbeda hanya diterima sebagai koreksi nama yang terang. Draf tanpa nama boleh dijawab dengan nama.
   const namaBeda = Boolean(namaJawaban && namaLama && !namaCocok(namaJawaban, [namaLama]));
