@@ -176,13 +176,12 @@ export function KartuKeputusan({ draf, menu, posisi, selesai }: {
     : !dpValid ? "Periksa jumlah DP sebelum menyetujui." : "";
 
   return (
-    <article aria-labelledby="judul-keputusan" className="min-w-0 pb-16 md:pb-0">
-      <div className="mb-4 hidden items-baseline justify-between gap-3 md:flex">
-        <h2 id="judul-keputusan" className="text-card-title font-bold wrap-anywhere">Pesanan baru dari {data.pelanggan.nama ?? "pelanggan"}</h2>
-        <span className="shrink-0 text-caption text-muted-foreground">{posisi}</span>
+    <article aria-labelledby="judul-keputusan" className="min-w-0 pb-24 md:pb-0">
+      <div className="md:mb-4 md:flex md:items-baseline md:justify-between md:gap-3">
+        <h2 id="judul-keputusan" className="sr-only text-card-title font-bold wrap-anywhere md:not-sr-only">Pesanan baru dari {data.pelanggan.nama ?? "pelanggan"}</h2>
+        <span className="hidden shrink-0 text-caption text-muted-foreground md:block">{posisi}</span>
       </div>
-      <span className="sr-only md:hidden" aria-hidden="true">{posisi}</span>
-      <div className="grid items-start gap-4 2xl:grid-cols-[minmax(0,1fr)_minmax(12rem,.4fr)] min-[1320px]:grid-cols-[minmax(0,1fr)_minmax(11.5rem,.4fr)]">
+      <div className="grid items-start gap-4 min-[1320px]:grid-cols-[minmax(0,1fr)_minmax(11.5rem,.4fr)]">
         <div className="min-w-0 rounded-2xl bg-card p-5 md:p-0">
           <KutipanDraf draf={asal} />
           <fieldset disabled={memuat} className="grid min-w-0 grid-cols-2 gap-x-3 gap-y-5 md:gap-x-4">
@@ -224,15 +223,9 @@ export function KartuKeputusan({ draf, menu, posisi, selesai }: {
                 </div>
               );
             })}
-            <div className="order-4 col-span-2">
-              <Button type="button" variant="ghost" className="h-touch text-primary md:h-9"
-                onClick={() => itemBerubah([...items, { id: Math.max(-1, ...items.map(({ id }) => id)) + 1, menuItemId: "", jumlah: "" }])}>
-                <Plus aria-hidden="true" /> Tambah menu
-              </Button>
-            </div>
             <Kolom id="tanggal-cek" label="Tanggal kirim" ragu={raguTanggal} className="order-3 col-span-2 md:col-span-1">
               <DatePicker id="tanggal-cek" label="Tanggal kirim" value={tanggal} min={tanggalDemo} onChange={(tanggalKirim) => kolomDiubah({ tanggalKirim })}
-                className={cn(kelasIsian, raguTanggal && kelasRagu)}>{tanggal ? formatTanggal(tanggal) : "Pilih tanggal"}</DatePicker>
+                petunjuk={raguTanggal ? "tanggal-cek-ragu" : undefined} className={cn(kelasIsian, raguTanggal && kelasRagu)}>{tanggal ? formatTanggal(tanggal) : "Pilih tanggal"}</DatePicker>
             </Kolom>
             <Kolom id="jam-cek" label="Jam kirim" ragu={raguJam} className="order-5">
               <PilihanJam id="jam-cek" jam={jam} saran={saran.jamKirim} bagianAwal={data.kirim.bagian_hari}
@@ -268,6 +261,12 @@ export function KartuKeputusan({ draf, menu, posisi, selesai }: {
                 <p>{formatUang(nominal)} · sisa {formatUang(total - nominal)}</p>
               </div>
             )}
+            <div className="order-8 col-span-2">
+              <Button type="button" variant="ghost" className="h-touch text-primary md:h-9"
+                onClick={() => itemBerubah([...items, { id: Math.max(-1, ...items.map(({ id }) => id)) + 1, menuItemId: "", jumlah: "" }])}>
+                <Plus aria-hidden="true" /> Tambah menu
+              </Button>
+            </div>
           </fieldset>
           {galat && <p role="alert" className="mt-4 rounded-lg bg-gagal-bg px-3 py-2 text-gagal">{galat}</p>}
           {adaPerubahan && (

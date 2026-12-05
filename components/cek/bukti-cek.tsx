@@ -1,6 +1,7 @@
 import { Check, TriangleAlert } from "lucide-react";
 import type { Draf } from "@/lib/kontrak";
-import { labelSumber, waktuJakarta } from "@/lib/ui/data/harian";
+import { labelSumber } from "@/lib/ui/data/harian";
+import { waktuWib } from "@/lib/ui/data/pesanan";
 import { formatJam } from "@/lib/ui/format";
 
 function kutipanDenganBukti(teks: string, bukti: (string | null)[]) {
@@ -23,7 +24,7 @@ function kutipanDenganBukti(teks: string, bukti: (string | null)[]) {
 export function KutipanDraf({ draf }: { draf: Draf }) {
   const teks = draf.teksAsli ?? draf.data.transkrip;
   const { pelanggan, kirim, bayar, item } = draf.data;
-  const { jam } = waktuJakarta(draf.dibuatPada);
+  const { jam } = waktuWib(draf.dibuatPada);
   return (
     <figure className="mb-5 rounded-xl bg-secondary px-4 py-3 md:mb-4">
       <figcaption className="mb-1 text-caption font-semibold text-muted-foreground">

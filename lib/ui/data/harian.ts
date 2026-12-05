@@ -1,5 +1,5 @@
 import {
-  DaftarDrafSchema, DaftarMenuSchema, DaftarPesananSchema, HariIniSchema, UbahDrafSchema,
+  DaftarDrafSchema, DaftarMenuSchema, DaftarPesananSchema, HariIniSchema, RingkasSchema, UbahDrafSchema,
   type DaftarDraf, type Draf, type DrafDisetujui, type DrafDitolak, type HariIni,
   type Menu, type PesananRingkas, type Ringkas, type TolakDraf, type UbahDraf,
 } from "@/lib/kontrak";
@@ -8,7 +8,7 @@ import drafJson from "@/mock/draf.json";
 import hariJson from "@/mock/hari-ini.json";
 import menuJson from "@/mock/menu.json";
 import pesananJson from "@/mock/pesanan.json";
-import { ApiWebError } from "../api";
+import { apiWeb, ApiWebError } from "../api";
 import { formatJam, formatTanggal, formatUang } from "../format";
 
 const hariAwal = HariIniSchema.parse(hariJson);
@@ -21,6 +21,8 @@ const pelangganDraf = (draf: Draf) => draf.data.pelanggan.nama?.trim() || "Pelan
 const pendengar = new Set<() => void>();
 
 export const tanggalDemo = hariAwal.tanggal;
+export const HARIAN_MEMAKAI_CONTOH = process.env.NEXT_PUBLIC_HARIAN_CONTOH === "1";
+export const AKSI_DRAF_TERSEDIA = HARIAN_MEMAKAI_CONTOH;
 export const labelSumber = { chat: "Chat", suara: "Voice note", foto: "Foto nota", web: "Web" } as const;
 
 export function langgananHarian(callback: () => void) {
@@ -38,25 +40,21 @@ export function geserTanggal(tanggal: string, jumlahHari: number) {
   return hari.toISOString().slice(0, 10);
 }
 
-export function waktuJakarta(waktu: string) {
-  // WIB tetap UTC+7. Gunakan formatter bersama untuk nilai yang ditampilkan.
-  const lokal = new Date(new Date(waktu).getTime() + 7 * 3_600_000).toISOString();
-  return { tanggal: lokal.slice(0, 10), jam: lokal.slice(11, 16) };
-}
-
 export async function ambilRingkas(signal?: AbortSignal): Promise<Ringkas> {
+  if (!HARIAN_MEMAKAI_CONTOH) return RingkasSchema.parse(await apiWeb("ringkas", { signal }));
   signal?.throwIfAborted();
   return { menunggu: antrean.filter((draf) => draf.status === "menunggu").length };
 }
 
 export async function ambilDraf(signal?: AbortSignal): Promise<DaftarDraf> {
+  if (!HARIAN_MEMAKAI_CONTOH) return DaftarDrafSchema.parse(await apiWeb("draf", { signal }));
   signal?.throwIfAborted();
   return { draf: structuredClone(antrean) };
 }
 
 export async function ambilMenuCek(signal?: AbortSignal): Promise<Menu[]> {
   signal?.throwIfAborted();
-  return structuredClone(menu.filter((pilihan) => pilihan.aktif));
+  return HARIAN_MEMAKAI_CONTOH ? structuredClone(menu.filter((pilihan) => pilihan.aktif)) : [];
 }
 
 export function kekuranganDraf(draf: Draf) {
@@ -73,6 +71,10 @@ function pastikanMenunggu(draf: Draf) {
   if (draf.status !== "menunggu") throw new ApiWebError("Pesanan ini sudah diputuskan.", 409);
 }
 
+function pastikanAksiTersedia() {
+  if (!AKSI_DRAF_TERSEDIA) throw new ApiWebError("Aksi ini akan tersedia setelah server tersambung.", 503);
+}
+
 function cekNominal(status: PesananRingkas["statusBayar"] | null, nominal: number | null, nilai: number) {
   if (status === "dp" && (!nominal || nominal >= nilai)) {
     throw new ApiWebError("Jumlah DP harus lebih dari nol dan kurang dari total pesanan.", 400);
@@ -80,6 +82,7 @@ function cekNominal(status: PesananRingkas["statusBayar"] | null, nominal: numbe
 }
 
 export async function ubahDraf(id: string, perubahan: UbahDraf): Promise<Draf> {
+  pastikanAksiTersedia();
   const asal = cariDraf(id);
   pastikanMenunggu(asal);
   const draf = structuredClone(asal);
@@ -171,6 +174,7 @@ function pesananDariDraf(draf: Draf, id: string, tanggalKirim: string): PesananR
 }
 
 export async function setujuiDraf(id: string): Promise<DrafDisetujui> {
+  pastikanAksiTersedia();
   const draf = cariDraf(id);
   const tersimpan = keputusan.get(id)?.orderId;
   if (tersimpan) return { orderId: tersimpan };
@@ -191,6 +195,7 @@ export async function setujuiDraf(id: string): Promise<DrafDisetujui> {
 }
 
 export async function urungkanPersetujuan(id: string) {
+  pastikanAksiTersedia();
   const hasil = keputusan.get(id);
   if (!hasil?.orderId || !hasil.berlakuSampai || Date.now() > hasil.berlakuSampai) {
     throw new ApiWebError("Persetujuan sudah lewat batas waktu untuk diurungkan.", 409);
@@ -208,6 +213,7 @@ export async function urungkanPersetujuan(id: string) {
 }
 
 export async function tolakDraf(id: string, { alasan }: TolakDraf): Promise<DrafDitolak> {
+  pastikanAksiTersedia();
   const draf = cariDraf(id);
   if (draf.status === "ditolak") return { ok: true };
   pastikanMenunggu(draf);
@@ -218,11 +224,17 @@ export async function tolakDraf(id: string, { alasan }: TolakDraf): Promise<Draf
 }
 
 function jadwalTanggal(tanggal: string) {
-  return jadwal.filter((baris) => baris.tanggalKirim === tanggal && baris.status === "aktif")
+  return jadwal.filter((baris) => baris.tanggalKirim === tanggal && baris.status !== "batal")
     .sort((a, b) => (a.jamKirim ?? "99").localeCompare(b.jamKirim ?? "99"));
 }
 
-export async function ambilHariIni(tanggal = tanggalDemo, signal?: AbortSignal): Promise<HariIni> {
+export async function ambilHariIni(tanggal?: string, signal?: AbortSignal): Promise<HariIni> {
+  if (!HARIAN_MEMAKAI_CONTOH) {
+    const jalur = tanggal ? "hari-ini?" + new URLSearchParams({ tanggal }) : "hari-ini";
+    const data = HariIniSchema.parse(await apiWeb(jalur, { signal }));
+    return { ...data, daftarMasak: [...data.daftarMasak].sort((a, b) => b.jumlah - a.jumlah) };
+  }
+  tanggal ??= tanggalDemo;
   signal?.throwIfAborted();
   const daftar = jadwalTanggal(tanggal);
   const menunggu = antrean.filter((draf) => draf.status === "menunggu");
@@ -268,9 +280,8 @@ export async function ambilHariIni(tanggal = tanggalDemo, signal?: AbortSignal):
   });
 }
 
-export async function ambilTeksTagihan(orderId: string) {
-  const pesanan = jadwal.find(({ id }) => id === orderId);
-  if (!pesanan || !pesanan.sisa) throw new ApiWebError("Sisa pembayaran tidak ditemukan.", 404);
+export async function ambilTeksTagihan(pesanan: PesananRingkas) {
+  if (!pesanan.sisa) throw new ApiWebError("Sisa pembayaran tidak ditemukan.", 404);
   return "Halo " + pesanan.namaTampil + ", sisa pembayaran pesanan untuk " +
     formatTanggal(pesanan.tanggalKirim) + " sebesar " + formatUang(pesanan.sisa) + ". Terima kasih.";
 }

@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
-import { UpcomingPage } from "@/components/dashboard/states";
+import { CekScreen } from "@/components/cek/cek-screen";
 
 export const metadata: Metadata = { title: "Periksa pesanan" };
 
-export default function Page() {
-  return <UpcomingPage title="Periksa pesanan" description="Rincian pesanan untuk diperiksa belum tersedia." />;
+export default async function Page({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  return <CekScreen id={id} />;
 }

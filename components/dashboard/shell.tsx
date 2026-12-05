@@ -31,7 +31,7 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import { useData } from "@/hooks/use-data";
 import { Wordmark } from "./wordmark";
 import { usePerubahanHarian } from "@/hooks/use-harian";
-import { ambilRingkas } from "@/lib/ui/data/harian";
+import { ambilRingkas, HARIAN_MEMAKAI_CONTOH } from "@/lib/ui/data/harian";
 import { Toaster } from "@/components/ui/sonner";
 import { MobileNavigation } from "./mobile-navigation";
 import {
@@ -57,7 +57,7 @@ export function OwnerAvatar() {
   );
 }
 
-function DesktopMenu({ pathname, menunggu }: { pathname: string; menunggu?: number }) {
+function DesktopMenu({ pathname, menunggu, dataContoh }: { pathname: string; menunggu?: number; dataContoh: boolean }) {
   const addActive = halamanAktif(pathname, tambah.href);
   const settingsActive = halamanAktif(pathname, pengaturan.href);
   return (
@@ -65,7 +65,7 @@ function DesktopMenu({ pathname, menunggu }: { pathname: string; menunggu?: numb
       <SidebarHeader className="gap-4 px-3">
         <div className="px-2">
           <Wordmark className="w-36" />
-          <p className="mt-1 text-caption text-muted-foreground">{demo.usaha}</p>
+          {dataContoh && <p className="mt-1 text-caption text-muted-foreground">{demo.usaha}</p>}
         </div>
         <Button
           asChild
@@ -140,19 +140,21 @@ function DesktopMenu({ pathname, menunggu }: { pathname: string; menunggu?: numb
             </SidebarMenuItem>
           </SidebarMenu>
         </nav>
-        <div className="flex items-center gap-2 px-2">
-          <OwnerAvatar />
-          <div>
-            <p className="font-bold text-foreground">{demo.pemilik}</p>
-            <p className="text-caption text-muted-foreground">Pemilik</p>
+        {dataContoh && (
+          <div className="flex items-center gap-2 px-2">
+            <OwnerAvatar />
+            <div>
+              <p className="font-bold text-foreground">{demo.pemilik}</p>
+              <p className="text-caption text-muted-foreground">Pemilik</p>
+            </div>
           </div>
-        </div>
+        )}
       </SidebarFooter>
     </Sidebar>
   );
 }
 
-function DashboardHeader({ pathname, menunggu }: { pathname: string; menunggu?: number }) {
+function DashboardHeader({ pathname, menunggu, dataContoh }: { pathname: string; menunggu?: number; dataContoh: boolean }) {
   const { judul, induk } = judulHalaman(pathname);
   const diCek = halamanAktif(pathname, perluDicek.href);
   return (
@@ -176,9 +178,11 @@ function DashboardHeader({ pathname, menunggu }: { pathname: string; menunggu?: 
             </BreadcrumbItem>
           </BreadcrumbList>
         </Breadcrumb>
-        <Badge variant="secondary" className="rounded-sm border-0 bg-muted text-caption font-semibold text-muted-foreground">
-          Data contoh
-        </Badge>
+        {dataContoh && (
+          <Badge variant="secondary" className="rounded-sm border-0 bg-muted text-caption font-semibold text-muted-foreground">
+            Data contoh
+          </Badge>
+        )}
       </div>
       {pathname !== "/" && <div className="flex min-h-23 items-start gap-3 px-5 pt-6 pb-4 md:hidden">
         {induk && !diCek && (
@@ -196,9 +200,11 @@ function DashboardHeader({ pathname, menunggu }: { pathname: string; menunggu?: 
         <div className="min-w-0 flex-1">
           <Wordmark className="mb-1 w-22" />
           <p aria-hidden="true" className={induk && !diCek ? "text-detail-title font-bold" : "text-mobile-title font-bold"}>{diCek ? perluDicek.label : judul}</p>
-          <p className="text-caption text-muted-foreground">{diCek && menunggu !== undefined ? menunggu + " pesanan" : demo.usaha} · Data contoh</p>
+          {diCek && menunggu !== undefined ? (
+            <p className="text-caption text-muted-foreground">{menunggu} pesanan{dataContoh ? " · Data contoh" : ""}</p>
+          ) : dataContoh ? <p className="text-caption text-muted-foreground">{demo.usaha} · Data contoh</p> : null}
         </div>
-        {(!induk || diCek) && <OwnerAvatar />}
+        {dataContoh && (!induk || diCek) && <OwnerAvatar />}
       </div>}
     </header>
   );
@@ -207,6 +213,8 @@ function DashboardHeader({ pathname, menunggu }: { pathname: string; menunggu?: 
 export function DashboardShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const isMobile = useIsMobile();
+  const layarHarian = pathname === "/" || halamanAktif(pathname, perluDicek.href);
+  const dataContoh = !layarHarian || HARIAN_MEMAKAI_CONTOH;
   const { data: ringkas, muatUlang } = useData(ambilRingkas, { kunci: "ringkas", segarkanMs: 10_000 });
   usePerubahanHarian(muatUlang);
   return (
@@ -214,9 +222,9 @@ export function DashboardShell({ children }: { children: ReactNode }) {
       open
       keyboardShortcut={false}
     >
-      {!isMobile && <DesktopMenu pathname={pathname} menunggu={ringkas?.menunggu} />}
+      {!isMobile && <DesktopMenu pathname={pathname} menunggu={ringkas?.menunggu} dataContoh={dataContoh} />}
       <SidebarInset className="min-w-0 bg-background md:rounded-inset md:bg-card md:shadow-panel">
-        <DashboardHeader pathname={pathname} menunggu={ringkas?.menunggu} />
+        <DashboardHeader pathname={pathname} menunggu={ringkas?.menunggu} dataContoh={dataContoh} />
         <div className={pathname === "/" ? "px-5 pt-6 pb-[calc(var(--bottom-bar-height)+1.75rem)] md:p-6" : "px-5 pb-[calc(var(--bottom-bar-height)+1.75rem)] md:p-6"}>
           {children}
         </div>
