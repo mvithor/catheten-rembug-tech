@@ -79,6 +79,16 @@ describe("putusan draf", () => {
     expect(kueri.pesanan.create).not.toHaveBeenCalled();
   });
 
+  it("B4 teks ya tanpa konteks tidak menyetujui draf yang kartunya sudah digantikan ubahan web", async () => {
+    draf.createdAt = SEKARANG;
+    draf.kartuWaId = null;
+    await expect(putuskanDraf({ ...setujui, pesanId: "pesan-ya", dariTeks: true })).resolves.toEqual({ status: "kartu_belum_dilihat" });
+    expect(kueri.pesanan.create).not.toHaveBeenCalled();
+    expect(kueri.draf.update).not.toHaveBeenCalled();
+    draf.kartuWaId = "wamid.baru";
+    await expect(putuskanDraf({ ...setujui, pesanId: "pesan-ya", dariTeks: true })).resolves.toMatchObject({ status: "disetujui" });
+  });
+
   it("T2 menerima teks hingga 30 menit dan menolak ya atau tolak yang sudah lewat", async () => {
     draf.createdAt = new Date(SEKARANG.getTime() - 1_800_001);
     for (const aksi of ["setujui", "tolak"] as const) {

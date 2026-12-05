@@ -20,6 +20,9 @@ export const teksUbah = (tautan: string) => `Buka tautan ini untuk membetulkan: 
 // Balasan untuk tombol atau teks pada kartu yang sudah diputus. `jam` berformat "HH:MM".
 export const TEKS_KARTU_TIDAK_BERLAKU = "Kartu ini sudah tidak berlaku.";
 export const TEKS_KARTU_DIPERBARUI = "Kartu ini sudah diperbarui. Gunakan kartu terbaru di bawah.";
+export const TEKS_PERIKSA_KARTU_TERBARU = "Kartu ini sudah diperbarui. Periksa kartu terbaru lalu setujui.";
+export const TEKS_PUTUSAN_DITUNDA =
+  "Ada pesan baru sebelum balasan ini, jadi belum ada yang diputuskan. Periksa kartu terbaru lalu setujui atau tolak.";
 export const teksDrafSudahDitolak = (jam: string) =>
   `Draf ini sudah ditolak pukul ${formatJam(jam)}. Tidak ada yang disimpan. Teruskan ulang chat-nya bila ingin mencatat lagi.`;
 export const teksPesananSudahTersimpan = (masukan: { nama: string | null; jam: string; tautan: string }) =>

@@ -18,7 +18,7 @@ import { drafMasihBaru } from "./pemilah";
 type HasilPutusan =
   | { status: "disetujui"; orderId: string; balas: boolean }
   | { status: "ditolak"; balas: boolean }
-  | { status: "tidak_ada" | "sudah_diputus" | "kartu_basi" }
+  | { status: "tidak_ada" | "sudah_diputus" | "kartu_basi" | "kartu_belum_dilihat" }
   | { status: "belum_lengkap"; pesan: string };
 
 type MasukanPutusan = {
@@ -273,6 +273,10 @@ export async function putuskanDraf(masukan: MasukanPutusan): Promise<HasilPutusa
 
     if (masukan.konteksKartu && masukan.konteksKartu !== draf.kartuWaId) return { status: "kartu_basi" };
     if (masukan.dariTeks && !drafMasihBaru(draf.createdAt, sekarang)) return belumLengkap(TEKS_KARTU_TIDAK_BERLAKU);
+    // Diubah di web (kartuWaId kosong): teks "ya" tidak menyetujui isi yang belum dilihat di WhatsApp.
+    if (masukan.aksi === "setujui" && masukan.dariTeks && !masukan.konteksKartu && draf.kartuWaId === null) {
+      return { status: "kartu_belum_dilihat" };
+    }
 
     if (masukan.aksi === "tolak") {
       await kueri.draf.update({

@@ -129,10 +129,12 @@ async function buatDraf(
   const teks = teksPesanDraf(pesan);
   const barisAktif = draftAktifId ? await kueri.draf.findOne({
     where: { id: draftAktifId, nomorWa: kelompok?.nomorWa },
-    attributes: ["id", "jenis", "data", "pertanyaan", "orderId"],
+    attributes: ["id", "status", "jenis", "data", "pertanyaan", "orderId"],
   }) : null;
   const aktif = barisAktif?.get({ plain: true });
-  const drafAktif = aktif ? { data: aktif.data, pertanyaan: aktif.pertanyaan } : undefined;
+  // Draf yang sudah diputus tidak dikirim ke AI sebagai draf aktif.
+  const drafAktif = aktif && aktif.status !== "disetujui" && aktif.status !== "ditolak"
+    ? { data: aktif.data, pertanyaan: aktif.pertanyaan } : undefined;
   const media = kelompok || berkasWeb ? pesan.filter(({ tipe }) => tipe === "suara" || tipe === "foto") : [];
   const berkas = berkasWeb ? [berkasWeb] : await unduhLampiran(media);
   const hasil = await ekstrak({ teks, ...(berkas.length ? { berkas } : {}) }, {
