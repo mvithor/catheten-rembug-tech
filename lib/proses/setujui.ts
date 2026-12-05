@@ -11,7 +11,7 @@ import {
   type MenuAktif,
 } from "@/lib/periksa";
 import {
-  gabungItem, hargaBentrok, itemSama, menuDuaHarga, sebutanMenu, tanyaMenu, teksHargaBentrok,
+  gabungItem, hargaBentrok, itemSama, lengkapiId, menuDuaHarga, sebutanMenu, tanyaMenu, teksHargaBentrok,
 } from "@/lib/periksa/perubahan";
 import { hargaPesanSah } from "@/lib/periksa/angka";
 import { rencanaBayarDraf } from "@/lib/periksa/rencana-bayar";
@@ -174,8 +174,10 @@ async function ubahPesanan(konteks: Konteks, pesanan: Attributes<Order>): Promis
       });
       const menu: MenuAktif[] = await ambilMenuDraf(kueri, transaction);
       const idMenu = new Map(lama.map(({ namaMenu, menuItemId }) => [samakan(namaMenu), menuItemId]));
-      // Baris ganda menu yang sama dihitung satu, sama dengan yang diterapkan.
-      const dasar = gabungItem(lama);
+      // Baris ganda menu yang sama dihitung satu, sama dengan yang diterapkan. ID yang kosong
+      // dilengkapi dulu agar baris tanpa ID tidak terpisah dari baris senamanya.
+      const lengkap = lengkapiId(lama, menu);
+      const dasar = gabungItem(lengkap);
       for (const usulan of draf.data.item) {
         const sebutan = sebutanMenu(usulan);
         const dikenal = sebutan ? cariMenu(usulan.menu, menu) || cariMenu(usulan.teks, menu) || idMenu.get(samakan(sebutan))
@@ -190,7 +192,7 @@ async function ubahPesanan(konteks: Konteks, pesanan: Attributes<Order>): Promis
         ...satu,
         menuItemId: satu.menuItemId ?? cariMenu(satu.namaMenu, menu)?.id ?? idMenu.get(samakan(satu.namaMenu)) ?? null,
       });
-      const bentrok = menuDuaHarga(lama) ?? hargaBentrok(lama, draf.data.item, menu);
+      const bentrok = menuDuaHarga(lengkap) ?? hargaBentrok(lengkap, draf.data.item, menu);
       if (bentrok) return belumLengkap(teksHargaBentrok(bentrok));
       item = terapkanPerubahan(dasar, draf.data.item, menu).map(denganId);
       const total = totalItem(item);

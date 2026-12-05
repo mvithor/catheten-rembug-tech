@@ -1,7 +1,7 @@
 import type { EkstraksiV1 } from "@/lib/kontrak";
 import { formatJam, formatTanggal, formatUang } from "@/lib/format";
 import {
-  gabungItem, hargaBentrok, kunciMenu, menuDuaHarga, teksHargaBentrok, terapkanPerubahan, totalItem, type MenuAktif,
+  gabungItem, hargaBentrok, kunciMenu, lengkapiId, menuDuaHarga, teksHargaBentrok, terapkanPerubahan, totalItem, type MenuAktif,
 } from "@/lib/periksa/perubahan";
 import type { PesananAktif } from "@/lib/periksa/sasaran";
 import { rencanaBayarDraf } from "@/lib/periksa/rencana-bayar";
@@ -11,7 +11,9 @@ const tulisCara = (cara: PesananAktif["cara"]) => cara === "diambil" ? "Ambil se
 
 export function ringkasPerubahanDraf(data: EkstraksiV1, sasaran: PesananAktif, menu: MenuAktif[], jamSaran?: string) {
   const { kirim } = data;
-  const item = terapkanPerubahan(sasaran.item, data.item, menu);
+  // Sama dengan Setujui: ID yang kosong dilengkapi sebelum digabung dan diterapkan.
+  const lengkap = lengkapiId(sasaran.item, menu);
+  const item = terapkanPerubahan(lengkap, data.item, menu);
   const total = totalItem(item);
   const sisaItem = [...item];
   const baris = (label: string, lama: string, baru = lama) => ({ label, lama, baru });
@@ -31,8 +33,8 @@ export function ringkasPerubahanDraf(data: EkstraksiV1, sasaran: PesananAktif, m
       baris(`Harga satuan ${label}`, lama ? harga(lama.hargaSatuan) : KOSONG, baru ? harga(baru.hargaSatuan) : KOSONG)];
   }
 
-  const lamaGabung = gabungItem(sasaran.item);
-  const bentrok = menuDuaHarga(sasaran.item) ?? hargaBentrok(sasaran.item, data.item, menu);
+  const lamaGabung = gabungItem(lengkap);
+  const bentrok = menuDuaHarga(lengkap) ?? hargaBentrok(lengkap, data.item, menu);
   const catatan = [data.item.length && bentrok ? teksHargaBentrok(bentrok) : null, rencana.peringatan ?? rencana.catatan]
     .filter(Boolean).join(" ");
 
