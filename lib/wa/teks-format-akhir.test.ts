@@ -30,7 +30,7 @@ const besar = { ...pesanan("besar", "Bu Rina Wulandari", "2026-12-06", 20), item
   statusBayar: "dp" as const, cara: "diantar" as const, alamat: "Jl. Mawar 5" };
 
 const ringkas = (id: string, nama: string): PesananRingkas => ({
-  id, namaTampil: nama, tanggalKirim: "2026-12-06", jamKirim: "11:00", cara: "diantar", alamat: null, status: "aktif", sumber: "wa",
+  id, namaTampil: nama, tanggalKirim: "2026-12-06", jamKirim: "11:00", cara: "diantar", alamat: null, status: "aktif", sumber: "chat",
   item: enam, totalBox: 100, total, dibayar: 0, sisa: total, statusBayar: "belum_bayar",
 } as PesananRingkas);
 
