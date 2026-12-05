@@ -33,26 +33,58 @@ export function cobaKodeDemo(header: Headers, sekarang = Date.now()): number | n
 
 const sha256 = (teks: string) => createHash("sha256").update(teks).digest();
 
+// Tujuan tautan hanya jalur internal yang dikenal, agar tautan tidak bisa dipakai mengalihkan ke situs lain.
+const POLA_TUJUAN = /^\/(?:(?:cek|pesanan)(?:\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})?)?$/;
+
+/** Tujuan aman setelah masuk. Nilai di luar daftar diabaikan menjadi "/". */
+export function tujuanMasuk(nilai: string | null | undefined): string {
+  const tujuan = nilai?.toLowerCase() ?? "";
+  return POLA_TUJUAN.test(tujuan) ? tujuan : "/";
+}
+
+// Tujuan ikut di-hash bersama token, jadi tujuan di tautan tidak bisa diganti tanpa membatalkan token.
+// Tujuan "/" memakai hash lama agar tautan yang sudah terkirim tetap berlaku.
+const hashToken = (token: string, tujuan: string) =>
+  sha256(tujuan === "/" ? token : `${token}\n${tujuan}`).toString("hex");
+
 /** Kembalikan tautan masuk untuk dikirim bot. Yang disimpan hanya hash token. */
-export async function buatTautanMasuk(accountId: string, sekarang = new Date()): Promise<string> {
+export async function buatTautanMasuk(
+  accountId: string,
+  opsi: { tujuan?: string; sekarang?: Date } = {},
+): Promise<string> {
   const asal = process.env.APP_URL;
   if (!asal) throw new Error("APP_URL wajib diisi.");
+  const { sekarang = new Date() } = opsi;
+  const tujuan = tujuanMasuk(opsi.tujuan);
 
   const token = randomBytes(32).toString("base64url");
   const tautan = new URL("/masuk", asal);
   tautan.searchParams.set("t", token);
+  if (tujuan !== "/") tautan.searchParams.set("ke", tujuan);
   await kueriAkun(accountId).token.create({
-    tokenHash: sha256(token).toString("hex"),
+    tokenHash: hashToken(token, tujuan),
     berlakuSampai: new Date(sekarang.getTime() + UMUR_TAUTAN_MENIT * 60_000),
   });
   return tautan.toString();
 }
 
-// Token unik dicari sebelum accountId diketahui.
-export async function akunDariTautan(token: string, sekarang = new Date()): Promise<string | null> {
+// Token unik dicari sebelum accountId diketahui. Tujuan dinormalkan di sini, bukan oleh pemanggil.
+export async function akunDariTautan(token: string, tujuan = "/", sekarang = new Date()): Promise<string | null> {
   const baris = await getDb().model.LoginToken.findOne({
     attributes: ["accountId"],
-    where: { tokenHash: sha256(token).toString("hex"), berlakuSampai: { [Op.gt]: sekarang } },
+    where: { tokenHash: hashToken(token, tujuanMasuk(tujuan)), berlakuSampai: { [Op.gt]: sekarang } },
+  });
+  return baris?.getDataValue("accountId") ?? null;
+}
+
+/**
+ * Pemilik tautan tanpa memeriksa masa berlaku. Hanya untuk mengarahkan pengguna yang sesinya
+ * masih berlaku ke tujuan tautan lama miliknya sendiri; tidak pernah dipakai untuk membuat sesi.
+ */
+export async function pemilikTautan(token: string, tujuan = "/"): Promise<string | null> {
+  const baris = await getDb().model.LoginToken.findOne({
+    attributes: ["accountId"],
+    where: { tokenHash: hashToken(token, tujuanMasuk(tujuan)) },
   });
   return baris?.getDataValue("accountId") ?? null;
 }

@@ -266,7 +266,7 @@ describe("teks bot", () => {
         pelanggan: { nama: "Mbak Ayu", item: [{ namaMenu: "Snack Box", jumlah: 25 }] },
       }),
     ).toBe(
-      'Tersimpan.\nSelasa, 8 Des: 1 pesanan, 25 box.\nTeks untuk pelanggan: "Baik Mbak Ayu, pesanan Snack Box 25 box untuk Selasa 8 Des sudah kami catat."\nLihat jadwal: <tautan>',
+      'Tersimpan.\nSelasa, 8 Des: 1 pesanan, 25 box.\nTeks untuk pelanggan: "Baik Mbak Ayu, pesanan Snack Box 25 box untuk Selasa 8 Des sudah kami catat."\nLihat pesanan: <tautan>',
     );
   });
 

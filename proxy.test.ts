@@ -61,6 +61,15 @@ describe("proxy", () => {
     expect(balasan.headers.get("location")).toBe("https://contoh.example/api/masuk/tautan?t=abc_-1");
   });
 
+  it("meneruskan tujuan tautan bot, juga untuk pengguna yang sudah masuk", () => {
+    for (const sesi of [undefined, buatTokenSesi("akun-a")]) {
+      const balasan = proxy(minta("/masuk?t=abc&ke=%2Fpesanan", sesi));
+      expect(balasan.headers.get("location")).toBe("https://contoh.example/api/masuk/tautan?t=abc&ke=%2Fpesanan");
+      expect(balasan.headers.get("cache-control")).toBe("no-store");
+      expect(balasan.headers.get("referrer-policy")).toBe("no-referrer");
+    }
+  });
+
   it("membuka jalur publik dan aset statis", () => {
     for (const jalur of ["/beranda", "/masuk", "/api/masuk/demo", "/api/webhooks/kirimdev", "/api/webhooks/meta", "/api/webhooks/meta?hub.mode=subscribe", "/api/sehat", "/favicon.ico", "/_next/static/a.js"]) {
       expect(diteruskan(proxy(minta(jalur))), jalur).toBe(true);

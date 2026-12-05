@@ -7,6 +7,8 @@ const { kueri, buatDraf, kirimTeks, ambilHariIni, buatTautanMasuk, putuskanDraf 
   kueri: {
     panggilanAi: { count: vi.fn() },
     pesanMasuk: { update: vi.fn() },
+    draf: { findOne: vi.fn() },
+    pesanan: { findOne: vi.fn() },
   },
   buatDraf: vi.fn(), kirimTeks: vi.fn(), ambilHariIni: vi.fn(), buatTautanMasuk: vi.fn(), putuskanDraf: vi.fn(),
 }));
@@ -105,5 +107,30 @@ describe("balasan ke nomor pengirim", () => {
     await penanganWhatsApp.aksi_draf!(tombol, { jenis: "aksi_draf", aksi, draftId: drafA });
     expect(putuskanDraf).toHaveBeenCalledExactlyOnceWith({ accountId: "akun-a", draftId: drafA, aksi, pesanId: "p1" });
     expect(kirimTeks).toHaveBeenCalledExactlyOnceWith(nomorTim, expect.any(String), `${aksi}:p1`);
+  });
+});
+
+describe("tautan balasan menuju halaman terkait", () => {
+  const draftId = "20000000-0000-4000-8000-000000000000";
+  const orderId = "30000000-0000-4000-8000-000000000000";
+  const tombol = (aksi: string) => ({ ...kelompok(), pesan: [{ ...kelompok().pesan[0], tipe: "tombol" as const, isi: `${aksi}:${draftId}` }] });
+
+  beforeEach(() => buatTautanMasuk.mockResolvedValue("https://contoh.invalid/masuk?t=abc"));
+
+  it("Tersimpan setelah Setujui menaut ke /pesanan/<id>", async () => {
+    putuskanDraf.mockResolvedValue({ status: "disetujui", orderId, balas: true });
+    kueri.pesanan.findOne.mockResolvedValue({ getDataValue: () => "2026-12-08" });
+    kueri.draf.findOne.mockResolvedValue({ getDataValue: () => "ubah_pesanan" });
+    ambilHariIni.mockResolvedValue({ tanggal: "2026-12-08", jadwal: [] });
+    await penanganWhatsApp.aksi_draf!(tombol("setujui"), { jenis: "aksi_draf", aksi: "setujui", draftId });
+    expect(buatTautanMasuk).toHaveBeenCalledExactlyOnceWith("akun-a", { tujuan: `/pesanan/${orderId}` });
+    expect(kirimTeks.mock.calls[0][1]).toContain("Lihat pesanan: https://contoh.invalid/masuk?t=abc");
+  });
+
+  it("Ubah pada draf yang perlu dicek menaut ke /cek/<id>", async () => {
+    kueri.draf.findOne.mockResolvedValue({ get: () => ({ status: "menunggu", orderId: null }) });
+    await penanganWhatsApp.aksi_draf!(tombol("ubah"), { jenis: "aksi_draf", aksi: "ubah", draftId });
+    expect(buatTautanMasuk).toHaveBeenCalledExactlyOnceWith("akun-a", { tujuan: `/cek/${draftId}` });
+    expect(kirimTeks.mock.calls[0][1]).toBe("Buka tautan ini untuk membetulkan: https://contoh.invalid/masuk?t=abc");
   });
 });

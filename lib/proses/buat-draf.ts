@@ -158,7 +158,9 @@ async function buatDraf(
     if (!kelompok) return { status: "tanya_pesanan" } as const;
     const { accountId } = kelompok;
     const cari = await cariPesananTanya(accountId, hasil.data.tanya, sekarang);
-    await balasTeks(kelompok, teksJawabanTanya({ ...cari, tautan: await buatTautanMasuk(accountId) }), "tanya-pesanan");
+    const [satu] = cari.pesanan;
+    const tujuan = cari.total === 1 && satu ? `/pesanan/${satu.id}` : "/pesanan";
+    await balasTeks(kelompok, teksJawabanTanya({ ...cari, tautan: await buatTautanMasuk(accountId, { tujuan }) }), "tanya-pesanan");
     return;
   }
 
