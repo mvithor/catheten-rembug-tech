@@ -20,6 +20,7 @@ import {
   type IsiEkspor,
   type PesananDetail,
   type PesananDibatalkan,
+  type PesananRingkas,
   type StatusBayar,
   type UbahPesanan,
 } from "@/lib/kontrak";
@@ -93,6 +94,12 @@ export async function batalkanPesanan(id: string, alasan: string): Promise<Pesan
     metode: "POST", isi: isi.data,
   }));
   if (!hasil.success) throw new Error("Balasan pembatalan tidak bisa dibaca. Muat ulang untuk melihat status pesanan.");
+  return hasil.data;
+}
+
+export async function tandaiSelesai(id: string): Promise<PesananRingkas> {
+  const hasil = PesananRingkasSchema.safeParse(await apiWeb(`pesanan/${encodeURIComponent(id)}/selesai`, { metode: "POST" }));
+  if (!hasil.success) throw new Error("Balasan belum bisa dibaca. Muat ulang untuk melihat status pesanan.");
   return hasil.data;
 }
 

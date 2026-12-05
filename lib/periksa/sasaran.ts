@@ -6,7 +6,7 @@ import { hariDari, hariDisebut, pisahTanggalPerubahan, tanggalAngkaDisebut, tang
 export type PesananAktif = Pick<
   PesananRingkas,
   "id" | "namaTampil" | "tanggalKirim" | "jamKirim" | "item" | "total"
-> & Partial<Pick<PesananRingkas, "cara" | "alamat" | "dibayar" | "statusBayar">> & { namaLain?: string[] };
+> & Partial<Pick<PesananRingkas, "cara" | "alamat" | "dibayar" | "statusBayar" | "status">> & { namaLain?: string[] };
 
 const SAPAAN = new Set([
   "bu", "ibu", "pak", "pa", "bapak", "mbak", "mba", "mb", "mas", "kak", "kakak",
@@ -104,7 +104,9 @@ export function cariSasaran(masukan: {
   if (!nama || !rapikan(nama)) return [];
 
   const hariIni = tanggalJakarta(sekarang);
-  const mendatang = pesananAktif.filter((p) => p.tanggalKirim >= hariIni);
+  // Info bayar boleh menunjuk pesanan selesai yang sudah lewat (daftar dari ambilSasaranKartu, 14 hari).
+  const mendatang = pesananAktif.filter((p) => p.tanggalKirim >= hariIni
+    || (ekstraksi.intent === "info_bayar" && p.status === "selesai"));
 
   // Nama lengkap didahulukan, supaya "Bu Sari" tidak tertukar dengan "Pak Sari".
   let calon = mendatang.filter((p) => namaPesanan(p).some((n) => rapikan(n) === rapikan(nama) && !bedaSapaan(nama, n, p.namaTampil)));

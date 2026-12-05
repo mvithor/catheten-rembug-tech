@@ -4,10 +4,12 @@ export const SumberPesanMasukSchema = z.enum(["whatsapp", "web"]);
 export const TipePesanMasukSchema = z.enum(["teks", "suara", "foto", "tombol"]);
 export const StatusPesanMasukSchema = z.enum(["baru", "diproses", "selesai", "gagal"]);
 export const JENIS_DRAF_K1 = ["pesanan_baru", "ubah", "batal", "info_bayar"] as const;
-export const JenisDrafSchema = z.enum([...JENIS_DRAF_K1, "ubah_pelanggan", "ubah_menu"]);
+export const JenisDrafSchema = z.enum([...JENIS_DRAF_K1, "ubah_pelanggan", "ubah_menu", "selesai"]);
 export const StatusDrafSchema = z.enum(["menunggu", "disetujui", "ditolak", "digantikan"]);
 export const CaraKirimSchema = z.enum(["diantar", "diambil"]);
 export const StatusPesananSchema = z.enum(["aktif", "selesai", "batal"]);
+/** Keterangan riwayat saat pesanan ditandai selesai. Riwayatnya berjenis "ubah" (enum order_events tetap). */
+export const KETERANGAN_SELESAI = "Pesanan ditandai selesai.";
 export const SumberPesananSchema = z.enum(["chat", "suara", "foto", "web"]);
 export const StatusBayarSchema = z.enum(["belum_bayar", "dp", "lunas"]);
 export const JenisRiwayatPesananSchema = z.enum(["dibuat", "ubah", "bayar", "batal"]);

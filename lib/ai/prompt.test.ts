@@ -82,6 +82,14 @@ describe("susunPrompt", () => {
     expect(bagian.find((b) => b.inlineData)?.inlineData).toEqual({ mimeType: "audio/ogg", data: "AQID" });
   });
 
+  it("membedakan intent selesai dari kabar bayar, selesai dimasak, dan pesanan baru", () => {
+    const { instruksi } = susunPrompt({ teks: "x" }, konteks);
+    expect(instruksi).toContain('Intent "selesai"');
+    expect(instruksi).toContain('"Bu Rina sudah transfer 200rb", "sudah lunas") tetap "info_bayar"');
+    expect(instruksi).toContain('"Selesai dimasak", "sudah siap", atau "acara selesai" BUKAN intent "selesai"');
+    expect(instruksi).toContain('tetap "pesanan_baru" walau memuat kata "selesai"');
+  });
+
   it("memuat aturan dan contoh tanya_pesanan tanpa menjawab", () => {
     const { instruksi } = susunPrompt({ teks: "x" }, konteks);
     expect(instruksi).toContain('intent "tanya_pesanan"');

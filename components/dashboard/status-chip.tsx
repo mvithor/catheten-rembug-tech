@@ -1,4 +1,4 @@
-import { Ban, Check, CircleX, Contrast, TriangleAlert } from "lucide-react";
+import { Ban, Check, CircleX, Contrast, PackageCheck, TriangleAlert } from "lucide-react";
 import { cn } from "cn";
 import { Badge } from "@/components/ui/badge";
 
@@ -10,6 +10,8 @@ const statuses = {
   belum_bayar: { label: "Belum bayar", icon: CircleX, colors: "bg-gagal-bg text-gagal" },
   dp: { label: "DP", icon: Contrast, colors: "bg-dp-bg text-dp" },
   lunas: { label: "Lunas", icon: Check, colors: "bg-lunas-bg text-lunas" },
+  // Abu netral: pesanan sudah diantar atau diambil, tidak menunggu tindakan selain pembayaran.
+  selesai: { label: "Selesai", icon: PackageCheck, colors: "bg-ditolak-bg text-ditolak" },
 };
 
 export function StatusChip({ status }: { status: keyof typeof statuses }) {

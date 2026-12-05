@@ -211,6 +211,8 @@ async function susunItem(
   });
 }
 
+export const PESAN_UBAH_SELESAI = "Pesanan yang sudah selesai tidak bisa diubah. Pembayaran tetap bisa dicatat.";
+
 /** Satu transaksi: pesanan, item, dan satu baris riwayat berisi kolom yang berubah saja. */
 export async function ubahPesanan(
   accountId: string,
@@ -229,6 +231,7 @@ export async function ubahPesanan(
       await kueri.akun.findOne({ attributes: ["id"], transaction, lock: transaction.LOCK.NO_KEY_UPDATE });
     }
     const pesanan = await kunciPesanan(kueri, id, transaction);
+    if (pesanan.status === "selesai") throw new GalatLayanan(409, "pesanan_selesai", PESAN_UBAH_SELESAI);
     const ubah: Partial<Attributes<Order>> = {};
     const sebelum: Record<string, unknown> = {};
     const sesudah: Record<string, unknown> = {};

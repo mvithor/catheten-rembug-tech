@@ -2,17 +2,18 @@
 
 import { TriangleAlert, Users } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { cn } from "cn";
 import { EmptyState, ErrorState, LoadingState } from "@/components/dashboard/states";
 import { Button } from "@/components/ui/button";
 import { useData } from "@/hooks/use-data";
 import { formatJam, formatTanggal, formatUang } from "@/lib/format";
-import type { PesananDetail } from "@/lib/kontrak";
+import { KETERANGAN_SELESAI, type PesananDetail } from "@/lib/kontrak";
 import { muatDetailPesanan, waktuWib } from "@/lib/ui/data/pesanan";
 import { ChipBayar, ChipStatusPesanan, tombolUtama } from "./bersama";
 import { DialogPembayaran, DialogUbahPesanan, LABEL_BAYAR } from "./dialog-aksi-pesanan";
 import { DialogBatalPesanan, teksPengingatBatal } from "./dialog-batal-pesanan";
+import { AlasanUbahTerkunci, DialogSelesaiPesanan, UbahTerkunci } from "./dialog-selesai-pesanan";
 import { DialogTagihan } from "./dialog-tagihan";
 import { hariBulan, isiPesanan, LABEL_SUMBER, potongKutipan } from "./logika";
 
@@ -130,7 +131,7 @@ function Riwayat({ pesanan }: { pesanan: PesananDetail }) {
               {urutan < pesanan.riwayat.length - 1 && (
                 <span aria-hidden="true" className="absolute top-5 bottom-0 left-1 w-0.5 bg-border" />
               )}
-              <p className="font-bold">{judul[r.jenis]}</p>
+              <p className="font-bold">{r.keterangan === KETERANGAN_SELESAI ? "Pesanan selesai" : judul[r.jenis]}</p>
               <p>{r.keterangan}</p>
               <p className="text-caption text-muted-foreground">{waktuSingkat(r.waktu)}</p>
             </li>
@@ -146,6 +147,7 @@ function Isi({ pesanan, menunggu, onTersimpan }: { pesanan: PesananDetail; menun
   const waktuKirim = [formatTanggal(pesanan.tanggalKirim), pesanan.jamKirim ? formatJam(pesanan.jamKirim) : "Jam belum diisi"].join(", ");
   const aktif = pesanan.status !== "batal";
   const teksTagihan = aktif && pesanan.sisa > 0 ? pesanan.teksTagihan : null;
+  const idAlasanUbah = useId();
 
   return (
     <div className={cn("min-w-0", aktif && "pb-20 md:pb-0")}>
@@ -160,19 +162,22 @@ function Isi({ pesanan, menunggu, onTersimpan }: { pesanan: PesananDetail; menun
             {teksTagihan && <DialogTagihan pesanan={pesanan} teksTagihan={teksTagihan}
               label={<><span className="md:hidden">Salin tagihan</span><span className="hidden md:inline">Salin teks tagihan</span></>}
               className="min-w-0 flex-1 gap-1.5 px-2 md:flex-initial md:px-4" />}
-            <DialogUbahPesanan pesanan={pesanan} menunggu={menunggu} onTersimpan={onTersimpan}
-              className="min-w-0 flex-1 px-2 md:flex-initial md:px-4" />
+            {pesanan.status === "selesai"
+              ? <UbahTerkunci idAlasan={idAlasanUbah} className="min-w-0 flex-1 px-2 md:flex-initial md:px-4" />
+              : <DialogUbahPesanan pesanan={pesanan} menunggu={menunggu} onTersimpan={onTersimpan}
+                className="min-w-0 flex-1 px-2 md:flex-initial md:px-4" />}
           </div>
         )}
       </div>
 
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <ChipBayar pesanan={pesanan} />
-        {pesanan.status !== "batal" && <ChipStatusPesanan status={pesanan.status} />}
+        {pesanan.status === "aktif" && <ChipStatusPesanan status={pesanan.status} />}
         <span className="hidden text-caption text-muted-foreground md:inline">
           Dari {LABEL_SUMBER[pesanan.sumber].toLowerCase()}{dibuat && `, ${waktuSingkat(dibuat.waktu)}`}
         </span>
       </div>
+      {pesanan.status === "selesai" && <AlasanUbahTerkunci id={idAlasanUbah} className="mt-2" />}
 
       <div className="mt-7 grid gap-7 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] lg:content-start lg:items-start lg:gap-x-10">
         <div className={cn(kartu, "md:hidden")}>
@@ -197,7 +202,10 @@ function Isi({ pesanan, menunggu, onTersimpan }: { pesanan: PesananDetail; menun
       </div>
 
       {pesanan.status === "aktif" && (
-        <DialogBatalPesanan pesanan={pesanan} menunggu={menunggu} onTersimpan={onTersimpan} className="mt-6 w-full md:w-auto" />
+        <div className="mt-6 flex flex-col gap-3 md:flex-row md:flex-wrap">
+          <DialogSelesaiPesanan pesanan={pesanan} menunggu={menunggu} onTersimpan={onTersimpan} className="w-full md:w-auto" />
+          <DialogBatalPesanan pesanan={pesanan} menunggu={menunggu} onTersimpan={onTersimpan} className="w-full md:w-auto" />
+        </div>
       )}
     </div>
   );

@@ -5,6 +5,7 @@ import { kueriAkun } from "@/lib/db";
 import { buatTautanMasuk } from "@/lib/layanan/masuk";
 import { jamJakarta } from "@/lib/periksa/tanggal";
 import { TEKS_KARTU_TIDAK_BERLAKU, teksDrafSudahDitolak, teksPesananSudahTersimpan, teksUbahSudahTersimpan } from "@/lib/wa/teks";
+import { teksSelesaiSudahTersimpan } from "@/lib/wa/teks-selesai";
 
 type DrafLama = Pick<Attributes<Draft>, "jenis" | "status" | "orderId" | "disetujuiPada" | "ditolakPada" | "updatedAt">;
 
@@ -35,6 +36,11 @@ export async function teksKartuLama(accountId: string, draf: DrafLama | null, ak
     where: { id: draf.orderId }, attributes: ["namaTampil"],
   });
   const nama = pesanan?.getDataValue("namaTampil");
+  if (draf.jenis === "selesai") {
+    return teksSelesaiSudahTersimpan({
+      nama: nama && nama !== "Tanpa nama" ? nama : null, jam: jamJakarta(draf.disetujuiPada ?? draf.updatedAt), tautan,
+    });
+  }
   return teksPesananSudahTersimpan({
     nama: nama && nama !== "Tanpa nama" ? nama : null,
     jam: jamJakarta(draf.disetujuiPada ?? draf.updatedAt),

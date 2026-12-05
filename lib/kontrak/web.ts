@@ -372,6 +372,7 @@ export const kontrakWeb = {
     body: BatalPesananSchema,
     keluaran: PesananDibatalkanSchema,
   },
+  "POST pesanan/:id/selesai": { parameter: ParameterIdSchema, keluaran: PesananRingkasSchema },
   "GET penjualan": { query: QueryPenjualanSchema, keluaran: PenjualanSchema },
   "GET pelanggan": { query: QueryPelangganSchema, keluaran: DaftarPelangganSchema },
   "PATCH pelanggan/:id": { parameter: ParameterIdSchema, body: UbahPelangganSchema, keluaran: PelangganSchema },

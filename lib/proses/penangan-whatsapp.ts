@@ -1,7 +1,7 @@
 import { kontrakWeb, type PesananRingkas } from "@/lib/kontrak";
 import { ambilMenuDraf } from "@/lib/layanan/konteks-draf";
 import { cariMenu } from "@/lib/periksa/perubahan";
-import { kueriAkun } from "@/lib/db";
+import { getDb, kueriAkun } from "@/lib/db";
 import { batasAiTercapai, tandaiPesanKenaBatas } from "@/lib/layanan/batas-ai";
 import { ambilHariIni } from "@/lib/layanan/hari-ini";
 import { buatTautanMasuk } from "@/lib/layanan/masuk";
@@ -14,6 +14,8 @@ import { ambilDrafLama, teksKartuLama, teksUsahaTersimpan } from "./balasan-draf
 import { buatDrafDariWhatsApp, kirimUlangKartu } from "./buat-draf";
 import { TEKS_FORMAT_PESAN, TEKS_PERIKSA_KARTU_TERBARU, TEKS_PUTUSAN_DITUNDA } from "@/lib/wa/teks";
 import { putuskanDraf } from "./setujui";
+import { teksSelesaiTersimpan } from "@/lib/wa/teks-selesai";
+import { ringkasSatu } from "@/lib/layanan/pembayaran";
 import type { PenanganPesan } from "./penyapu";
 import { GagalJawabTanya, balasGagalJawab } from "./jawab-tanya";
 
@@ -29,9 +31,16 @@ async function konfirmasi(accountId: string, draftId: string, orderId: string) {
     where: { id: orderId }, attributes: ["id", "tanggalKirim", "namaTampil"],
   });
   if (!pesanan) throw new Error("Pesanan tersimpan tidak ditemukan.");
+  const draf = await kueri.draf.findOne({ where: { id: draftId }, attributes: ["jenis"] });
+  const tautan = () => buatTautanMasuk(accountId, { tujuan: `/pesanan/${orderId}` });
+  if (draf?.getDataValue("jenis") === "selesai") {
+    // Sisa dihitung layanan yang sama dengan halaman pesanan.
+    const ringkas = await ringkasSatu(accountId, orderId, getDb());
+    const nama = ringkas.namaTampil === "Tanpa nama" ? null : ringkas.namaTampil;
+    return { pemilik: teksSelesaiTersimpan({ nama, sisa: ringkas.sisa, tautan: await tautan() }), pelanggan: null };
+  }
   const tanggalKirim = pesanan.getDataValue("tanggalKirim");
   const { jadwal } = await ambilHariIni(accountId, tanggalKirim);
-  const draf = await kueri.draf.findOne({ where: { id: draftId }, attributes: ["jenis"] });
   // Satuan dari daftar menu (termasuk yang nonaktif); menu di luar daftar dihitung box.
   const menu = jadwal.length ? await ambilMenuDraf(kueri) : [];
   const denganSatuan = (item: PesananRingkas["item"]) => item.map(({ menuItemId, namaMenu, jumlah }) => ({
@@ -47,7 +56,7 @@ async function konfirmasi(accountId: string, draftId: string, orderId: string) {
       ? { nama: tersimpan.namaTampil === "Tanpa nama" ? null : tersimpan.namaTampil, item: denganSatuan(tersimpan.item) }
       : null,
     untukPelanggan: draf?.getDataValue("jenis") === "pesanan_baru",
-    tautan: await buatTautanMasuk(accountId, { tujuan: `/pesanan/${orderId}` }),
+    tautan: await tautan(),
   });
 }
 

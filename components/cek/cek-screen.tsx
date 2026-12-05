@@ -21,7 +21,13 @@ import { KartuKeputusan } from "./kartu-keputusan";
 
 const labelJenis = {
   pesanan_baru: "Pesanan baru", ubah: "Perubahan", batal: "Pembatalan", info_bayar: "Pembayaran",
-  ubah_pelanggan: "Perubahan pelanggan", ubah_menu: "Perubahan menu",
+  ubah_pelanggan: "Perubahan pelanggan", ubah_menu: "Perubahan menu", selesai: "Tandai selesai",
+};
+/** Kartu Tandai selesai tidak menyangkut jadwal: putusannya hanya mengubah status pesanan. */
+const keputusanKartuSelesai = {
+  disetujui: "Pesanan terkait sudah ditandai selesai.",
+  ditolak: "Kartu ditolak. Status pesanan tidak berubah.",
+  digantikan: "Kartu ini sudah digantikan oleh catatan yang lebih baru.",
 };
 const keputusanSelesai = {
   disetujui: "Pesanan sudah masuk jadwal dan daftar masak.",
@@ -35,6 +41,7 @@ const deskripsiSetujui = {
   info_bayar: "Pembayaran akan dicatat pada pesanan terkait.",
   ubah_pelanggan: "Nilai baru akan disimpan di data pelanggan.",
   ubah_menu: "Perubahan akan disimpan di Menu dan harga.",
+  selesai: "Pesanan terkait akan ditandai selesai. Pembayaran tetap bisa dicatat sesudahnya.",
 };
 const hasilSetujui = {
   pesanan_baru: keputusanSelesai.disetujui,
@@ -43,6 +50,7 @@ const hasilSetujui = {
   info_bayar: "Pembayaran sudah dicatat pada pesanan terkait.",
   ubah_pelanggan: "Data pelanggan diperbarui.",
   ubah_menu: "Daftar menu diperbarui.",
+  selesai: "Pesanan terkait sudah ditandai selesai.",
 };
 const namaPelanggan = (draf: Draf) => namaTampilDraf(draf);
 const namaKeputusan = (draf: Draf) => jenisDrafUsaha(draf.jenis) ? labelJenis[draf.jenis] : "Pesanan " + namaPelanggan(draf);
@@ -172,7 +180,8 @@ export function CekScreen() {
           ) : pilihan ? (
             <EmptyState
               title={namaKeputusan(pilihan)}
-              description={jenisDrafUsaha(pilihan.jenis) ? `Perubahan ini sudah ${pilihan.status}.` : keputusanSelesai[pilihan.status]}
+              description={jenisDrafUsaha(pilihan.jenis) ? `Perubahan ini sudah ${pilihan.status}.`
+                : (pilihan.jenis === "selesai" ? keputusanKartuSelesai : keputusanSelesai)[pilihan.status]}
               action={
                 <div className="flex flex-wrap items-center gap-3">
                   <StatusChip status={pilihan.status} />
@@ -184,7 +193,8 @@ export function CekScreen() {
             <EmptyState
               title={namaKeputusan(terakhir.draf) + " " + terakhir.status}
               description={terakhir.status === "disetujui" ? hasilSetujui[terakhir.draf.jenis]
-                : jenisDrafUsaha(terakhir.draf.jenis) ? "Perubahan tidak disimpan." : keputusanSelesai.ditolak}
+                : jenisDrafUsaha(terakhir.draf.jenis) ? "Perubahan tidak disimpan."
+                  : terakhir.draf.jenis === "selesai" ? keputusanKartuSelesai.ditolak : keputusanSelesai.ditolak}
               action={<Button asChild className="h-touch md:h-9">
                 {terakhir.draf.jenis === "ubah_pelanggan" ? <Link href="/pelanggan">Lihat Pelanggan</Link>
                   : terakhir.draf.jenis === "ubah_menu" ? <Link href="/menu">Lihat Menu dan harga</Link>

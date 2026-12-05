@@ -41,7 +41,7 @@ export function DaftarSeluler({ baris, total, memuat, onMuatLagi }: {
                     <span className="block truncate font-bold">{pesanan.namaTampil}</span>
                     <span className="block text-caption text-muted-foreground wrap-anywhere">{isiPesanan(pesanan.item, " box")}</span>
                   </span>
-                  <ChipBayar pesanan={pesanan} className="shrink-0" />
+                  <ChipBayar pesanan={pesanan} className="shrink-0 flex-col flex-nowrap items-end" />
                 </Link>
               </li>
             ))}

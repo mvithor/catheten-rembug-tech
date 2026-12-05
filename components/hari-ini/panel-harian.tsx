@@ -40,7 +40,10 @@ export function JadwalHarian({ jadwal, berikutnyaId }: { jadwal: HariIni["jadwal
               <p className="font-semibold">{pesanan.namaTampil}</p>
               <div className="text-caption text-muted-foreground"><MenuPesanan item={pesanan.item} /></div>
             </div>
-            <StatusChip status={pesanan.statusBayar} />
+            <div className="flex flex-col items-end gap-1">
+              <StatusChip status={pesanan.statusBayar} />
+              {pesanan.status === "selesai" && <StatusChip status="selesai" />}
+            </div>
           </li>
         ))}
       </ul>
@@ -68,6 +71,7 @@ export function JadwalHarian({ jadwal, berikutnyaId }: { jadwal: HariIni["jadwal
               <td className="px-3 py-2.5">
                 <StatusChip status={pesanan.statusBayar} />
                 {pesanan.statusBayar === "dp" && <p className="mt-0.5 text-caption text-dp">{formatUang(pesanan.dibayar)}</p>}
+                {pesanan.status === "selesai" && <div className="mt-1"><StatusChip status="selesai" /></div>}
               </td>
               <td className="px-3 py-2.5 text-caption text-muted-foreground">{labelSumber[pesanan.sumber]}</td>
             </tr>

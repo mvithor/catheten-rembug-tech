@@ -13,7 +13,7 @@ import { masalahTanggalKirim } from "@/lib/periksa/tanggal";
 import { PERINGATAN_SASARAN_GANDA } from "@/lib/periksa/ganda";
 import { PESAN_LEBIH_SISA, PESAN_LUNAS_KURANG, rencanaBayarDraf } from "@/lib/periksa/rencana-bayar";
 import {
-  ambilDrafMenunggu, ambilMenuDraf, ambilPelangganDraf, ambilPesanDraf, ambilSasaranDraf, sumberDraf, sumberMediaDraf, teksPesanDraf,
+  ambilDrafMenunggu, ambilMenuDraf, ambilPelangganDraf, ambilPesanDraf, ambilSasaranDraf, ambilSasaranKartu, sumberDraf, sumberMediaDraf, teksPesanDraf,
 } from "./konteks-draf";
 import { kapasitasUntuk } from "./kapasitas";
 import { ambilPesananRingkas } from "./pesanan-ringkas";
@@ -184,14 +184,16 @@ export async function ubahDraf(accountId: string, draftId: string, isi: UbahDraf
     if (!baris) return { status: "tidak_ada" };
     const lama = baris.get({ plain: true });
     if (lama.status !== "menunggu") return { status: "sudah_diputus" };
-    if (jenisDrafUsaha(lama.jenis)) {
+    if (jenisDrafUsaha(lama.jenis) || lama.jenis === "selesai") {
       return { status: "isian_salah", pesan: "Tolak perubahan ini lalu kirim pesan baru untuk memperbaikinya." };
     }
 
     const katalog = await ambilMenuDraf(kueri, transaction);
     const baru = lama.jenis === "pesanan_baru";
     // Pesanan baru: pesanan aktif dan draf lain hanya dipakai untuk peringatan ganda, bukan sasaran.
-    const pesananAktif = await ambilSasaranDraf(kueri, sekarang, transaction);
+    // Info bayar boleh menunjuk pesanan selesai; ubah dan batal hanya pesanan aktif.
+    const pesananAktif = baru ? await ambilSasaranDraf(kueri, sekarang, transaction)
+      : await ambilSasaranKartu(kueri, lama.jenis, sekarang, transaction);
     const calon = baru ? [] : pesananAktif;
     const drafMenunggu = await ambilDrafMenunggu(kueri, transaction);
     const pelanggan = baru ? await ambilPelangganDraf(kueri, transaction) : [];
