@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import { UpcomingPage } from "@/components/dashboard/states";
+import { RingkasanPenjualan } from "@/components/penjualan/ringkasan-penjualan";
 
 export const metadata: Metadata = { title: "Penjualan" };
 
 export default function Page() {
-  return <UpcomingPage title="Penjualan" description="Rekap penjualan belum tersedia." />;
+  return <RingkasanPenjualan />;
 }
