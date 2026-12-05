@@ -3,6 +3,7 @@ import { formatJam, formatTanggal, formatUang } from "@/lib/format";
 import { cariMenu, type MenuAktif } from "@/lib/periksa/perubahan";
 import type { PesananAktif } from "@/lib/periksa/sasaran";
 import { baris, bersih, judulPesan, miring, susunBlok, tebal } from "./format-wa";
+import { blok, muatkan, polos } from "./kartu";
 
 const PENUTUP = "Periksa, lalu ketuk tombol.";
 
@@ -23,17 +24,27 @@ export function teksKartuSelesai(sasaran: PesananAktif | null | undefined, nama:
   }
   const cara = sasaran.cara === "diambil" ? "Ambil sendiri" : sasaran.cara === "diantar" ? "Diantar" : "Kirim";
   const sisa = sisaSasaran(sasaran);
-  return susunBlok(
-    baris(judul),
-    baris(
-      `${tebal(sasaran.namaTampil)} · ${tebal(formatTanggal(sasaran.tanggalKirim))}`,
-      sasaran.item.map((i) => `${bersih(i.namaMenu)} × ${tebal(`${i.jumlah} ${cariMenu(i.namaMenu, menu)?.satuan ?? "box"}`)}`).join(", "),
-      `${cara}${sasaran.jamKirim ? `, jam ${tebal(formatJam(sasaran.jamKirim))}` : ""}`,
-    ),
-    sisa ? `Sisa tagihan ${tebal(formatUang(sisa))}` : sisa === 0 ? "Pembayaran sudah lunas." : null,
-    "Setelah selesai, pesanan tidak bisa diubah. Pembayaran tetap bisa dicatat.",
-    miring(PENUTUP),
-  ).slice(0, 1024);
+  // Item satu per baris: bila kepanjangan, yang diringkas hanya daftar item ("dan N lainnya"); sisa dan penutup tetap utuh.
+  return muatkan({
+    kepala: [polos(judul)],
+    isi: [
+      {
+        baris: [
+          polos(`${tebal(sasaran.namaTampil)} · ${tebal(formatTanggal(sasaran.tanggalKirim))}`),
+          ...sasaran.item.map((i) => ({
+            ...polos(`${bersih(i.namaMenu)} × ${tebal(`${i.jumlah} ${bersih(cariMenu(i.namaMenu, menu)?.satuan ?? "box")}`)}`),
+            daftar: true,
+          })),
+          polos(`${cara}${sasaran.jamKirim ? `, jam ${tebal(formatJam(sasaran.jamKirim))}` : ""}`),
+        ],
+      },
+      blok(sisa ? polos(`Sisa tagihan ${tebal(formatUang(sisa))}`) : sisa === 0 ? polos("Pembayaran sudah lunas.") : null),
+      blok(polos("Setelah selesai, pesanan tidak bisa diubah. Pembayaran tetap bisa dicatat.")),
+    ],
+    cek: [],
+    belumJelas: [],
+    penutup: PENUTUP,
+  });
 }
 
 /** Balasan setelah Setujui. */

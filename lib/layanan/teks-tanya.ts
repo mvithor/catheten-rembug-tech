@@ -4,6 +4,7 @@ import type { Draf, EkstraksiV1, JenisDraf } from "@/lib/kontrak";
 import { periksaBatas, tanyaSebelumSetujui } from "@/lib/periksa/batas";
 import { cariMenu, type MenuAktif } from "@/lib/periksa/perubahan";
 import { tanyaTanggalKirim } from "@/lib/periksa/tanggal";
+import { bersih } from "@/lib/wa/format-wa";
 
 function gabungRapi(bagian: string[]): string {
   if (bagian.length <= 2) return bagian.join(" dan ");
@@ -36,10 +37,10 @@ export function teksTanyaPelanggan(
   }
   if (tanya.length === 0 && !tanyaTanggal) return null;
 
-  const sapaan = (!gagal.has("pelanggan.nama") && data.pelanggan.nama?.trim()) || "Kak";
+  const sapaan = (!gagal.has("pelanggan.nama") && bersih(data.pelanggan.nama)) || "Kak";
   const item = gabungRapi(data.item.flatMap((i, urutan) => {
     if (gagal.has(`item.${urutan}.menu`)) return [];
-    const nama = (i.menu ?? i.teks)?.trim();
+    const nama = bersih(i.menu ?? i.teks);
     if (!nama) return [];
     // Satuan dari data menu (porsi, dus); "box" bila menu tidak dikenal.
     const satuan = cariMenu(i.menu, menu)?.satuan ?? cariMenu(i.teks, menu)?.satuan ?? "box";

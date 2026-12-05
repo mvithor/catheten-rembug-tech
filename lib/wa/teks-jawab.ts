@@ -8,7 +8,7 @@ import type { SaringTanya } from "@/lib/layanan/tanya/formulir";
 import type { Jawaban } from "@/lib/layanan/tanya/jawaban";
 import { teksKapasitas } from "@/lib/periksa/kapasitas";
 import { jamJakarta, tanggalJakarta } from "@/lib/periksa/tanggal";
-import { baris, bernomor, bersih, judulPesan, miring, susunBlok, tebal } from "./format-wa";
+import { baris, bernomor, bersih, judulPesan, miring, potongAman, susunBlok, tebal } from "./format-wa";
 
 export const TEKS_TANYA_KOSONG = "Belum ada pesanan yang cocok.";
 export const TEKS_TAGIHAN_BERIKUT = "Pesan berikut siap diteruskan ke pelanggan. Tekan lama, lalu Teruskan.";
@@ -33,14 +33,13 @@ const LABEL_DRAF: Record<JenisDraf, string> = {
   ubah_pelanggan: "Perubahan pelanggan", ubah_menu: "Perubahan menu", selesai: "Tandai selesai",
 };
 
-/** Memotong di batas baris supaya tanda format tidak menggantung. */
+/** Memotong di batas baris supaya tanda format tidak menggantung; satu baris tunggal dipotong di batas kata. */
 function potong(teks: string, batas: number) {
   if (teks.length <= batas) return teks;
   const sisa = teks.slice(0, batas - 2);
   const akhir = sisa.lastIndexOf("\n");
-  return `${(akhir > 0 ? sisa.slice(0, akhir) : sisa).trimEnd()}\n…`;
+  return akhir > 0 ? `${sisa.slice(0, akhir).trimEnd()}\n…` : potongAman(teks, batas);
 }
-const potongBaris = (teks: string, batas: number) => (teks.length > batas ? `${teks.slice(0, batas - 1).trimEnd()}…` : teks);
 
 /** "Des 2026", diturunkan dari format K6. */
 const bulanTahun = (bulan: string) => `${formatTanggal(`${bulan}-01`).split(" ").at(-1)} ${bulan.slice(0, 4)}`;
@@ -60,8 +59,34 @@ function barisDicari({ nama, dari, sampai, statusBayar, menu }: SaringTanya): st
   return bagian.length ? [miring(`Dicari: ${bagian.join("; ")}.`)] : [];
 }
 
+/** Item dari data pesanan; `satuan` ada bila pemanggil sudah mencocokkannya dengan menu. */
+type ItemJawab = PesananRingkas["item"][number] & { satuan?: string | null };
+/** "25 box", atau "25" saja bila satuannya tidak diketahui. Satuan tidak pernah ditebak. */
+const jumlahSatuan = (jumlah: number, satuan?: string | null) => (bersih(satuan) ? `${jumlah} ${bersih(satuan)}` : String(jumlah));
+
 const teksItem = (item: PesananRingkas["item"], pemisah: string) => item.map((i) => `${bersih(i.namaMenu)}${pemisah}${i.jumlah}`);
-const itemBox = (item: PesananRingkas["item"]) => item.map((i) => `${bersih(i.namaMenu)} × ${tebal(`${i.jumlah} box`)}`);
+const itemBox = (item: ItemJawab[]) => item.map((i) => `${bersih(i.namaMenu)} × ${tebal(jumlahSatuan(i.jumlah, i.satuan))}`);
+
+const namaRingkas = (nama: string) => tebal(potongAman(bersih(nama), 40));
+
+/** Item yang muat dalam `ruang` karakter: yang berlebih diganti "dan N lainnya"; satu item pun tak muat dipotong di batas kata. */
+function muatItem(item: string[], pemisah: string, ruang: number) {
+  const penuh = item.join(pemisah);
+  if (penuh.length <= ruang) return penuh;
+  const lain = (n: number) => (pemisah === ", " ? `, dan ${n} lainnya` : `${pemisah}${n} lainnya`);
+  for (let n = item.length - 1; n >= 1; n--) {
+    const teks = `${item.slice(0, n).join(pemisah)}${lain(item.length - n)}`;
+    if (teks.length <= ruang) return teks;
+  }
+  const akhir = item.length > 1 ? lain(item.length - 1) : "";
+  return `${potongAman(item[0], Math.max(ruang - akhir.length, 12))}${akhir}`;
+}
+
+/** Satu baris daftar: `awal`, item, dan `akhir` (bagian bayar atau total) dengan batas MAKS_BARIS. Hanya item yang diringkas. */
+function barisItem(awal: string, item: string[], pemisah: string, akhir: string) {
+  const ruang = MAKS_BARIS - awal.length - akhir.length - 6;
+  return `${awal} · ${muatItem(item, pemisah, Math.max(ruang, 30))} · ${akhir}`;
+}
 
 function bayarRingkas(p: PesananRingkas): string {
   if (p.statusBayar === "lunas") return "lunas";
@@ -70,7 +95,7 @@ function bayarRingkas(p: PesananRingkas): string {
 
 function barisPesanan(p: PesananRingkas): string {
   const jam = p.jamKirim ? ` · ${formatJam(p.jamKirim)}` : "";
-  return `${formatTanggal(p.tanggalKirim)}${jam} · ${tebal(p.namaTampil)} · ${teksItem(p.item, " ").join(", ")} · ${bayarRingkas(p)}`;
+  return barisItem(`${formatTanggal(p.tanggalKirim)}${jam} · ${namaRingkas(p.namaTampil)}`, teksItem(p.item, " "), ", ", bayarRingkas(p));
 }
 
 const barisTotalSisa = (sisa: number, banyak: number) => `Total belum dibayar ${tebal(formatUang(sisa))} dari ${banyak} pesanan`;
@@ -79,6 +104,8 @@ type Susunan = {
   judul: string;
   /** Angka utama dan keterangan di bawah judul. */
   utama?: string[];
+  /** Rincian yang menempel di blok utama dan boleh diringkas ("dan N lainnya"), mis. item satu pesanan. */
+  isi?: string[];
   /** Paling banyak lima yang ditampilkan. */
   detail?: string[];
   /** Detail diberi nomor. */
@@ -92,13 +119,31 @@ type Susunan = {
   tombol: string;
 };
 
-/** Bila kepanjangan, hanya judul, angka utama, dan detail yang dipotong; ekor dan tautan tetap utuh. */
-function susun({ judul, utama = [], detail = [], urut = false, total = detail.length, ekor = [], tindakan, tombol }: Susunan, tautan: string): string {
-  const tampil = detail.slice(0, MAKS_DETAIL).map((satu) => potongBaris(satu, MAKS_BARIS));
-  const lainnya = total > tampil.length && tampil.length ? `dan ${total - tampil.length} lainnya` : null;
+/**
+ * Bila kepanjangan, hanya rincian dan detail yang diringkas ("dan N lainnya"); ekor, tindakan, dan tautan
+ * tetap utuh. Baris detail dipotong di batas kata, tidak di dalam format dan tidak di tengah angka.
+ */
+function susun({ judul, utama = [], isi = [], detail = [], urut = false, total = detail.length, ekor = [], tindakan, tombol }: Susunan, tautan: string): string {
   const penutup = susunBlok(ekor.length ? ekor.join("\n") : null, tindakan && miring(tindakan), `${tombol}: ${tautan}`);
-  const isi = susunBlok(baris(judul, ...utama), tampil.length ? baris(urut ? bernomor(tampil) : tampil.join("\n"), lainnya) : null);
-  return `${potong(isi, BATAS_JAWABAN - penutup.length - 2)}\n\n${penutup}`;
+  const semua = detail.slice(0, MAKS_DETAIL).map((satu) => potongAman(satu, MAKS_BARIS));
+  const rakit = (banyakIsi: number, banyakDetail: number) => {
+    const tampil = semua.slice(0, banyakDetail);
+    const lainDetail = total > tampil.length && tampil.length ? `dan ${total - tampil.length} lainnya` : null;
+    const tampilIsi = isi.slice(0, banyakIsi);
+    const lainIsi = isi.length > banyakIsi ? `dan ${isi.length - banyakIsi} lainnya` : null;
+    return susunBlok(
+      baris(judul, ...utama, ...tampilIsi, lainIsi),
+      tampil.length ? baris(urut ? bernomor(tampil) : tampil.join("\n"), lainDetail) : null,
+    );
+  };
+  const batas = BATAS_JAWABAN - penutup.length - 2;
+  for (let n = semua.length; n >= Math.min(1, semua.length); n--) {
+    for (let m = isi.length; m >= Math.min(1, isi.length); m--) {
+      const teks = rakit(m, n);
+      if (teks.length <= batas) return `${teks}\n\n${penutup}`;
+    }
+  }
+  return `${potong(rakit(Math.min(1, isi.length), Math.min(1, semua.length)), batas)}\n\n${penutup}`;
 }
 
 const JUDUL_SUBJEK = { pesanan: "PESANAN", pelanggan: "PELANGGAN", menu: "MENU" } as const;
@@ -113,8 +158,8 @@ function jawabanPesanan(j: Extract<Jawaban, { jenis: "pesanan" }>, tautan: strin
       utama: [
         ...dicari,
         `${tebal(formatTanggal(p.tanggalKirim))}, jam ${p.jamKirim ? tebal(formatJam(p.jamKirim)) : "?"}${cara}`,
-        ...itemBox(p.item),
       ],
+      isi: itemBox(p.item),
       ekor: [
         `Total ${tebal(formatUang(p.total))}`,
         `Dibayar ${formatUang(p.dibayar)}`,
@@ -166,7 +211,8 @@ function jawabanPenjualan(j: Extract<Jawaban, { jenis: "penjualan" }>, tautan: s
   if (topik === "menu_terlaris") {
     return susun({
       judul: judulPesan("MENU TERLARIS", milik),
-      detail: data.menuTerlaris.map((m) => `${bersih(m.namaMenu)} · ${tebal(`${m.jumlah} box`)} · ${formatUang(m.nilai)}`),
+      detail: data.menuTerlaris.map((m: (typeof data.menuTerlaris)[number] & { satuan?: string | null }) =>
+        `${bersih(m.namaMenu)} · ${tebal(jumlahSatuan(m.jumlah, m.satuan))} · ${formatUang(m.nilai)}`),
       urut: true,
       ekor: catatan,
       tombol,
@@ -294,7 +340,7 @@ function pesanUtama(j: Jawaban, tautan: string, teruskan: number): string {
           j.total === 1 && satu ? `Sisa ${tebal(formatUang(j.totalSisa))} dari ${formatUang(satu.total)}` : barisTotalSisa(j.totalSisa, j.total),
         ],
         detail: j.total === 1 ? [] : j.pesanan.map((p) =>
-          `${formatTanggal(p.tanggalKirim)} · ${teksItem(p.item, " ").join(", ")} · total ${formatUang(p.total)} · ${bayarRingkas(p)}`),
+          barisItem(formatTanggal(p.tanggalKirim), teksItem(p.item, " "), ", ", `total ${formatUang(p.total)} · ${bayarRingkas(p)}`)),
         urut: true,
         total: j.total,
         tindakan: penanda,
@@ -313,7 +359,7 @@ function pesanUtama(j: Jawaban, tautan: string, teruskan: number): string {
         judul,
         utama: [utama],
         detail: j.pesanan.map((p) =>
-          `${p.jamKirim ? formatJam(p.jamKirim) : "jam ?"} · ${tebal(p.namaTampil)} · ${teksItem(p.item, " ").join(" + ")} · ${bayarRingkas(p)}`),
+          barisItem(`${p.jamKirim ? formatJam(p.jamKirim) : "jam ?"} · ${namaRingkas(p.namaTampil)}`, teksItem(p.item, " "), " + ", bayarRingkas(p))),
         total: j.total,
         tombol: "Lihat jadwal",
       }, tautan);
@@ -328,7 +374,8 @@ function pesanUtama(j: Jawaban, tautan: string, teruskan: number): string {
           : j.menu
             ? `Belum ada ${bersih(j.menu)} yang perlu dimasak.`
             : "Belum ada yang perlu dimasak. Belum ada pesanan disetujui untuk tanggal itu."],
-        detail: j.daftar.map((m) => `${bersih(m.namaMenu)} · ${tebal(`${m.jumlah} box`)}`),
+        detail: j.daftar.map((m: (typeof j.daftar)[number] & { satuan?: string | null }) =>
+          `${bersih(m.namaMenu)} · ${tebal(jumlahSatuan(m.jumlah, m.satuan))}`),
         ekor: j.perHari ? [miring("Daftar masak dihitung per hari. Sebut tanggalnya untuk hari lain.")] : [],
         tombol: "Lihat Hari ini",
       }, tautan);

@@ -2,7 +2,7 @@
 // menyebut jenisnya, baris miring terakhir hanya ada bila pemilik perlu berbuat sesuatu.
 import { formatJam, formatTanggal, formatUang } from "@/lib/format";
 import type { PesananRingkas } from "@/lib/kontrak";
-import { baris, bersih, judulPesan, miring, susunBlok, tebal } from "./format-wa";
+import { baris, bersih, judulPesan, miring, potongAman, susunBlok, tebal } from "./format-wa";
 
 // Konstanta di bagian ini juga dipakai jalur web (setujui, halaman Tambah): tetap teks polos.
 export const TEKS_TANPA_PERUBAHAN = "Tidak ada yang berubah pada pesanan.";
@@ -65,10 +65,10 @@ export const teksUbahSudahTersimpan = (tautan: string) => susunBlok(
 );
 
 type ItemTersimpan = { namaMenu: string; jumlah: number; satuan?: string };
-const satuanItem = (i: ItemTersimpan) => i.satuan ?? "box";
+const satuanItem = (i: ItemTersimpan) => bersih(i.satuan) || "box";
 /** "Paket A × 30 box", jumlah ditebalkan. */
 export const tulisItemTebal = (i: ItemTersimpan) => `${bersih(i.namaMenu)} × ${tebal(`${i.jumlah} ${satuanItem(i)}`)}`;
-const tulisItem = (item: ItemTersimpan[]) => item.map((i) => `${i.namaMenu} ${i.jumlah} ${satuanItem(i)}`).join(" dan ");
+const tulisItem = (item: ItemTersimpan[]) => item.map((i) => `${bersih(i.namaMenu)} ${i.jumlah} ${satuanItem(i)}`).join(" dan ");
 
 /** "249 box, 10 porsi": jumlah per satuan, box lebih dulu. */
 export function tulisJumlahSatuan(item: ItemTersimpan[]): string {
@@ -104,7 +104,7 @@ export function teksTersimpan(masukan: {
   const tanggal = formatTanggal(tanggalKirim);
   const tanggalSingkat = tanggal.replace(",", "");
   const pelanggan = pesanan && masukan.untukPelanggan
-    ? `${pesanan.nama ? `Baik ${pesanan.nama}` : "Baik"}, pesanan ${tulisItem(pesanan.item)} untuk ${tanggalSingkat} sudah kami catat.`
+    ? `${bersih(pesanan.nama) ? `Baik ${bersih(pesanan.nama)}` : "Baik"}, pesanan ${tulisItem(pesanan.item)} untuk ${tanggalSingkat} sudah kami catat.`
     : null;
   const pemilik = susunBlok(
     baris(
@@ -132,7 +132,7 @@ export function teksTersimpanUbah(masukan: {
     baris(
       ...item.map(tulisItemTebal),
       jam && `Jam ${tebal(formatJam(jam))}`,
-      alamat && `Alamat ${tebal(alamat)}`,
+      alamat && `Alamat ${tebal(potongAman(bersih(alamat), 120))}`,
     ),
     baris(barisTotal(bayar), barisLihat(tautan)),
   );
@@ -185,7 +185,7 @@ export function teksHariIni(tanggal: string, pesanan: PesananHariIni[]): string 
   if (jalan.length === 0) return baris(judul, "Tidak ada pesanan untuk hari ini.");
 
   const rincian = jalan.map((p) => {
-    const item = p.item.map((i) => `${bersih(i.namaMenu)} × ${i.jumlah}${i.satuan && i.satuan !== "box" ? ` ${i.satuan}` : ""}`).join(" + ");
+    const item = p.item.map((i) => `${bersih(i.namaMenu)} × ${i.jumlah}${bersih(i.satuan) && bersih(i.satuan) !== "box" ? ` ${bersih(i.satuan)}` : ""}`).join(" + ");
     const bayar = p.statusBayar === "lunas" ? "lunas"
       : `${p.statusBayar === "dp" ? "sisa" : "belum bayar"} ${tebal(formatUang(p.sisa))}`;
     return `${p.jamKirim ? formatJam(p.jamKirim) : "jam ?"} · ${tebal(p.namaTampil)} · ${item} · ${bayar}`;

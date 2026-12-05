@@ -79,7 +79,7 @@ async function konfirmasi(accountId: string, draftId: string, orderId: string, k
     const pemilik = teksTersimpanUbah({
       nama, tanggalKirim: ringkas.tanggalKirim, item: berubah.length ? berubah : item,
       bayar: { total: ringkas.total, sisa: ringkas.sisa, statusBayar: ringkas.statusBayar }, tautan: await tautan(),
-      jam: data?.kirim.jam ? ringkas.jamKirim : null, alamat: data?.kirim.alamat ? ringkas.alamat : null,
+      jam: data?.kirim.jam || data?.kirim.bagian_hari ? ringkas.jamKirim : null, alamat: data?.kirim.alamat ? ringkas.alamat : null,
     });
     return { pemilik, pelanggan: null };
   }

@@ -7,9 +7,10 @@ const KARAKTER_FORMAT = /[*_~`]/g;
 export const bersih = (teks: string | number | null | undefined) =>
   String(teks ?? "").replace(KARAKTER_FORMAT, "").replace(/\s+/g, " ").trim();
 
-/** Pembungkus per baris: format WhatsApp tidak melintasi baris baru. Isi kosong menghasilkan teks kosong. */
+/** Pembungkus satu baris: baris baru dari data pengguna diratakan lebih dulu, jadi format tidak melintasi baris. Isi kosong menghasilkan teks kosong. */
 function bungkus(tanda: string, teks: string | number | null | undefined) {
-  return String(teks ?? "").split("\n").map(bersih).filter(Boolean).map((baris) => `${tanda}${baris}${tanda}`).join("\n");
+  const rapi = bersih(teks);
+  return rapi ? `${tanda}${rapi}${tanda}` : "";
 }
 
 export const tebal = (teks: string | number | null | undefined) => bungkus("*", teks);
@@ -35,3 +36,29 @@ export const bernomor = (daftar: string[]) => daftar.map((teks, i) => `${i + 1}.
 /** "lama → baru": nilai lama dicoret, nilai baru ditebalkan. Tanpa nilai lama, hanya nilai baru. */
 export const dariKe = (lama: string | null | undefined, baru: string) =>
   bersih(lama) ? `${coret(lama)} → ${tebal(baru)}` : tebal(baru);
+
+// Tanda format WhatsApp yang berdiri di tepi kata: pembuka ("*Bu") atau penutup ("Rina*"). "t_abc" pada tautan tidak dihitung.
+const TANDA_TEPI = /(?<![\p{L}\p{N}])[*_~](?=\S)|(?<=\S)[*_~](?![\p{L}\p{N}])/gu;
+const ujungSampah = /[\s,;·+×→:\-–—]+$/u;
+
+/** True bila tiap tanda format (*, _, ~) berpasangan: tidak ada pembungkus yang menggantung. */
+export function formatSeimbang(teks: string) {
+  const hitung: Record<string, number> = {};
+  for (const tanda of teks.match(TANDA_TEPI) ?? []) hitung[tanda] = (hitung[tanda] ?? 0) + 1;
+  return Object.values(hitung).every((n) => n % 2 === 0);
+}
+
+/**
+ * Memotong teks sampai `batas` karakter (termasuk penanda). Hanya dipotong di batas spasi atau baris,
+ * jadi angka dan kata tidak terbelah, dan tidak pernah di dalam *...*, _..._, atau ~...~.
+ */
+export function potongAman(teks: string, batas: number, penanda = "…") {
+  if (teks.length <= batas) return teks;
+  const ruang = Math.max(batas - penanda.length, 0);
+  for (let i = Math.min(ruang, teks.length - 1); i > 0; i--) {
+    if (!/\s/.test(teks[i])) continue;
+    const awal = teks.slice(0, i).replace(ujungSampah, "");
+    if (awal && formatSeimbang(awal)) return `${awal}${penanda}`;
+  }
+  return `${teks.slice(0, ruang).replace(KARAKTER_FORMAT, "").replace(ujungSampah, "")}${penanda}`;
+}

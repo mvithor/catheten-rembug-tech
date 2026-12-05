@@ -18,7 +18,7 @@ const paketA = (jumlah: number, ubahan = {}) => item({ menu: "Paket A", jumlah, 
 describe("pembantu format WhatsApp", () => {
   it("membuang karakter format dari data pengguna sebelum membungkus", () => {
     expect(tebal("Bu *Rina*_")).toBe("*Bu Rina*");
-    expect(miring("a\n~b~")).toBe("_a_\n_b_");
+    expect(miring("a\n~b~")).toBe("_a b_");
     expect(coret("*_~`")).toBe("");
     expect(bersih("  Jl.  Mawar\n5 ")).toBe("Jl. Mawar 5");
   });
@@ -112,7 +112,8 @@ describe("kartu", () => {
         "*PERUBAHAN · Batalkan pesanan*
 
         *Bu Rina* · *Minggu, 6 Des*
-        Paket A × *20 box* · Rp700.000
+        Paket A × *20 box*
+        Total Rp700.000
         Sudah DP *Rp300.000*
 
         Setelah disetujui, pesanan keluar dari daftar masak dan tagihan.

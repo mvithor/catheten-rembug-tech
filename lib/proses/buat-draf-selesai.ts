@@ -4,10 +4,11 @@ import type { kueriAkun } from "@/lib/db";
 import { formatTanggal } from "@/lib/format";
 import { ambilSasaranDraf, HARI_MUNDUR_SELESAI, tanggalMundur } from "@/lib/layanan/konteks-draf";
 import {
-  bedaSapaan, namaCocok, namaDalamBukti, rapikan, ringkasSasaran, saranSasaran, teksSaranSasaran, type PesananAktif,
+  bedaSapaan, namaCocok, namaDalamBukti, rapikan, saranSasaran, type PesananAktif,
 } from "@/lib/periksa/sasaran";
 import { baris, bersih, judulPesan, miring, poin, susunBlok, tebal } from "@/lib/wa/format-wa";
 import { tidakDiproses } from "@/lib/wa/teks-hasil";
+import { ringkasSasaranWa, teksSaranSasaranWa } from "@/lib/wa/teks-sasaran";
 import { hariDari, hariDisebut, tanggalAngkaDisebut, tanggalCocok, tanggalJakarta } from "@/lib/periksa/tanggal";
 
 const CONTOH = "misalnya “pesanan Bu Rina sudah diantar”";
@@ -49,7 +50,7 @@ export type HasilSelesai =
 const namaPesanan = (p: PesananAktif) => [p.namaTampil, ...(p.namaLain ?? [])];
 
 function daftarPilihan(judul: string, calon: PesananAktif[], penutup: string) {
-  const tampil = calon.slice(0, MAKS_DAFTAR).map((p) => poin(ringkasSasaran(p, true).slice(0, 135)));
+  const tampil = calon.slice(0, MAKS_DAFTAR).map((p) => poin(ringkasSasaranWa(p, true)));
   if (calon.length > tampil.length) tampil.push(`dan ${calon.length - tampil.length} lainnya`);
   return susunBlok(baris(judulPesan("PERLU JAWABAN", "Pesanan yang mana"), judul), baris(...tampil), miring(penutup));
 }
@@ -133,14 +134,14 @@ export function pilihSasaranSelesai(data: EkstraksiV1, teks: string, daftar: Pes
   }
   const selesai = saringTanggal(dalamRentang.filter((p) => p.status === "selesai"), data, isi, hariIni).calon;
   if (cocokNama(selesai).length) {
-    return { pesan: baris(judulPesan("SUDAH SELESAI", `Pesanan ${namaAi}`), "Pesanan ini sudah ditandai selesai.") };
+    return { pesan: baris(judulPesan("SUDAH SELESAI", `Pesanan ${bersih(namaAi)}`), "Pesanan ini sudah ditandai selesai.") };
   }
   // saranSasaran membatasi tanggal mulai "sekarang"; di sini batasnya awal rentang selesai.
   const saran = saranSasaran(nama, null, aktif, new Date(`${dari}T00:00:00+07:00`));
   const tidakAda = `Tidak ada pesanan aktif atas nama ${tebal(namaAi)} sampai hari ini.`;
   return {
     pesan: saran.length
-      ? susunBlok(judulPesan("PERLU JAWABAN", "Nama"), baris(tidakAda, teksSaranSasaran(saran)), miring("Balas dengan nama yang benar."))
+      ? susunBlok(judulPesan("PERLU JAWABAN", "Nama"), baris(tidakAda, teksSaranSasaranWa(saran)), miring("Balas dengan nama yang benar."))
       : tidakDiproses("Pesanan tidak ditemukan", tidakAda),
   };
 }
