@@ -31,7 +31,7 @@ export function KakiHalaman({ cta }: { cta: TautanCtaLanding }) {
             cta={cta}
             className="landing-tombol inline-flex min-h-11 items-center text-[14px] font-medium text-[#F6F0D7] underline decoration-[#89986D] underline-offset-4 hover:text-[#C5D89D]"
           >
-            {cta.eksternal ? cta.labelFooter : cta.label}
+            {cta.labelFooter}
           </TombolCta>
         </nav>
       </div>

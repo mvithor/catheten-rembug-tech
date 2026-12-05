@@ -107,11 +107,11 @@
 
   @keyframes landing-garis {
     from {
-      stroke-dashoffset: 100;
-      opacity: 0.35;
+      stroke-dashoffset: var(--panjang-garis, 180px);
+      opacity: 0.45;
     }
     to {
-      stroke-dashoffset: 0;
+      stroke-dashoffset: 0px;
       opacity: 1;
     }
   }
@@ -135,6 +135,15 @@
     }
     to {
       opacity: 1;
+      transform: scale(1);
+    }
+  }
+
+  @keyframes landing-lingkaran {
+    from {
+      transform: scale(0.88);
+    }
+    to {
       transform: scale(1);
     }
   }
@@ -181,17 +190,17 @@
   }
 
   .hero-garis-anim {
-    stroke-dasharray: 100;
-    stroke-dashoffset: 100;
-    animation: landing-garis 580ms cubic-bezier(0.22, 1, 0.36, 1) var(--delay, 900ms) both;
+    stroke-dasharray: var(--panjang-garis, 180px);
+    stroke-dashoffset: var(--panjang-garis, 180px);
+    animation: landing-garis 460ms cubic-bezier(0.22, 1, 0.36, 1) var(--delay, 320ms) both;
   }
 
   .hero-baris-anim {
-    animation: landing-baris 360ms cubic-bezier(0.22, 1, 0.36, 1) var(--delay, 1300ms) both;
+    animation: landing-baris 360ms cubic-bezier(0.22, 1, 0.36, 1) var(--delay, 900ms) both;
   }
 
   .hero-badge-denyut {
-    animation: landing-denyut-sekali 480ms ease-in-out 2150ms 1 both;
+    animation: landing-denyut-sekali 480ms ease-in-out 1700ms 1 both;
   }
 
   /* Bagian gulir: hanya tersembunyi bila JS aktif dan elemen belum masuk layar */
@@ -202,27 +211,30 @@
   }
 
   [data-anim="tunggu"] .anim-garis {
-    stroke-dasharray: 100;
-    stroke-dashoffset: 100;
-    opacity: 0;
+    stroke-dasharray: var(--panjang-garis, 180px);
+    stroke-dashoffset: var(--panjang-garis, 180px);
   }
 
   [data-anim="tampil"] .anim-naik {
-    animation: landing-naik 520ms cubic-bezier(0.22, 1, 0.36, 1) var(--delay, 0ms) both;
+    animation: landing-naik 460ms cubic-bezier(0.22, 1, 0.36, 1) var(--delay, 0ms) both;
   }
 
   [data-anim="tampil"] .anim-baris {
-    animation: landing-baris 340ms cubic-bezier(0.22, 1, 0.36, 1) var(--delay, 0ms) both;
+    animation: landing-baris 320ms cubic-bezier(0.22, 1, 0.36, 1) var(--delay, 0ms) both;
   }
 
   [data-anim="tampil"] .anim-penanda {
-    animation: landing-penanda 380ms cubic-bezier(0.22, 1, 0.36, 1) var(--delay, 0ms) both;
+    animation: landing-penanda 340ms cubic-bezier(0.22, 1, 0.36, 1) var(--delay, 0ms) both;
+  }
+
+  [data-anim="tampil"] .anim-lingkaran {
+    animation: landing-lingkaran 320ms cubic-bezier(0.22, 1, 0.36, 1) var(--delay, 0ms) both;
   }
 
   [data-anim="tampil"] .anim-garis {
-    stroke-dasharray: 100;
-    stroke-dashoffset: 100;
-    animation: landing-garis 520ms cubic-bezier(0.22, 1, 0.36, 1) var(--delay, 160ms) both;
+    stroke-dasharray: var(--panjang-garis, 180px);
+    stroke-dashoffset: var(--panjang-garis, 180px);
+    animation: landing-garis 420ms cubic-bezier(0.22, 1, 0.36, 1) var(--delay, 80ms) both;
   }
 
   [data-anim="tampil"] .anim-stabilo {
@@ -250,12 +262,17 @@
     transition-duration: 0.01ms !important;
   }
 
+  .hero-muncul,
+  .hero-baris-anim,
+  .hero-garis-anim,
+  .hero-badge-denyut,
   [data-anim] .anim-naik,
   [data-anim] .anim-baris,
   [data-anim] .anim-penanda,
+  [data-anim] .anim-lingkaran,
   [data-anim] .anim-garis {
     opacity: 1 !important;
     transform: none !important;
-    stroke-dashoffset: 0 !important;
+    stroke-dashoffset: 0px !important;
   }
 }

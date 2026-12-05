@@ -21,6 +21,10 @@ export function proxy(permintaan: NextRequest) {
     return NextResponse.redirect(tautan);
   }
 
+  if (pathname === "/" && permintaan.method === "GET" && !sesiPermintaan(permintaan)) {
+    return NextResponse.rewrite(new URL("/beranda", permintaan.url));
+  }
+
   if (terbuka(pathname) || sesiPermintaan(permintaan)) return NextResponse.next();
   if (pathname.startsWith("/api/")) return balasBelumMasuk();
   return NextResponse.redirect(new URL("/masuk", permintaan.url));

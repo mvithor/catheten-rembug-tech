@@ -32,12 +32,12 @@ export function BagianCaraKerja() {
           aria-hidden="true"
           className="relative mx-auto mt-12 hidden max-w-[820px] items-center justify-between lg:flex"
         >
-          <div className="absolute right-8 left-8 top-1/2 -z-0 border-t-2 border-dashed border-[#89986D]/55" />
+          <div className="absolute right-8 left-8 top-1/2 z-0 border-t-2 border-dashed border-[#89986D]/55" />
           {[1, 2, 3].map((angka, idx) => (
             <span
               key={angka}
-              className="anim-penanda relative z-10 flex size-10 items-center justify-center rounded-full border-2 border-[#C5D89D] bg-[#252A1C] text-[15px] font-bold text-[#FBF8EC]"
-              style={{ ["--delay" as string]: `${idx * 170}ms` }}
+              className="anim-lingkaran relative z-10 flex size-10 items-center justify-center rounded-full border-2 border-[#C5D89D] bg-[#252A1C] text-[15px] font-bold text-[#FBF8EC]"
+              style={{ ["--delay" as string]: `${idx * 90}ms` }}
             >
               {angka}
             </span>

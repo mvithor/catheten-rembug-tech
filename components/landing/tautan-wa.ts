@@ -1,9 +1,18 @@
 export interface TautanCtaLanding {
   href: string;
   label: "Buka di WhatsApp" | "Coba akun demo";
-  teksNomor: string;
+  teksNomor: string | null;
   labelFooter: string;
   eksternal: boolean;
+}
+
+function formatNomorPlus62(angka: string): string {
+  const tanpaNol = angka.startsWith("62") ? angka.slice(2) : angka.startsWith("0") ? angka.slice(1) : angka;
+  const bagian =
+    tanpaNol.length >= 8
+      ? tanpaNol.replace(/^(\d{3})(\d{4})(\d+)$/, "$1 $2 $3")
+      : (tanpaNol.match(/.{1,4}/g)?.join(" ") ?? tanpaNol);
+  return `+62 ${bagian}`.trim();
 }
 
 /**
@@ -16,16 +25,17 @@ export function buatTautanCtaLanding(nomorMentah: string | undefined): TautanCta
     return {
       href: "/masuk",
       label: "Coba akun demo",
-      teksNomor: "[NOMOR CATHETEN]",
-      labelFooter: "WhatsApp [NOMOR CATHETEN]",
+      teksNomor: null,
+      labelFooter: "Coba akun demo",
       eksternal: false,
     };
   }
+  const tampil = formatNomorPlus62(angka);
   return {
     href: `https://wa.me/${angka}?text=WEB`,
     label: "Buka di WhatsApp",
-    teksNomor: `+${angka}`,
-    labelFooter: `WhatsApp +${angka}`,
+    teksNomor: tampil,
+    labelFooter: `WhatsApp ${tampil}`,
     eksternal: true,
   };
 }

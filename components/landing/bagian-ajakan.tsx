@@ -56,7 +56,7 @@ export function BagianAjakan({ cta }: { cta: TautanCtaLanding }) {
             </span>
             <div>
               <p className="text-[16px] font-bold text-[#252A1C]">CATHETEN</p>
-              <p className="text-[13px] text-[#585D4B]">{cta.teksNomor}</p>
+              {cta.teksNomor ? <p className="text-[13px] text-[#585D4B]">{cta.teksNomor}</p> : null}
             </div>
           </div>
 
@@ -75,7 +75,7 @@ export function BagianAjakan({ cta }: { cta: TautanCtaLanding }) {
           </ol>
 
           <p className="mt-6 text-[13px] text-[#585D4B]">
-            Nomor {cta.teksNomor}. Gratis selama uji coba sprint.
+            {cta.teksNomor ? `Nomor ${cta.teksNomor}. Gratis selama uji coba sprint.` : "Gratis selama uji coba sprint."}
           </p>
         </div>
       </div>

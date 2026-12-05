@@ -12,25 +12,25 @@ import { KakiHalaman } from "./kaki-halaman";
 import { buatTautanCtaLanding } from "./tautan-wa";
 
 describe("tautan CTA landing WhatsApp", () => {
-  it("mengarah ke wa.me dengan teks WEB saat CATHETEN_WA_NUMBER terisi", () => {
+  it("mengarah ke wa.me dengan teks WEB dan memformat nomor +62 saat CATHETEN_WA_NUMBER terisi", () => {
     const cta = buatTautanCtaLanding("+62 800-0000-0001");
     expect(cta).toEqual({
       href: "https://wa.me/6280000000001?text=WEB",
       label: "Buka di WhatsApp",
-      teksNomor: "+6280000000001",
-      labelFooter: "WhatsApp +6280000000001",
+      teksNomor: "+62 800 0000 0001",
+      labelFooter: "WhatsApp +62 800 0000 0001",
       eksternal: true,
     });
   });
 
-  it("mengarah ke /masuk dengan label Coba akun demo saat kosong", () => {
+  it("mengarah ke /masuk dengan label Coba akun demo dan tanpa kurung siku saat kosong", () => {
     for (const kosong of [undefined, "", "   ", "belum diisi"]) {
       const cta = buatTautanCtaLanding(kosong);
       expect(cta).toEqual({
         href: "/masuk",
         label: "Coba akun demo",
-        teksNomor: "[NOMOR CATHETEN]",
-        labelFooter: "WhatsApp [NOMOR CATHETEN]",
+        teksNomor: null,
+        labelFooter: "Coba akun demo",
         eksternal: false,
       });
     }
@@ -57,25 +57,36 @@ describe("struktur dan aturan konten landing /beranda", () => {
     );
   };
 
-  it("mempunyai tepat satu h1, urutan heading berurutan, dan tanpa karakter em-dash", () => {
+  it("mempunyai tepat satu h1, urutan heading berurutan, tanpa em-dash, dan tanpa kurung siku", () => {
     const html = renderHalaman(undefined);
+    const teksTampak = html.replace(/<[^>]+>/g, " ");
     const jumlahH1 = html.match(/<h1\b/g)?.length ?? 0;
     expect(jumlahH1).toBe(1);
-    expect(html).not.toContain("—");
+    expect(teksTampak).not.toContain("—");
+    expect(teksTampak).not.toContain("[");
+    expect(teksTampak).not.toContain("]");
     expect(html).not.toContain("<h4");
     expect(html).toContain("Prototipe Jogja AI Innovation Sprint 2026");
     expect(html).toContain("Semua isi di halaman ini data contoh");
+    expect(html).toContain("Sudah diuji internal tim dengan 10 rekaman berbahasa Jawa dan Indonesia.");
+    expect(html).not.toContain("Ketepatan bahasa Jawa belum diuji");
   });
 
-  it("menampilkan Coba akun demo menuju /masuk saat nomor kosong dan Buka di WhatsApp saat nomor terisi", () => {
+  it("menampilkan tautan Masuk di bilah atas terpisah dari CTA, dan menyesuaikan kartu ajakan sesuai nomor env", () => {
     const htmlKosong = renderHalaman(undefined);
     expect(htmlKosong).toContain('href="/masuk"');
+    expect(htmlKosong).toContain(">Masuk<");
     expect(htmlKosong).toContain("Coba akun demo");
+    expect(htmlKosong).toContain("Gratis selama uji coba sprint.");
+    expect(htmlKosong).not.toContain("Nomor .");
     expect(htmlKosong).not.toContain("wa.me/");
 
     const htmlTerisi = renderHalaman("6280000000009");
+    expect(htmlTerisi).toContain('href="/masuk"');
+    expect(htmlTerisi).toContain(">Masuk<");
     expect(htmlTerisi).toContain('href="https://wa.me/6280000000009?text=WEB"');
     expect(htmlTerisi).toContain("Buka di WhatsApp");
+    expect(htmlTerisi).toContain("+62 800 0000 0009");
   });
 
   it("memuat semua jangkar navigasi ke bagian yang nyata ada di halaman", () => {
