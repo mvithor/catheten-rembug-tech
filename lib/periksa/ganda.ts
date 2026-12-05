@@ -18,14 +18,22 @@ function kunciItem(item: Calon["item"]): string | null {
   return item.map((i) => `${rapikan(i.menu!)}|${i.jumlah}`).sort().join(";");
 }
 
-const mirip = (a: Calon, b: Calon) => {
-  if (!a.tanggal || a.tanggal !== b.tanggal) return false;
-  if (namaSama(a.nama, b.nama)) return true;
+const itemSama = (a: Calon, b: Calon) => {
   const kunci = kunciItem(a.item);
   return kunci !== null && kunci === kunciItem(b.item);
 };
 
-const tulisItem = (item: Calon["item"]) => item.map((i) => `${i.menu ?? "menu ?"} ${i.jumlah ?? "?"}`).join(", ");
+/**
+ * Tanggal sama: nama cocok ATAU menu dan jumlah sama.
+ * Salah satu tanggal kosong: nama cocok DAN menu dan jumlah sama.
+ * Kedua tanggal terisi dan berbeda: bukan ganda.
+ */
+const mirip = (a: Calon, b: Calon) => {
+  if (a.tanggal && b.tanggal) return a.tanggal === b.tanggal && (namaSama(a.nama, b.nama) || itemSama(a, b));
+  return namaSama(a.nama, b.nama) && itemSama(a, b);
+};
+
+const tulisItem = (item: Calon["item"]) => item.map((i) => `${i.menu ?? "menu ?"} ${i.jumlah ?? "?"}`).join(" + ");
 
 /** Pesan peringatan bila pesanan baru mirip pesanan aktif atau draf menunggu lain. */
 export function cariGanda(masukan: {
@@ -59,12 +67,13 @@ export function cariGanda(masukan: {
       tanggal: draf.data.kirim.tanggal,
       item: draf.data.item.map((i) => ({ menu: i.menu ?? i.teks, jumlah: i.jumlah })),
     };
-    if (mirip(ini, lain)) return teksGanda(lain.nama[0] ?? null, lain.tanggal!, lain.item, "menunggu dicek");
+    if (mirip(ini, lain)) return teksGanda(lain.nama[0] ?? null, lain.tanggal, lain.item, "menunggu dicek");
   }
   return null;
 }
 
-function teksGanda(nama: string | null, tanggal: string, item: Calon["item"], status: string): string {
-  const bagian = [nama, formatTanggal(tanggal), tulisItem(item)].filter(Boolean).join(", ");
-  return `Mungkin ganda. Sudah ada pesanan ${bagian} (${status}).`;
+function teksGanda(nama: string | null, tanggal: string | null, item: Calon["item"], status: string): string {
+  const waktu = tanggal ? formatTanggal(tanggal) : "tanggal belum disebut";
+  const bagian = [nama, waktu, tulisItem(item)].filter(Boolean).join(", ");
+  return `Mungkin ganda. Mirip pesanan ${bagian} (${status}).`;
 }
