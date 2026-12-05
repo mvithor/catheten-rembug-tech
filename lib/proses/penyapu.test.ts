@@ -61,4 +61,34 @@ describe("sapuPesanMasuk", () => {
     ]);
     expect(ambilKlaim).toHaveBeenCalledTimes(1);
   });
+
+  it("draf aktif per nomor: A menjawab drafnya, B membuat draf baru dan teks ya dari B tidak menyetujui draf A", async () => {
+    denganKunci.mockImplementation((jalan) => jalan());
+    const drafA = { id: "draf-a", pertanyaan: ["Jam berapa?"], dibuatPada: new Date(sekarang.getTime() - 60_000) };
+    ambilKlaim.mockResolvedValue([
+      { accountId: "akun-a", nomorWa: "628000000001", drafAktif: drafA, pesan: [pesan("1", "jam 10")] },
+      { accountId: "akun-a", nomorWa: "628000000002", drafAktif: null,
+        pesan: [pesan("2", "Mbak Ayu snack box 20 besok"), pesan("3", "ya")] },
+    ]);
+    const jawaban = vi.fn().mockResolvedValue(undefined);
+    const drafBaru = vi.fn().mockResolvedValue(undefined);
+    const aksi = vi.fn().mockResolvedValue(undefined);
+
+    vi.useFakeTimers({ now: sekarang });
+    try {
+      await sapuPesanMasuk({ jawaban_draf: jawaban, draf_baru: drafBaru, aksi_draf: aksi });
+    } finally {
+      vi.useRealTimers();
+    }
+
+    expect(jawaban).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ nomorWa: "628000000001", pesan: [pesan("1", "jam 10")] }),
+      { jenis: "jawaban_draf", draftId: "draf-a" },
+    );
+    expect(drafBaru).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ nomorWa: "628000000002", pesan: [pesan("2", "Mbak Ayu snack box 20 besok"), pesan("3", "ya")] }),
+      { jenis: "draf_baru" },
+    );
+    expect(aksi).not.toHaveBeenCalled();
+  });
 });

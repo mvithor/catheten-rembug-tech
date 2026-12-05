@@ -1,5 +1,6 @@
 import {
   Op,
+  literal,
   type Attributes,
   type CountOptions,
   type CreationAttributes,
@@ -103,15 +104,26 @@ export function kueriAkun(accountId: string, model: ModelDb = getDb().model) {
     pembayaran: tabelAkun(model.Payment, accountId),
     token: tabelAkun(model.LoginToken, accountId),
     panggilanAi: tabelAkun(model.AiCall, accountId),
+    nomor: tabelAkun(model.AccountNumber, accountId),
   };
 }
 
-// Nomor unik terdaftar dicari sebelum accountId diketahui.
+// Nomor unik terdaftar dicari sebelum accountId diketahui: nomor utama di accounts atau
+// nomor tambahan di account_numbers, dalam satu kueri.
 export function cariAkunDenganNomor(
   nomorWa: string,
   model: ModelDb = getDb().model,
   opsi: Pick<FindOptions, "transaction" | "lock"> = {},
 ) {
   if (typeof nomorWa !== "string" || !polaNomorWa.test(nomorWa)) return Promise.resolve(null);
-  return model.Account.findOne({ ...opsi, where: { nomorWa } });
+  const nomor = model.Account.sequelize!.escape(nomorWa);
+  return model.Account.findOne({
+    ...opsi,
+    where: {
+      [Op.or]: [
+        { nomorWa },
+        { id: { [Op.in]: literal(`(SELECT "account_id" FROM "public"."account_numbers" WHERE "nomor_wa" = ${nomor})`) } },
+      ],
+    },
+  });
 }

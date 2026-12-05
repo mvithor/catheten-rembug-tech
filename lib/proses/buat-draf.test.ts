@@ -262,4 +262,25 @@ describe("buat draf WhatsApp", () => {
     expect(perubahan.pemeriksaan).not.toContainEqual(expect.objectContaining({ kolom: "ganda" }));
     expect(kirimTeks).not.toHaveBeenCalled();
   });
+
+  it("draf dari nomor tim menyimpan nomor itu dan mengirim kartu serta teks tanya ke nomor itu", async () => {
+    const nomorTim = "628000000002";
+    ekstrak.mockResolvedValue({ ...catatan, berhasil: true, galat: null, data: { ...data, kirim: { ...data.kirim, cara: "diantar" } } });
+    await buatDrafDariWhatsApp({ ...milikUji, nomorWa: nomorTim }, SEKARANG);
+    expect(kueri.draf.create).toHaveBeenCalledWith(expect.objectContaining({ nomorWa: nomorTim }), { transaction });
+    expect(kirimKartu).toHaveBeenCalledExactlyOnceWith(nomorTim, expect.any(String), "draf-1", "kartu:p0");
+    expect(kirimTeks.mock.calls.map(([nomor]) => nomor)).toEqual([nomorTim, nomorTim]);
+  });
+
+  it.each([
+    ["bukan pesanan", () => ekstrak.mockResolvedValue({ ...catatan, berhasil: true, galat: null, data: ekstraksi({ intent: "bukan_pesanan" }) })],
+    ["gagal baca", () => ekstrak.mockResolvedValue({ ...catatan, berhasil: false, data: null, galat: "rusak" })],
+  ])("balasan %s dikirim ke nomor tim pengirim", async (_jenis, siapkan) => {
+    siapkan();
+    const nomorTim = "628000000003";
+    const pesan = milikUji.pesan.map((satu) => ({ ...satu, percobaan: 3 }));
+    await buatDrafDariWhatsApp({ ...milikUji, nomorWa: nomorTim, pesan }, SEKARANG).catch(() => {});
+    expect(kirimTeks).toHaveBeenCalledOnce();
+    expect(kirimTeks.mock.calls[0][0]).toBe(nomorTim);
+  });
 });

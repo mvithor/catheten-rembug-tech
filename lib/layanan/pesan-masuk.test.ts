@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { klaimPesanMasuk, denganKunciPenyapu, simpanHasilSapuan } from "./pesan-masuk";
+import { klaimPesanMasuk, denganKunciPenyapu, simpanHasilSapuan, simpanPesanWhatsApp } from "./pesan-masuk";
 
-const { kueri, transaksi } = vi.hoisted(() => ({ kueri: vi.fn(), transaksi: vi.fn() }));
+const { kueri, transaksi, buatPesan } = vi.hoisted(() => ({ kueri: vi.fn(), transaksi: vi.fn(), buatPesan: vi.fn() }));
 vi.mock("@/lib/db", () => ({
   getDb: () => ({ sequelize: { query: kueri, transaction: transaksi } }),
-  kueriAkun: vi.fn(),
+  kueriAkun: () => ({ pesanMasuk: { create: buatPesan } }),
 }));
 
 describe("akses antrean penyapu", () => {
@@ -45,6 +45,39 @@ describe("akses antrean penyapu", () => {
       expect.stringContaining("status IN ('baru', 'diproses')"),
       expect.objectContaining({ bind: { maks: 3 } }),
     );
+  });
+
+  it("menyimpan nomor pengirim setiap pesan WhatsApp", async () => {
+    buatPesan.mockResolvedValue({});
+    await simpanPesanWhatsApp("a", "e1", {
+      from: "628000000002", wamid: "w1", timestamp: 1, tipe: "teks", isi: "pesanan", mediaId: null,
+      mediaUrl: null, mimeType: null, diteruskan: false, phoneNumberId: null,
+    }, waktu);
+    expect(buatPesan).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ nomorPengirim: "628000000002" }));
+  });
+
+  it("mengelompokkan per akun dan nomor pengirim, dengan draf aktif milik nomor itu saja", async () => {
+    const isi = { tipe: "teks", isi: "pesanan", mediaUrl: null, waMessageId: null, diterimaPada: waktu };
+    kueri.mockResolvedValue([
+      { ...isi, id: "p1", eventId: "e1", accountId: "a", nomorWa: "628000000001", percobaan: 1,
+        draftId: "draf-a", drafDibuatPada: waktu, pertanyaan: ["Jam berapa?"] },
+      { ...isi, id: "p2", eventId: "e2", accountId: "a", nomorWa: "628000000002", percobaan: 1,
+        draftId: null, drafDibuatPada: null, pertanyaan: null },
+      { ...isi, id: "p3", eventId: "e3", accountId: "a", nomorWa: "628000000002", percobaan: 1,
+        draftId: null, drafDibuatPada: null, pertanyaan: null },
+    ]);
+
+    expect(await klaimPesanMasuk()).toMatchObject([
+      { accountId: "a", nomorWa: "628000000001", drafAktif: { id: "draf-a" }, pesan: [{ id: "p1" }] },
+      { accountId: "a", nomorWa: "628000000002", drafAktif: null, pesan: [{ id: "p2" }, { id: "p3" }] },
+    ]);
+    const [sql] = kueri.mock.calls[0] as [string];
+    // Balasan ke pengirim; pesan lama tanpa nomor dianggap dari nomor utama.
+    expect(sql).toContain("COALESCE(pesan.nomor_pengirim, siap.nomor_wa) AS nomor_balas");
+    expect(sql).toContain("akun.nomor_balas AS \"nomorWa\"");
+    // Draf aktif dicari per nomor penerima kartu; draf lama tanpa nomor milik nomor utama.
+    expect(sql).toContain("nomor_wa = pengirim.nomor_balas OR (nomor_wa IS NULL AND pengirim.nomor_balas = pengirim.nomor_utama)");
+    expect(sql).toContain("akun.nomor_balas = pesan.nomor_balas");
   });
 
   it("menyimpan hasil banyak akun dalam satu kueri dengan kunci akun dan percobaan", async () => {

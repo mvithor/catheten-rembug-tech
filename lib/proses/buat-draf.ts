@@ -35,7 +35,7 @@ async function kirimKartu(
   }
 }
 
-/** Teks tanya untuk pelanggan, tetap dikirim ke nomor pemilik. Gagal kirim tidak membatalkan kartu. */
+/** Teks tanya untuk pelanggan, dikirim ke nomor pengirim pesan. Gagal kirim tidak membatalkan kartu. */
 async function kirimTeksTanya(
   kelompok: KelompokPesan, jenis: IsiKartu["jenis"], data: IsiKartu["data"], menu: MenuAktif[],
 ) {
@@ -189,6 +189,8 @@ async function buatDraf(
     const draf = await kueri.draf.create({
       jenis, status: "menunggu", data, pemeriksaan, pertanyaan, orderId,
       kartuWaId: null, disetujuiPada: null, ditolakPada: null, alasanTolak: null,
+      // Kartu dikirim ke nomor pengirim; jawaban teks hanya diterima dari nomor ini.
+      nomorWa: kelompok?.nomorWa ?? null,
     }, { transaction });
     const draftId = draf.getDataValue("id");
     await simpanPesanDraf(kueri, pesan, draftId, data.transkrip, media[0]?.id, transaction, !kelompok);

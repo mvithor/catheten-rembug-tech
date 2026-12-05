@@ -4,6 +4,12 @@ import type { kueriAkun } from "@/lib/db";
 import { MAKS_PERCOBAAN_PESAN } from "@/lib/layanan/pesan-masuk";
 
 export const BATAS_AI_PER_JAM = 60;
+
+/** Batas dari env BATAS_AI_PER_JAM (bilangan bulat positif); selain itu bawaan 60. */
+export function batasAiPerJam(nilai = process.env.BATAS_AI_PER_JAM) {
+  const angka = Number(nilai?.trim());
+  return nilai?.trim() && Number.isSafeInteger(angka) && angka > 0 ? angka : BATAS_AI_PER_JAM;
+}
 const SATU_JAM_MS = 60 * 60 * 1000;
 
 type KueriAkun = ReturnType<typeof kueriAkun>;
@@ -16,7 +22,7 @@ export function hitungPanggilanAiSejam(kueri: Pick<KueriAkun, "panggilanAi">, se
 }
 
 export async function batasAiTercapai(kueri: Pick<KueriAkun, "panggilanAi">, sekarang = new Date()) {
-  return (await hitungPanggilanAiSejam(kueri, sekarang)) >= BATAS_AI_PER_JAM;
+  return (await hitungPanggilanAiSejam(kueri, sekarang)) >= batasAiPerJam();
 }
 
 /** Pesan WhatsApp yang ditolak karena batas: gagal tanpa percobaan ulang. */
