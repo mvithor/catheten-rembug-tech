@@ -12,8 +12,8 @@ const SAPAAN = new Set([
   "bude", "budhe", "bulik", "bulek", "pakde", "pakdhe", "om", "tante", "mbah", "dik", "dek", "bun", "bunda",
 ]);
 
-const rapikan = (nama: string) => nama.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
-const tanpaSapaan = (nama: string) =>
+export const rapikan = (nama: string) => nama.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+export const tanpaSapaan = (nama: string) =>
   rapikan(nama).split(" ").filter((kata) => !SAPAAN.has(kata)).join(" ");
 
 export function cariSasaran(masukan: {

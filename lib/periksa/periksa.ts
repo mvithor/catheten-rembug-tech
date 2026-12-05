@@ -1,6 +1,7 @@
 // Pemeriksaan program setelah AI (Spek 03, nomor 2 sampai 8). Fungsi murni.
 import type { BagianHari, Draf, EkstraksiV1 } from "@/lib/kontrak";
 import { bacaAngka } from "./angka";
+import { cariGanda, type DrafMenunggu } from "./ganda";
 import { cariMenu, terapkanPerubahan, totalItem, type MenuAktif } from "./perubahan";
 import { cariSasaran, type PesananAktif } from "./sasaran";
 import { hariDari, hariDisebut, tanggalJakarta } from "./tanggal";
@@ -14,6 +15,10 @@ export type MasukanPeriksa = {
   transkrip?: string | null;
   menu: MenuAktif[];
   pesananAktif: PesananAktif[];
+  /** Draf menunggu milik akun yang sama, untuk peringatan ganda. */
+  drafMenunggu?: DrafMenunggu[];
+  /** ID draf yang sedang diperiksa, dikecualikan dari pembanding ganda. */
+  drafId?: string | null;
   sekarang: Date;
 };
 
@@ -227,6 +232,12 @@ export function periksa(masukan: MasukanPeriksa): HasilPeriksa {
   if (bayar.nominal !== null && total !== null) {
     if (bayar.nominal > total) gagal("bayar.nominal", "Nominal melebihi total pesanan.");
     else lulus("bayar.nominal", "Nominal tidak melebihi total.");
+  }
+
+  // Peringatan saja: tidak memblokir Setujui dan tidak menambah pertanyaan.
+  if (baru) {
+    const ganda = cariGanda({ data, pesananAktif, drafMenunggu: masukan.drafMenunggu, drafId: masukan.drafId });
+    if (ganda) gagal("ganda", ganda);
   }
 
   // Keraguan dari AI ikut ditampilkan, kecuali kolomnya sudah gagal.

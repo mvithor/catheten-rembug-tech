@@ -3,11 +3,14 @@ import type { Attributes, Transaction } from "sequelize";
 import type { Draft } from "@/db/models";
 import { ekstrak, type BerkasAI, type HasilEkstrak } from "@/lib/ai";
 import { getDb, kueriAkun } from "@/lib/db";
-import { ambilMenuDraf, ambilPesanDraf, ambilSasaranDraf, teksPesanDraf } from "@/lib/layanan/konteks-draf";
+import {
+  ambilDrafMenunggu, ambilMenuDraf, ambilPesanDraf, ambilSasaranDraf, teksPesanDraf,
+} from "@/lib/layanan/konteks-draf";
+import { teksTanyaPelanggan } from "@/lib/layanan/teks-tanya";
 import { MAKS_PERCOBAAN_PESAN, type KelompokPesan, type PesanDiklaim } from "@/lib/layanan/pesan-masuk";
 import { gabungJawaban, periksa, type MenuAktif, type PesananAktif } from "@/lib/periksa";
 import {
-  buatKlienKirimdev, konfigurasiDariLingkungan, TEKS_BUKAN_PESANAN, TEKS_GAGAL_BACA, teksKartu,
+  buatKlienKirimdev, konfigurasiDariLingkungan, TEKS_BUKAN_PESANAN, TEKS_GAGAL_BACA, TEKS_JUDUL_TANYA, teksKartu,
 } from "@/lib/wa";
 
 type Kueri = ReturnType<typeof kueriAkun>;
@@ -29,6 +32,22 @@ async function kirimKartu(
   if (!kirim.ok) throw new Error("Kartu draf gagal dikirim.");
   if (kirim.wamid) {
     await kueri.draf.update({ kartuWaId: kirim.wamid }, { where: { id: draf.id, status: "menunggu" } });
+  }
+}
+
+/** Teks tanya untuk pelanggan, tetap dikirim ke nomor pemilik. Gagal kirim tidak membatalkan kartu. */
+async function kirimTeksTanya(kelompok: KelompokPesan, jenis: IsiKartu["jenis"], data: IsiKartu["data"]) {
+  const tanya = teksTanyaPelanggan(jenis, data);
+  if (!tanya) return;
+  const kunci = kelompok.pesan[0].id;
+  try {
+    const klien = buatKlienKirimdev(konfigurasiDariLingkungan());
+    const judul = await klien.kirimTeks(kelompok.nomorWa, TEKS_JUDUL_TANYA, `tanya-judul:${kunci}`);
+    if (!judul.ok) throw new Error("judul");
+    const isi = await klien.kirimTeks(kelompok.nomorWa, tanya, `tanya:${kunci}`);
+    if (!isi.ok) throw new Error("isi");
+  } catch (galat) {
+    console.error("Teks tanya pelanggan gagal dikirim.", galat instanceof Error ? galat.message : "");
   }
 }
 
@@ -135,10 +154,11 @@ async function buatDraf(
       if (!baris) return null;
       const lama = baris.get({ plain: true });
       const pesanLama = await ambilPesanDraf(kueri, lama.id, transaction);
+      const drafMenunggu = lama.jenis === "pesanan_baru" ? await ambilDrafMenunggu(kueri, transaction) : [];
       const hasilPeriksa = periksa({
         ekstraksi: gabungJawaban(lama.data, jawaban),
         teks: teksPesanDraf([...pesanLama, ...pesan]),
-        menu, pesananAktif, sekarang,
+        menu, pesananAktif, drafMenunggu, drafId: lama.id, sekarang,
       });
       const { data, pemeriksaan, pertanyaan, orderId } = hasilPeriksa;
       await kueri.draf.update({ data, pemeriksaan, pertanyaan, orderId, kartuWaId: null }, { where, transaction });
@@ -155,7 +175,10 @@ async function buatDraf(
     return { status: "bukan_pesanan" } as const;
   }
 
-  const { data, pemeriksaan, pertanyaan, orderId } = periksa({ ekstraksi: hasil.data, teks, menu, pesananAktif, sekarang });
+  const drafMenunggu = jenis === "pesanan_baru" ? await ambilDrafMenunggu(kueri) : [];
+  const { data, pemeriksaan, pertanyaan, orderId } = periksa({
+    ekstraksi: hasil.data, teks, menu, pesananAktif, drafMenunggu, sekarang,
+  });
   const id = await getDb().sequelize.transaction(async (transaction) => {
     const draf = await kueri.draf.create({
       jenis, status: "menunggu", data, pemeriksaan, pertanyaan, orderId,
@@ -167,6 +190,9 @@ async function buatDraf(
     return draftId;
   });
 
-  if (kelompok) await kirimKartu(kelompok, kueri, { id, jenis, data, pemeriksaan, orderId }, menu, pesananAktif);
+  if (kelompok) {
+    await kirimKartu(kelompok, kueri, { id, jenis, data, pemeriksaan, orderId }, menu, pesananAktif);
+    await kirimTeksTanya(kelompok, jenis, data);
+  }
   return { status: "ok", draftId: id } as const;
 }

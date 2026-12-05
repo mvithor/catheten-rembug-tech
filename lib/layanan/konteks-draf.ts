@@ -2,7 +2,7 @@ import { Op, type Attributes, type Transaction } from "sequelize";
 import type { Customer, InboxMessage, Order, OrderItem } from "@/db/models";
 import type { SumberPesanan } from "@/lib/kontrak";
 import { kueriAkun } from "@/lib/db";
-import { tanggalJakarta, type MenuAktif, type PesananAktif } from "@/lib/periksa";
+import { tanggalJakarta, type DrafMenunggu, type MenuAktif, type PesananAktif } from "@/lib/periksa";
 
 type Kueri = ReturnType<typeof kueriAkun>;
 type BarisSasaran = Attributes<Order> & {
@@ -35,6 +35,19 @@ export async function ambilSasaranDraf(kueri: Kueri, sekarang: Date, transaction
       item: (item ?? []).map(({ namaMenu, jumlah, hargaSatuan }) => ({ namaMenu, jumlah, hargaSatuan })),
       namaLain: pelanggan ? [pelanggan.nama, ...pelanggan.namaLain] : [],
     };
+  });
+}
+
+/** Draf pesanan baru yang menunggu, untuk peringatan ganda. Satu kueri. */
+export async function ambilDrafMenunggu(kueri: Kueri, transaction?: Transaction): Promise<DrafMenunggu[]> {
+  const baris = await kueri.draf.findAll({
+    where: { status: "menunggu", jenis: "pesanan_baru" },
+    attributes: ["id", "data"],
+    transaction,
+  });
+  return baris.map((satu) => {
+    const { id, data } = satu.get({ plain: true });
+    return { id, data };
   });
 }
 

@@ -7,7 +7,7 @@ const { kueri, ekstrak, transaksi, transaction, kirimKartu, kirimTeks, unduhMedi
   kueri: {
     menu: { findAll: vi.fn() },
     pesanan: { findAll: vi.fn() },
-    draf: { create: vi.fn(), update: vi.fn(), findOne: vi.fn() },
+    draf: { create: vi.fn(), update: vi.fn(), findOne: vi.fn(), findAll: vi.fn() },
     pesanMasuk: { update: vi.fn(), findAll: vi.fn() },
     panggilanAi: { create: vi.fn() },
   },
@@ -46,6 +46,7 @@ beforeEach(() => {
   transaksi.mockImplementation((lakukan) => lakukan(transaction));
   kueri.menu.findAll.mockResolvedValue(MENU.map(model));
   kueri.pesanan.findAll.mockResolvedValue([]);
+  kueri.draf.findAll.mockResolvedValue([]);
   ekstrak.mockResolvedValue({ ...catatan, berhasil: true, data, galat: null });
   kueri.draf.create.mockResolvedValue(model({ id: "draf-1" }));
   kirimKartu.mockResolvedValue({ ok: true, wamid: "wamid.kartu" });
@@ -182,5 +183,56 @@ describe("buat draf WhatsApp", () => {
     }, expect.any(Object));
     expect(kueri.pesanMasuk.update).toHaveBeenCalledWith({ transkrip }, { where: { id: "p0" }, transaction });
     expect(kirimKartu).toHaveBeenCalledWith(milikUji.nomorWa, expect.stringContaining("Snack Box x 25"), "draf-1", "kartu:p0");
+  });
+
+  it("mengirim judul lalu teks tanya ke nomor pemilik setelah kartu draf baru", async () => {
+    ekstrak.mockResolvedValue({ ...catatan, berhasil: true, galat: null, data: { ...data, kirim: { ...data.kirim, cara: "diantar" } } });
+    await buatDrafDariWhatsApp(milikUji, SEKARANG);
+    expect(kirimKartu.mock.invocationCallOrder[0]).toBeLessThan(kirimTeks.mock.invocationCallOrder[0]);
+    expect(kirimTeks.mock.calls).toEqual([
+      [milikUji.nomorWa, "Teruskan pesan berikut ke pelanggan:", "tanya-judul:p0"],
+      [milikUji.nomorWa, "Bu Uji, terima kasih pesanannya: Snack Box 25 box untuk Selasa, 8 Des.\n"
+        + "Boleh minta alamat lengkap pengirimannya dan jam berapa paling pas diantar? 🙏", "tanya:p0"],
+    ]);
+  });
+
+  it("gagal kirim teks tanya tidak melempar dan tidak membatalkan kartu", async () => {
+    const galat = vi.spyOn(console, "error").mockImplementation(() => {});
+    kirimTeks.mockResolvedValue({ ok: false });
+    await expect(buatDrafDariWhatsApp(milikUji, SEKARANG)).resolves.toBeUndefined();
+    expect(kirimTeks).toHaveBeenCalledTimes(1);
+    expect(kueri.draf.update).toHaveBeenCalledWith({ kartuWaId: "wamid.kartu" }, expect.any(Object));
+    expect(String(galat.mock.calls[0])).not.toContain(milikUji.nomorWa);
+    galat.mockRestore();
+  });
+
+  it("memberi peringatan ganda dari draf menunggu lain dengan satu kueri draf", async () => {
+    kueri.draf.findAll.mockResolvedValue([model({ id: "draf-lain", data })]);
+    await buatDrafDariWhatsApp(milikUji, SEKARANG);
+    expect(kueri.draf.findAll).toHaveBeenCalledTimes(1);
+    expect(kirimKartu).toHaveBeenCalledWith(milikUji.nomorWa,
+      expect.stringMatching(/^Mungkin ganda\. Sudah ada pesanan Bu Uji, Selasa, 8 Des, Snack Box 25 \(menunggu dicek\)\.\nPesanan baru/),
+      "draf-1", "kartu:p0");
+  });
+
+  it("menggabungkan alamat dari jawaban pelanggan yang diteruskan ke draf yang sama, tanpa teks tanya", async () => {
+    const dataLama = { ...data, kirim: { ...data.kirim, jam: "10:00", cara: "diantar" as const } };
+    const pertanyaan = ["Diantar ke alamat mana?"];
+    const aktif = { id: "draf-1", jenis: "pesanan_baru", data: dataLama, pertanyaan };
+    kueri.draf.findOne.mockResolvedValue(model(aktif));
+    kueri.draf.findAll.mockResolvedValue([model({ id: "draf-1", data: dataLama })]);
+    kueri.pesanMasuk.findAll.mockResolvedValue(milikUji.pesan.map(model));
+    ekstrak.mockResolvedValue({ ...catatan, berhasil: true, galat: null, data: ekstraksi({
+      menjawab_draf: true, kirim: kirim({ alamat: "Jl. Contoh 12", bukti: "Jl. Contoh 12" }),
+    }) });
+    await buatDrafDariWhatsApp({
+      ...milikUji, pesan: [{ ...milikUji.pesan[0], id: "jawaban", isi: "Alamatnya Jl. Contoh 12 ya" }],
+    }, SEKARANG, aktif.id);
+    expect(kueri.draf.create).not.toHaveBeenCalled();
+    const [perubahan, opsi] = kueri.draf.update.mock.calls[0];
+    expect(opsi).toMatchObject({ where: { id: "draf-1" } });
+    expect(perubahan.data.kirim).toMatchObject({ alamat: "Jl. Contoh 12", cara: "diantar", tanggal: "2026-12-08" });
+    expect(perubahan.pemeriksaan).not.toContainEqual(expect.objectContaining({ kolom: "ganda" }));
+    expect(kirimTeks).not.toHaveBeenCalled();
   });
 });

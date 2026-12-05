@@ -7,6 +7,8 @@ import { opsiKoneksi } from "@/lib/db/koneksi";
 import mockDraf from "@/mock/draf.json";
 import { daftarDraf, hitungDrafMenunggu } from "./draf";
 import { ambilHariIni } from "./hari-ini";
+import { ambilDrafMenunggu } from "./konteks-draf";
+import { kueriAkun } from "@/lib/db";
 
 const akun = "10000000-0000-4000-8000-000000000000";
 const uuid = (awalan: number, nomor: number) => `${awalan}0000000-0000-4000-8000-${String(nomor).padStart(12, "0")}`;
@@ -69,7 +71,17 @@ describe("jumlah kueri tidak bergantung jumlah baris", () => {
     for (const perintah of sql) expect(perintah).toContain(`'${akun}'`);
     expect(hasil.draf).toHaveLength(banyak);
     expect(hasil.draf[0]).toMatchObject({ sumber: "suara", teksAsli: null, saran: { jamKirim: "15:00" } });
+    expect(hasil.draf[0]).toHaveProperty("teksTanya");
     expect(hasil.draf[0].sasaran?.id).toBe(uuid(2, 1));
+  });
+
+  it.each([1, 50])("draf menunggu pembanding ganda dengan %i baris: satu kueri", async (banyak) => {
+    const { model, sql } = dbUji(banyak);
+    const hasil = await ambilDrafMenunggu(kueriAkun(akun, model));
+    expect(sql).toHaveLength(1);
+    expect(sql[0]).toContain(`"account_id" = '${akun}'`);
+    expect(sql[0]).toContain("'pesanan_baru'");
+    expect(hasil).toHaveLength(banyak);
   });
 
   it("menghitung draf menunggu milik akun dalam satu kueri", async () => {
