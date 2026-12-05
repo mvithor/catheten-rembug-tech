@@ -1,0 +1,17 @@
+// Syarat draf boleh disetujui (Spek 02).
+import type { EkstraksiV1, JenisDraf } from "@/lib/kontrak";
+
+export function syaratSetujui(
+  jenis: JenisDraf,
+  data: EkstraksiV1,
+  orderId: string | null,
+): { boleh: boolean; kurang: string[] } {
+  const kurang: string[] = [];
+  if (jenis === "pesanan_baru") {
+    if (!data.item.some((i) => (i.jumlah ?? 0) > 0 && (i.menu || i.teks))) kurang.push("item");
+    if (!data.kirim.tanggal) kurang.push("kirim.tanggal");
+  } else if (!orderId) {
+    kurang.push("sasaran");
+  }
+  return { boleh: kurang.length === 0, kurang };
+}
