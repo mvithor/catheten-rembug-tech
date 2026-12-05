@@ -27,8 +27,7 @@ export const sambunganWhatsApp = {
 export const harian = [hariIni, perluDicek, pesanan];
 export const usaha = [penjualan, pelanggan, menu];
 
-// Profil dan jumlah pada contoh navigasi DESIGN.md, sampai ringkasan demo tersedia.
-export const demo = { usaha: "Dapur Bu Sari", pemilik: "Bu Sari", inisial: "BS", menunggu: 2 };
+export const demo = { usaha: "Dapur Bu Sari", pemilik: "Bu Sari", inisial: "BS" };
 
 export function halamanAktif(pathname: string, href: string) {
   return pathname === href || (href !== "/" && pathname.startsWith(`${href}/`));
