@@ -1,6 +1,7 @@
 // Teks tanya untuk diteruskan pemilik ke pelanggan (dirangkai program, bukan AI). Fungsi murni.
 import { formatTanggal } from "@/lib/format";
-import type { EkstraksiV1, JenisDraf } from "@/lib/kontrak";
+import type { Draf, EkstraksiV1, JenisDraf } from "@/lib/kontrak";
+import { periksaBatas, tanyaSebelumSetujui } from "@/lib/periksa/batas";
 import { cariMenu, type MenuAktif } from "@/lib/periksa/perubahan";
 
 function gabungRapi(bagian: string[]): string {
@@ -8,10 +9,19 @@ function gabungRapi(bagian: string[]): string {
   return `${bagian.slice(0, -1).join(", ")}, dan ${bagian.at(-1)}`;
 }
 
-/** Hanya isian yang diketahui pelanggan: tanggal, jam, cara kirim, alamat. Null bila tidak ada yang kurang. */
-export function teksTanyaPelanggan(jenis: JenisDraf, data: EkstraksiV1, menu: MenuAktif[] = []): string | null {
+/**
+ * Hanya isian yang diketahui pelanggan: tanggal, jam, cara kirim, alamat. Null bila tidak ada yang kurang.
+ * Isian yang gagal diperiksa (nama) atau gagal batas (alamat, menu) tidak ikut tertulis.
+ */
+export function teksTanyaPelanggan(
+  jenis: JenisDraf, data: EkstraksiV1, menu: MenuAktif[] = [], pemeriksaan: Draf["pemeriksaan"] = [],
+): string | null {
   if (jenis !== "pesanan_baru") return null;
-  const { kirim } = data;
+  const gagal = new Set([
+    ...pemeriksaan.filter((p) => !p.lulus && (p.kolom === "pelanggan.nama" || tanyaSebelumSetujui([p]))).map((p) => p.kolom),
+    ...periksaBatas(data).temuan.map((t) => t.kolom),
+  ]);
+  const kirim = gagal.has("kirim.alamat") ? { ...data.kirim, alamat: null } : data.kirim;
   const tanya: string[] = [];
   // Alamat didahulukan karena paling enak dibuka dengan "Boleh minta".
   if (kirim.cara === "diantar" && !kirim.alamat?.trim()) tanya.push("alamat lengkap pengirimannya");
@@ -23,8 +33,9 @@ export function teksTanyaPelanggan(jenis: JenisDraf, data: EkstraksiV1, menu: Me
   }
   if (tanya.length === 0) return null;
 
-  const sapaan = data.pelanggan.nama?.trim() || "Kak";
-  const item = gabungRapi(data.item.flatMap((i) => {
+  const sapaan = (!gagal.has("pelanggan.nama") && data.pelanggan.nama?.trim()) || "Kak";
+  const item = gabungRapi(data.item.flatMap((i, urutan) => {
+    if (gagal.has(`item.${urutan}.menu`)) return [];
     const nama = (i.menu ?? i.teks)?.trim();
     if (!nama) return [];
     // Satuan dari data menu (porsi, dus); "box" bila menu tidak dikenal.

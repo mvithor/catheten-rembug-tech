@@ -49,6 +49,24 @@ const KETERANGAN: Record<JenisDraf, string> = {
 const TEKS_ITEM_KOSONG = "Perubahan ini menghapus semua menu, jadi tidak disimpan. Bila pesanan batal, kirim pesan batal.";
 const belumLengkap = (pesan: string): HasilPutusan => ({ status: "belum_lengkap", pesan });
 
+/**
+ * Menu yang sama ditulis dua kali ("Paket A" dan "pkt a") disimpan satu baris. Harga yang berbeda
+ * tidak digabung diam-diam: hasilnya nama menu yang harganya bentrok.
+ */
+function gabungItem(item: ItemSimpan[]): ItemSimpan[] | string {
+  const hasil = new Map<string, ItemSimpan>();
+  for (const satu of item) {
+    const kunci = satu.menuItemId ?? samakan(satu.namaMenu);
+    const ada = hasil.get(kunci);
+    if (!ada) hasil.set(kunci, { ...satu });
+    else if (ada.hargaSatuan !== satu.hargaSatuan) return satu.namaMenu;
+    else ada.jumlah += satu.jumlah;
+  }
+  return [...hasil.values()];
+}
+
+const teksHargaBentrok = (namaMenu: string) => `${namaMenu} tertulis dengan dua harga. Samakan dulu sebelum menyetujui.`;
+
 function jumlahSah(item: ItemSimpan[], total: number) {
   return Number.isInteger(total) && total >= 0 && total <= MAKS_INTEGER
     && item.every(({ jumlah }) => Number.isInteger(jumlah) && jumlah > 0 && jumlah <= MAKS_INTEGER);
@@ -89,7 +107,7 @@ async function buatPesanan(konteks: Konteks): Promise<Perubahan | HasilPutusan> 
   const { kueri, draf, transaction } = konteks;
   const { pelanggan, kirim, bayar } = draf.data;
   const menu = await ambilMenuDraf(kueri, transaction);
-  const item: ItemSimpan[] = [];
+  const rincian: ItemSimpan[] = [];
   if (!draf.data.item.length) return belumLengkap(tanyaMenu(menu));
   for (const satu of draf.data.item) {
     const cocok = cariMenu(satu.menu, menu) ?? cariMenu(satu.teks, menu);
@@ -97,8 +115,10 @@ async function buatPesanan(konteks: Konteks): Promise<Perubahan | HasilPutusan> 
     const hargaSatuan = satu.harga_satuan ?? cocok.harga;
     if (hargaSatuan <= 0 || (satu.harga_satuan != null && !hargaPesanSah(satu))) return belumLengkap(tanyaMenu(menu));
     if (!satu.jumlah) return belumLengkap(`Isi jumlah ${cocok.nama} sebelum menyetujui.`);
-    item.push({ menuItemId: cocok.id, namaMenu: cocok.nama, jumlah: satu.jumlah, hargaSatuan });
+    rincian.push({ menuItemId: cocok.id, namaMenu: cocok.nama, jumlah: satu.jumlah, hargaSatuan });
   }
+  const item = gabungItem(rincian);
+  if (typeof item === "string") return belumLengkap(teksHargaBentrok(item));
   if (!kirim.tanggal) return belumLengkap("Isi tanggal kirim sebelum menyetujui.");
   const total = totalItem(item);
   const { jumlah } = rencanaBayarDraf(draf.data, total);
@@ -177,16 +197,22 @@ async function ubahPesanan(konteks: Konteks, pesanan: Attributes<Order>): Promis
           return belumLengkap(`Berapa jumlah ${cariMenu(sebutan, menu)?.nama ?? sebutan ?? lama[0].namaMenu}?`);
         }
       }
-      item = terapkanPerubahan(lama, draf.data.item, menu).map((satu) => ({
+      const denganId = (satu: Omit<ItemSimpan, "menuItemId">) => ({
         ...satu,
         menuItemId: idMenu.get(samakan(satu.namaMenu)) ?? cariMenu(satu.namaMenu, menu)?.id ?? null,
-      }));
+      });
+      // Baris ganda dari catatan lama digabung dulu agar revisi tidak hanya mengenai salah satunya.
+      const dasar = gabungItem(lama);
+      if (typeof dasar === "string") return belumLengkap(teksHargaBentrok(dasar));
+      const baru = gabungItem(terapkanPerubahan(dasar, draf.data.item, menu).map(denganId));
+      if (typeof baru === "string") return belumLengkap(teksHargaBentrok(baru));
+      item = baru;
       const total = totalItem(item);
       if (!item.length) return belumLengkap(TEKS_ITEM_KOSONG);
       if (item.some(({ menuItemId, hargaSatuan }) => !menuItemId || hargaSatuan <= 0)) return belumLengkap(tanyaMenu(menu));
       if (!jumlahSah(item, total)) return belumLengkap("Periksa jumlah dan total pesanan.");
       if (total < await ambilDibayar()) return belumLengkap(teksTotalKurang(total, await ambilDibayar()));
-      if (itemSama(item, lama)) {
+      if (itemSama(item, dasar)) {
         item = undefined;
       } else {
         sebelum.item = lama;
@@ -286,9 +312,8 @@ export async function putuskanDraf(masukan: MasukanPutusan): Promise<HasilPutusa
       return { status: "ditolak", balas: true };
     }
 
-    // Jalur WhatsApp (bertanda pesanId) menahan Setujui seperti web: nama yang gagal diperiksa
-    // atau isian yang gagal batas harus dijawab dulu.
-    const tanya = pesanId ? tanyaSebelumSetujui(draf.pemeriksaan ?? []) : null;
+    // Web dan WhatsApp sama: nama yang gagal diperiksa atau isian yang gagal batas harus dijawab dulu.
+    const tanya = tanyaSebelumSetujui(draf.pemeriksaan ?? []);
     if (tanya) {
       if (tanya.includes("Menu yang mana?")) {
         const pilihan = tanyaMenu(await ambilMenuDraf(kueri, transaction));

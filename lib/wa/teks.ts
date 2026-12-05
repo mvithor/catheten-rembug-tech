@@ -4,6 +4,7 @@ import type { Draf, EkstraksiV1, JenisDraf, PesananRingkas } from "@/lib/kontrak
 import { totalItemDraf, type ItemPesanan, type MenuAktif } from "@/lib/periksa/perubahan";
 import { saranJam, type HasilPeriksa } from "@/lib/periksa/periksa";
 import { ringkasSasaran, teksSaranSasaran, type PesananAktif } from "@/lib/periksa/sasaran";
+import { tanyaSebelumSetujui } from "@/lib/periksa/batas";
 import { ringkasPerubahanDraf, tulisanPerubahan } from "@/lib/ui/data/perubahan-draf";
 
 export const TEKS_TOLAK = "Draf dibuang. Tidak ada yang disimpan.";
@@ -123,7 +124,21 @@ export function teksKartu(masukan: {
   sasaran?: PesananAktif | null;
   menu?: MenuAktif[];
 }): string {
-  const { jenis, data, pemeriksaan, sasaran, menu } = masukan;
+  const { jenis, pemeriksaan, sasaran, menu } = masukan;
+  // Alamat dan menu yang gagal batas tidak dicetak, begitu pula kutipannya.
+  const gagalBatas = new Set(pemeriksaan.filter((p) => p.kolom !== "pelanggan.nama" && tanyaSebelumSetujui([p]))
+    .map((p) => p.kolom));
+  const alamatGagal = gagalBatas.has("kirim.alamat");
+  const menuGagal = (i: number) => gagalBatas.has(`item.${i}.menu`);
+  const data: EkstraksiV1 = {
+    ...masukan.data,
+    kirim: alamatGagal ? { ...masukan.data.kirim, alamat: null, bukti: null } : masukan.data.kirim,
+    item: masukan.data.item.flatMap((satu, i) => {
+      if (!menuGagal(i)) return [satu];
+      // Pada perubahan, item tanpa nama bisa diterapkan ke menu lama, jadi dibuang.
+      return masukan.jenis === "ubah" ? [] : [{ ...satu, menu: null, teks: null, bukti: null }];
+    }),
+  };
   const { kirim, bayar } = data;
   // Nama yang ditandai program tidak ditampilkan, begitu pula kutipannya.
   const namaGagal = pemeriksaan.some((p) => p.kolom === "pelanggan.nama" && !p.lulus);

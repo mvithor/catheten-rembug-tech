@@ -271,14 +271,39 @@ describe("putusan draf", () => {
     expect(kueri.draf.update).not.toHaveBeenCalled();
   });
 
-  it("Setujui lewat WhatsApp menahan nama yang gagal diperiksa, web tetap menyimpan", async () => {
+  it("B7 menu sama dua kali digabung satu baris saat pesanan dibuat", async () => {
+    draf.data = { ...data, bayar: { status: "belum_bayar", nominal: null, bukti: null }, item: [
+      item({ menu: "Paket A", jumlah: 10 }), item({ menu: null, teks: "pkt a", jumlah: 5 }),
+    ] };
+    await expect(putuskanDraf(setujui)).resolves.toMatchObject({ status: "disetujui" });
+    expect(kueri.itemPesanan.bulkCreate).toHaveBeenCalledExactlyOnceWith([
+      { orderId: "pesanan-1", menuItemId: "m1", namaMenu: "Paket A", jumlah: 15, hargaSatuan: 35000 },
+    ], { transaction });
+  });
+
+  it("B7 revisi pada pesanan lama berbaris ganda menyimpan satu baris per menu", async () => {
+    draf = { jenis: "ubah", status: "menunggu", orderId: "pesanan-1", data: ekstraksi({ intent: "ubah",
+      item: [item({ menu: "Paket A", jumlah: null, selisih: 5 })],
+    }) };
+    kueri.pesanan.findOne.mockResolvedValue(model({ id: "pesanan-1", tanggalKirim: "2026-12-06", jamKirim: null, total: 525000 }));
+    kueri.itemPesanan.findAll.mockResolvedValue([10, 5].map((jumlah) =>
+      model({ menuItemId: "m1", namaMenu: "Paket A", jumlah, hargaSatuan: 35000 })));
+    kueri.pembayaran.findAll.mockResolvedValue([]);
+    await expect(putuskanDraf(setujui)).resolves.toMatchObject({ status: "disetujui" });
+    expect(kueri.itemPesanan.bulkCreate).toHaveBeenCalledExactlyOnceWith([
+      { orderId: "pesanan-1", menuItemId: "m1", namaMenu: "Paket A", jumlah: 20, hargaSatuan: 35000 },
+    ], { transaction });
+  });
+
+  it("B5 Setujui web dan WhatsApp sama-sama menahan nama yang gagal diperiksa", async () => {
     draf.pemeriksaan = [{ kolom: "pelanggan.nama", lulus: false, pesan: "Isian ini tidak tampak seperti nama." }];
     await expect(putuskanDraf({ ...setujui, pesanId: "pesan-1" }))
       .resolves.toEqual({ status: "belum_lengkap", pesan: "Atas nama siapa?" });
     expect(kueri.pesanan.create).not.toHaveBeenCalled();
     expect(kueri.draf.update).not.toHaveBeenCalled();
     expect(kueri.pesanMasuk.update).not.toHaveBeenCalled();
-    await expect(putuskanDraf(setujui)).resolves.toMatchObject({ status: "disetujui" });
+    await expect(putuskanDraf(setujui)).resolves.toEqual({ status: "belum_lengkap", pesan: "Atas nama siapa?" });
+    expect(kueri.pesanan.create).not.toHaveBeenCalled();
   });
 
   it("Setujui lewat WhatsApp menahan alamat yang gagal batas, tidak untuk menu di luar daftar", async () => {
