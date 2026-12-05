@@ -9,6 +9,7 @@ import {
   rentangCepat,
   tanggalAcuanPesanan,
   tambahPesanan,
+  tambahPesananBerkas,
   unduhEkspor,
   ubahPesanan,
   urlEkspor,
@@ -84,6 +85,47 @@ describe("data pesanan", () => {
     vi.stubGlobal("fetch", fetch);
     await expect(tambahPesanan("Pesan snack 10")).rejects.toMatchObject({ status: 500, galat: "gagal_baca" });
     await expect(tambahPesanan("Terima kasih")).rejects.toMatchObject({ status: 400, galat: "bukan_pesanan" });
+  });
+
+  it("mengirim berkas sebagai FormData field berkas tanpa Content-Type buatan sendiri", async () => {
+    const draftId = crypto.randomUUID();
+    const fetch = vi.fn().mockResolvedValue(Response.json({ draftId }));
+    vi.stubGlobal("fetch", fetch);
+    const signal = new AbortController().signal;
+    const wav = new Blob(["RIFF"], { type: "audio/wav" });
+    await expect(tambahPesananBerkas(wav, signal)).resolves.toEqual({ draftId });
+    const [jalur, opsi] = fetch.mock.calls[0];
+    expect(jalur).toBe("/api/web/tambah");
+    expect(opsi).toMatchObject({ method: "POST", signal, headers: { Accept: "application/json" } });
+    expect(opsi.body).toBeInstanceOf(FormData);
+    const isi = (opsi.body as FormData).get("berkas");
+    expect(isi).toBeInstanceOf(File);
+    expect((isi as File).name).toBe("rekaman.wav");
+    expect((isi as File).type).toBe("audio/wav");
+  });
+
+  it("memeriksa batas 5 MB dan jenis di klien tanpa mengirim", async () => {
+    const fetch = vi.fn();
+    vi.stubGlobal("fetch", fetch);
+    const besar = new Blob([new Uint8Array(5 * 1024 * 1024 + 1)], { type: "image/jpeg" });
+    await expect(tambahPesananBerkas(besar)).rejects.toThrow("Berkas terlalu besar. Maksimum 5 MB.");
+    await expect(tambahPesananBerkas(new Blob(["x"], { type: "image/gif" }))).rejects.toThrow("Jenis berkas belum didukung.");
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("memetakan 413 dan 415 dari server ke pesan Indonesia", async () => {
+    vi.stubGlobal("fetch", vi.fn()
+      .mockResolvedValueOnce(new Response("<html>413 Request Entity Too Large</html>", { status: 413 }))
+      .mockResolvedValueOnce(Response.json({ galat: "jenis_berkas_tidak_didukung", pesan: "Unsupported" }, { status: 415 }))
+      .mockResolvedValueOnce(Response.json({ galat: "gagal_baca", pesan: "Foto belum bisa dibaca." }, { status: 500 })));
+    const foto = new Blob(["x"], { type: "image/jpeg" });
+    await expect(tambahPesananBerkas(foto)).rejects.toMatchObject({
+      status: 413, galat: "berkas_terlalu_besar", message: "Berkas terlalu besar. Maksimum 5 MB.",
+    });
+    await expect(tambahPesananBerkas(foto)).rejects.toMatchObject({
+      status: 415, galat: "jenis_berkas_tidak_didukung", message: "Jenis berkas belum didukung.",
+    });
+    await expect(tambahPesananBerkas(foto)).rejects.toMatchObject({ status: 500, galat: "gagal_baca" });
   });
 
   it("menghitung rentang cepat melewati batas bulan", () => {
