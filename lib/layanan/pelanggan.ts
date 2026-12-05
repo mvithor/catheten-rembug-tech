@@ -3,7 +3,7 @@ import { Op, type Attributes, type Transaction } from "sequelize";
 import type { Customer, ModelDb } from "@/db/models";
 import type { Pelanggan, PesananRingkas, UbahPelanggan } from "@/lib/kontrak";
 import { kueriAkun } from "@/lib/db";
-import { samakan } from "@/lib/periksa/perubahan";
+import { cocokPelanggan } from "@/lib/periksa/pelanggan-sama";
 import { GalatLayanan, periksaPanjang } from "./pembayaran";
 import { ambilPesananRingkas } from "./pesanan-ringkas";
 
@@ -12,16 +12,19 @@ export async function cariAtauBuatPelanggan(
   kueri: ReturnType<typeof kueriAkun>,
   nama: string,
   transaction: Transaction,
+  /** `baru`: pemilik memilih pelanggan baru walau namanya sama; alamat disimpan sebagai pembeda. */
+  opsi: { baru?: boolean; alamat?: string | null } = {},
 ): Promise<string> {
-  // Sama dengan Setujui: kunci akun agar dua tulisan bersamaan tidak membuat pelanggan ganda.
+  // Kunci akun agar dua tulisan bersamaan (Setujui, ubah pesanan) tidak membuat pelanggan ganda.
   await kueri.akun.findOne({ attributes: ["id"], transaction, lock: transaction.LOCK.NO_KEY_UPDATE });
-  const pelanggan = (await kueri.pelanggan.findAll({ attributes: ["id", "nama", "namaLain"], transaction }))
-    .map((baris) => baris.get({ plain: true }));
-  const kunci = samakan(nama);
-  const cocok = pelanggan.find((satu) => samakan(satu.nama) === kunci)
-    ?? pelanggan.find((satu) => satu.namaLain.some((lain) => samakan(lain) === kunci));
-  if (cocok) return cocok.id;
-  const baru = await kueri.pelanggan.create({ nama, telepon: null, alamat: null }, { transaction });
+  if (!opsi.baru) {
+    const pelanggan = (await kueri.pelanggan.findAll({ attributes: ["id", "nama", "namaLain"], transaction }))
+      .map((baris) => baris.get({ plain: true }));
+    const cocok = cocokPelanggan(nama, pelanggan);
+    if (cocok) return cocok.id;
+  }
+  const alamat = opsi.baru ? opsi.alamat?.trim() || null : null;
+  const baru = await kueri.pelanggan.create({ nama, telepon: null, alamat }, { transaction });
   return baru.getDataValue("id");
 }
 

@@ -7,6 +7,7 @@ const { kueri, transaction } = vi.hoisted(() => ({
   kueri: {
     draf: { findOne: vi.fn(), update: vi.fn(), findAll: vi.fn() },
     menu: { findAll: vi.fn() },
+    pelanggan: { findAll: vi.fn() },
     pesanMasuk: { findAll: vi.fn() },
     pesanan: { findAll: vi.fn() },
     pembayaran: { findAll: vi.fn() },
@@ -32,6 +33,7 @@ beforeEach(() => {
     createdAt: SEKARANG, pemeriksaan: [], data: ekstraksi({ kirim: kirim({ bagian_hari: "sore" }) }),
   }));
   kueri.menu.findAll.mockResolvedValue(MENU.map(model));
+  kueri.pelanggan.findAll.mockResolvedValue([]);
   kueri.pesanMasuk.findAll.mockResolvedValue([]);
   kueri.pesanan.findAll.mockResolvedValue([]);
   kueri.pembayaran.findAll.mockResolvedValue([]);
@@ -116,6 +118,31 @@ describe("ubah draf dari web", () => {
     }));
     await expect(ubahDraf("akun-a", "draf-1", { item: [{ menuItemId: "m1", jumlah: 10 }] }, SEKARANG))
       .resolves.toMatchObject({ status: "ok", draf: { data: { item: [{ harga_satuan: 40000, jumlah: 10 }] } } });
+  });
+
+  it("menu di luar daftar dari web: nama dan harga pemilik, peringatan tanpa pertanyaan", async () => {
+    const hasil = await ubahDraf("akun-a", "draf-1", {
+      item: [{ menuItemId: null, namaMenu: "Nasi Liwet", hargaSatuan: 30000, jumlah: 20 }],
+    }, SEKARANG);
+    expect(hasil).toMatchObject({ status: "ok", draf: { data: { item: [{ menu: null, teks: "Nasi Liwet", jumlah: 20, harga_satuan: 30000 }] } } });
+    if (hasil.status !== "ok") throw new Error(hasil.status);
+    expect(hasil.draf.pemeriksaan).toContainEqual({ kolom: "menu_lain.0", lulus: false, pesan: "Menu di luar daftar: Nasi Liwet Rp30.000. Periksa." });
+    expect(hasil.draf.pertanyaan).not.toContain("Berapa harga per box untuk Nasi Liwet?");
+  });
+
+  it("pilihan pelanggan di web disimpan dan menghapus saran pembeda", async () => {
+    kueri.pelanggan.findAll.mockResolvedValue([model({ id: "p1", nama: "Bu Rina", namaLain: [], alamat: "Jl. Melati 12", telepon: null })]);
+    kueri.draf.findOne.mockResolvedValue(model({
+      id: "draf-1", status: "menunggu", jenis: "pesanan_baru", orderId: null, createdAt: SEKARANG, pemeriksaan: [],
+      data: ekstraksi({ pelanggan: { nama: "Bu Rina", bukti: null }, kirim: kirim({ cara: "diantar", alamat: "Jl. Kaliurang 5" }) }),
+    }));
+    const saran = await ubahDraf("akun-a", "draf-1", { tanggalKirim: "2026-12-08" }, SEKARANG);
+    if (saran.status !== "ok") throw new Error(saran.status);
+    expect(saran.draf.pemeriksaan.map(({ kolom }) => kolom)).toContain("saran.pelanggan");
+    const baru = await ubahDraf("akun-a", "draf-1", { pelangganPilihan: "baru", namaPelanggan: "Bu Rina Kaliurang" }, SEKARANG);
+    if (baru.status !== "ok") throw new Error(baru.status);
+    expect(baru.draf.data.pelanggan).toMatchObject({ nama: "Bu Rina Kaliurang", pilihan: "baru" });
+    expect(baru.draf.pemeriksaan.map(({ kolom }) => kolom)).not.toContain("saran.pelanggan");
   });
 
   it("mengunci draf, memuat menu milik akun, lalu menyimpan isian yang dikoreksi", async () => {

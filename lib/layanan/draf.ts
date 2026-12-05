@@ -5,11 +5,12 @@ import type { Draf, UbahDraf } from "@/lib/kontrak";
 import { getDb, kueriAkun } from "@/lib/db";
 import { cariMenu, periksa, terapkanPerubahan, totalItem, type MenuAktif, type PesananAktif } from "@/lib/periksa";
 import { hargaPesanSah } from "@/lib/periksa/angka";
+import { buktiHargaManual } from "@/lib/periksa/menu-lain";
 import { gagalBatas, tanyaSebelumSetujui } from "@/lib/periksa/batas";
 import { PERINGATAN_SASARAN_GANDA } from "@/lib/periksa/ganda";
 import { PESAN_LEBIH_SISA, PESAN_LUNAS_KURANG, rencanaBayarDraf } from "@/lib/periksa/rencana-bayar";
 import {
-  ambilDrafMenunggu, ambilMenuDraf, ambilPesanDraf, ambilSasaranDraf, sumberDraf, sumberMediaDraf, teksPesanDraf,
+  ambilDrafMenunggu, ambilMenuDraf, ambilPelangganDraf, ambilPesanDraf, ambilSasaranDraf, sumberDraf, sumberMediaDraf, teksPesanDraf,
 } from "./konteks-draf";
 import { ambilPesananRingkas } from "./pesanan-ringkas";
 import { teksTanyaPelanggan } from "./teks-tanya";
@@ -84,19 +85,26 @@ function ubahData(data: Draf["data"], isi: UbahDraf, menu: MenuAktif[], lunasKur
   const baru = structuredClone(data);
   const kolomManual = new Set<string>();
   if (isi.namaPelanggan !== undefined) {
-    baru.pelanggan = { nama: isi.namaPelanggan, bukti: null };
+    baru.pelanggan = { nama: isi.namaPelanggan, bukti: null, ...(data.pelanggan.pilihan && { pilihan: data.pelanggan.pilihan }) };
     kolomManual.add("pelanggan.nama");
   }
+  if (isi.pelangganPilihan !== undefined) baru.pelanggan.pilihan = isi.pelangganPilihan;
   if (isi.item !== undefined) {
     const menuId = new Map(menu.map((satu) => [satu.id, satu]));
-    baru.item = isi.item.map(({ menuItemId, jumlah }, indeks) => {
-      const cocok = menuId.get(menuItemId);
+    baru.item = isi.item.map((satu, indeks) => {
+      const { jumlah } = satu;
+      // Menu di luar daftar dari web: nama dan harga dari pemilik, kutipan harga dibuat program.
+      if (satu.menuItemId === null) {
+        return { menu: null, teks: satu.namaMenu.trim(), jumlah, selisih: null, bukti: null,
+          harga_satuan: satu.hargaSatuan, bukti_harga: buktiHargaManual(satu.hargaSatuan) };
+      }
+      const cocok = menuId.get(satu.menuItemId);
       const nama = cocok?.nama ?? null;
       const lama = data.item[indeks]?.menu === nama ? data.item[indeks] : data.item.find((satu) => satu.menu === nama);
       const harga = lama && hargaPesanSah(lama) ? { harga_satuan: lama.harga_satuan, bukti_harga: lama.bukti_harga } : {};
       return { menu: (harga.harga_satuan ?? cocok?.harga ?? 0) > 0 ? nama : null, teks: null, jumlah, selisih: null, bukti: null, ...harga };
     });
-    if (baru.item.some((satu) => satu.menu === null)) return null;
+    if (baru.item.some((satu) => satu.menu === null && satu.harga_satuan == null)) return null;
     kolomManual.add("item");
   }
   if (isi.tanggalKirim !== undefined) {
@@ -172,6 +180,7 @@ export async function ubahDraf(accountId: string, draftId: string, isi: UbahDraf
     const pesananAktif = await ambilSasaranDraf(kueri, sekarang, transaction);
     const calon = baru ? [] : pesananAktif;
     const drafMenunggu = await ambilDrafMenunggu(kueri, transaction);
+    const pelanggan = baru ? await ambilPelangganDraf(kueri, transaction) : [];
     const idSasaran = isi.orderId === undefined ? lama.orderId : isi.orderId;
     const dipilih = calon.find(({ id }) => id === idSasaran);
     if (isi.orderId && !dipilih) return { status: "isian_salah", pesan: "Pilih pesanan aktif yang tersedia." };
@@ -180,7 +189,7 @@ export async function ubahDraf(accountId: string, draftId: string, isi: UbahDraf
     const pesan = await ambilPesanDraf(kueri, draftId, transaction);
     const cek = periksa({
       ekstraksi: ubah.data, teks: teksPesanDraf(pesan), menu, pesananAktif, drafMenunggu, drafId: draftId, sekarang,
-      janganAlihkan: true, sasaranTerpilih: dipilih, sumberMedia: sumberMediaDraf(pesan), itemManual: isi.item !== undefined,
+      janganAlihkan: true, sasaranTerpilih: dipilih, pelanggan, sumberMedia: sumberMediaDraf(pesan), itemManual: isi.item !== undefined,
       namaManual: isi.namaPelanggan !== undefined || (!lama.data.pelanggan.bukti
         && !lama.pemeriksaan.some((satu) => satu.kolom === "pelanggan.nama" && !satu.lulus)),
     });

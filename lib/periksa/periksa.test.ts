@@ -82,7 +82,7 @@ describe("periksa pesanan baru", () => {
     expect(syaratSetujui("pesanan_baru", hasil.data, null).boleh).toBe(true);
   });
 
-  it("mengosongkan menu tak dikenal, jumlah nol, dan hari yang tidak cocok", () => {
+  it("menanyakan harga menu di luar daftar, mengosongkan jumlah nol dan hari yang tidak cocok", () => {
     const hasil = jalankan(
       ekstraksi({
         item: [item({ menu: "Bakso", teks: "bakso", jumlah: 0, bukti: "bakso" })],
@@ -90,9 +90,9 @@ describe("periksa pesanan baru", () => {
       }),
       "bakso Rebo",
     );
-    expect(hasil.data.item[0]).toMatchObject({ menu: null, teks: "bakso", jumlah: null });
+    expect(hasil.data.item[0]).toMatchObject({ menu: null, teks: "Bakso", jumlah: null });
     expect(hasil.data.kirim.tanggal).toBeNull();
-    expect(hasil.pertanyaan).toEqual(['"bakso" itu menu yang mana?', "bakso berapa box?", "Dikirim tanggal berapa?"]);
+    expect(hasil.pertanyaan).toEqual(["Berapa harga per box untuk Bakso?", "Bakso berapa box?", "Dikirim tanggal berapa?"]);
   });
 
   it("menolak tanggal lampau", () => {

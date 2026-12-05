@@ -175,8 +175,11 @@ export const teksTotalKurang = (total: number, dibayar: number) =>
 
 type ItemSimpan = { menuItemId: string | null; namaMenu: string; jumlah: number; hargaSatuan: number };
 
-const tandaItem = (item: Pick<ItemSimpan, "menuItemId" | "jumlah">[]) =>
-  item.map(({ menuItemId, jumlah }) => `${menuItemId}:${jumlah}`).sort().join("|");
+// Menu di luar daftar tidak punya ID; identitasnya nama dan harga.
+const kunciItem = (item: { menuItemId: string | null; namaMenu?: string; hargaSatuan?: number }) =>
+  item.menuItemId ?? `lain:${(item.namaMenu ?? "").trim().toLowerCase()}:${item.hargaSatuan}`;
+const tandaItem = (item: ({ menuItemId: string | null; namaMenu?: string; hargaSatuan?: number; jumlah: number })[]) =>
+  item.map((satu) => `${kunciItem(satu)}:${satu.jumlah}`).sort().join("|");
 
 /** Item yang sudah ada memakai nama dan harga saat dicatat; item baru memakai menu sekarang. */
 async function susunItem(
@@ -186,15 +189,19 @@ async function susunItem(
   transaction: Transaction,
 ): Promise<ItemSimpan[]> {
   if (!diminta.length) throw new GalatLayanan(400, "item_kosong", "Pesanan perlu paling sedikit satu menu.");
-  const id = diminta.map(({ menuItemId }) => menuItemId);
-  if (new Set(id).size !== id.length) {
+  const kunci = diminta.map((satu) => satu.menuItemId ?? `lain:${satu.namaMenu.trim().toLowerCase()}`);
+  if (new Set(kunci).size !== kunci.length) {
     throw new GalatLayanan(400, "item_ganda", "Tiap menu cukup ditulis satu kali.");
   }
-  const menu = new Map((await kueri.menu.findAll({ where: { id: { [Op.in]: id } }, transaction }))
+  const id = diminta.flatMap(({ menuItemId }) => menuItemId ? [menuItemId] : []);
+  const menu = new Map((id.length ? await kueri.menu.findAll({ where: { id: { [Op.in]: id } }, transaction }) : [])
     .map((baris) => baris.get({ plain: true }))
     .map((baris) => [baris.id, baris]));
 
-  return diminta.map(({ menuItemId, jumlah }) => {
+  return diminta.map((satu) => {
+    const { menuItemId, jumlah } = satu;
+    // Menu di luar daftar: nama dan harga dari pemilik.
+    if (menuItemId === null) return { menuItemId, namaMenu: satu.namaMenu.trim(), jumlah, hargaSatuan: satu.hargaSatuan };
     const ada = lama.find((item) => item.menuItemId === menuItemId);
     const baru = menu.get(menuItemId);
     if (!ada && !baru) throw new GalatLayanan(400, "menu_tidak_ada", "Menu tidak ditemukan.");

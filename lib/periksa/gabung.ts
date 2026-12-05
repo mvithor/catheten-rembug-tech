@@ -127,7 +127,9 @@ export function jawabanUntukDraf(lama: EkstraksiV1, jawaban: EkstraksiV1, teks: 
   // Nama berbeda hanya diterima sebagai koreksi nama yang terang. Draf tanpa nama boleh dijawab dengan nama.
   const namaBeda = Boolean(namaJawaban && namaLama && !namaCocok(namaJawaban, [namaLama]));
   const koreksiNama = namaBeda && !berisiPesanan && (/\bnamanya\b|\b(?:ganti|ubah|revisi|koreksi|ralat)\s+nama\b/i.test(isi)
-    || new RegExp(`\\bbukan\\s+(?:(?:bu|ibu|pak|mbak|mas|kak)\\s+)?${tanpaSapaan(namaLama!)}\\b`, "i").test(isi));
+    || new RegExp(`\\bbukan\\s+(?:(?:bu|ibu|pak|mbak|mas|kak)\\s+)?${tanpaSapaan(namaLama!)}\\b`, "i").test(isi)
+    // Pembeda untuk nama yang sama dengan pelanggan lama: "Bu Rina Kaliurang" untuk draf "Bu Rina".
+    || tanpaSapaan(namaJawaban!).startsWith(`${tanpaSapaan(namaLama!)} `));
   if (namaBeda && !koreksiNama) return false;
   const namaDiPesan = konteks.pesananAktif.flatMap((p) => [p.namaTampil, ...(p.namaLain ?? [])])
     .map((n) => namaDalamBukti(n, isi)).filter((n): n is string => Boolean(n));

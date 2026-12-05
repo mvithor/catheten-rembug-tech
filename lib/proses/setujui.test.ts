@@ -158,15 +158,16 @@ describe("putusan draf", () => {
   });
 
   it("menahan pesanan baru tanpa menu atau harga positif dari web maupun WhatsApp", async () => {
-    for (const isian of [
-      item({ teks: "50 porsi", jumlah: 50 }), item({ menu: "Paket Fiktif", jumlah: 50 }),
-      item({ menu: "Paket A", jumlah: 50, harga_satuan: 0 }),
-    ]) {
+    for (const [isian, pesan] of [
+      [item({ teks: "50 porsi", jumlah: 50 }), "Menu yang mana? Pilih Paket A atau Snack Box."],
+      // Menu di luar daftar tanpa harga sah: harganya ditanyakan, tidak disimpan Rp0.
+      [item({ menu: "Paket Fiktif", jumlah: 50 }), "Berapa harga per box untuk Paket Fiktif?"],
+      [item({ menu: "Paket Fiktif", jumlah: 50, harga_satuan: 500, bukti_harga: "harga 500" }), "Berapa harga per box untuk Paket Fiktif?"],
+      [item({ menu: "Paket A", jumlah: 50, harga_satuan: 0 }), "Menu yang mana? Pilih Paket A atau Snack Box."],
+    ] as const) {
       draf.data = { ...data, item: [isian] };
       for (const pesanId of [undefined, "pesan-uji"]) {
-        await expect(putuskanDraf({ ...setujui, pesanId })).resolves.toEqual({
-          status: "belum_lengkap", pesan: "Menu yang mana? Pilih Paket A atau Snack Box.",
-        });
+        await expect(putuskanDraf({ ...setujui, pesanId })).resolves.toEqual({ status: "belum_lengkap", pesan });
       }
     }
     expect(kueri.pesanan.create).not.toHaveBeenCalled();
@@ -507,5 +508,34 @@ describe("putusan draf", () => {
       status: "ditolak", alasanTolak: "Uji", ditolakPada: SEKARANG,
     }), { where: { id: "draf-1" }, transaction });
     expect(kueri.pesanan.create).not.toHaveBeenCalled();
+  });
+
+  it("menyimpan menu di luar daftar dengan ID menu kosong, nama dari pesan, dan harga sah", async () => {
+    draf.data = { ...data, bayar: { status: "belum_bayar", nominal: null, bukti: "belum bayar" }, item: [
+      item({ menu: null, teks: "nasi liwet", jumlah: 20, harga_satuan: 30000, bukti_harga: "harga 30rb", bukti: "nasi liwet 20 box" }),
+      item({ menu: "Snack Box", jumlah: 5, bukti: "5 Snack Box" }),
+    ] };
+    await expect(putuskanDraf(setujui)).resolves.toMatchObject({ status: "disetujui", orderId: "pesanan-1" });
+    expect(kueri.itemPesanan.bulkCreate).toHaveBeenCalledWith(expect.arrayContaining([
+      { menuItemId: null, namaMenu: "Nasi Liwet", jumlah: 20, hargaSatuan: 30000, orderId: "pesanan-1" },
+    ]), { transaction });
+    const total = kueri.pesanan.create.mock.calls[0][0].total;
+    expect(total).toBe(20 * 30000 + 5 * MENU.find(({ nama }) => nama === "Snack Box")!.harga);
+  });
+
+  it("pilihan pelanggan baru membuat pelanggan baru walau namanya sama dengan pelanggan lama", async () => {
+    kueri.pelanggan.create.mockResolvedValue(model({ id: "pelanggan-baru" }));
+    draf.data = { ...data, pelanggan: { nama: "Bu Uji", bukti: "Bu Uji", pilihan: "baru" },
+      kirim: kirim({ tanggal: "2026-12-08", cara: "diantar", alamat: "Jl. Kaliurang 5", bukti: "8 Des" }) };
+    await expect(putuskanDraf(setujui)).resolves.toMatchObject({ status: "disetujui" });
+    expect(kueri.pelanggan.create).toHaveBeenCalledWith({ nama: "Bu Uji", telepon: null, alamat: "Jl. Kaliurang 5" }, { transaction });
+    expect(kueri.pesanan.create).toHaveBeenCalledWith(expect.objectContaining({ customerId: "pelanggan-baru" }), { transaction });
+
+    vi.mocked(kueri.pelanggan.create).mockClear();
+    draf = { jenis: "pesanan_baru", status: "menunggu", orderId: null,
+      data: { ...data, pelanggan: { nama: "Bu Uji", bukti: "Bu Uji", pilihan: "sama" } } };
+    await putuskanDraf(setujui);
+    expect(kueri.pelanggan.create).not.toHaveBeenCalled();
+    expect(kueri.pesanan.create).toHaveBeenLastCalledWith(expect.objectContaining({ customerId: "pelanggan-lama" }), { transaction });
   });
 });

@@ -15,6 +15,8 @@ import {
 } from "@/lib/periksa/perubahan";
 import { hargaPesanSah } from "@/lib/periksa/angka";
 import { rencanaBayarDraf } from "@/lib/periksa/rencana-bayar";
+import { itemMenuLain, namaMenuLain, tanyaHargaMenuLain } from "@/lib/periksa/menu-lain";
+import { cariAtauBuatPelanggan } from "@/lib/layanan/pelanggan";
 import { drafMasihBaru } from "./pemilah";
 
 type HasilPutusan =
@@ -64,21 +66,6 @@ async function catatPembayaran(konteks: Konteks, orderId: string, jumlah: number
   }, { transaction });
 }
 
-async function cariAtauBuatPelanggan(konteks: Konteks, nama: string | null) {
-  if (!nama) return null;
-  const { kueri, transaction } = konteks;
-  // Satu akun bisa menyetujui dua draf berbeda bersamaan. Serialkan pencarian
-  // dan pembuatan pelanggan tanpa mengunci akun untuk pemeriksaan FK.
-  await kueri.akun.findOne({ attributes: ["id"], transaction, lock: transaction.LOCK.NO_KEY_UPDATE });
-  const pelanggan = (await kueri.pelanggan.findAll({ attributes: ["id", "nama", "namaLain"], transaction }))
-    .map((baris) => baris.get({ plain: true }));
-  const kunci = samakan(nama);
-  const cocok = pelanggan.find((p) => samakan(p.nama) === kunci)
-    ?? pelanggan.find((p) => p.namaLain.some((alias) => samakan(alias) === kunci));
-  if (cocok) return cocok.id;
-  const baru = await kueri.pelanggan.create({ nama, telepon: null, alamat: null }, { transaction });
-  return baru.getDataValue("id");
-}
 
 type Perubahan = {
   orderId: string;
@@ -95,7 +82,15 @@ async function buatPesanan(konteks: Konteks): Promise<Perubahan | HasilPutusan> 
   if (!draf.data.item.length) return belumLengkap(tanyaMenu(menu));
   for (const satu of draf.data.item) {
     const cocok = cariMenu(satu.menu, menu) ?? cariMenu(satu.teks, menu);
-    if (!cocok) return belumLengkap(tanyaMenu(menu));
+    if (!cocok) {
+      // Menu di luar daftar hanya disimpan dengan nama dan harga sah dari pesan, tidak pernah Rp0.
+      const lain = itemMenuLain(satu);
+      const nama = namaMenuLain(satu);
+      if (!lain) return belumLengkap(nama ? tanyaHargaMenuLain(nama) : tanyaMenu(menu));
+      if (!satu.jumlah) return belumLengkap(`Isi jumlah ${lain.namaMenu} sebelum menyetujui.`);
+      rincian.push({ ...lain, jumlah: satu.jumlah });
+      continue;
+    }
     const hargaSatuan = satu.harga_satuan ?? cocok.harga;
     if (hargaSatuan <= 0 || (satu.harga_satuan != null && !hargaPesanSah(satu))) return belumLengkap(tanyaMenu(menu));
     if (!satu.jumlah) return belumLengkap(`Isi jumlah ${cocok.nama} sebelum menyetujui.`);
@@ -123,7 +118,10 @@ async function buatPesanan(konteks: Konteks): Promise<Perubahan | HasilPutusan> 
   };
   const pesanan = await kueri.pesanan.create({
     ...detail,
-    customerId: await cariAtauBuatPelanggan(konteks, pelanggan.nama),
+    // Pemilik memilih "Pelanggan baru": tidak digabung diam-diam ke pelanggan lama bernama sama.
+    customerId: pelanggan.nama ? await cariAtauBuatPelanggan(kueri, pelanggan.nama, transaction, {
+      baru: pelanggan.pilihan === "baru", alamat: kirim.alamat,
+    }) : null,
     status: "aktif",
     sumber: sumberDraf(sumber),
     kutipan: {
@@ -197,7 +195,10 @@ async function ubahPesanan(konteks: Konteks, pesanan: Attributes<Order>): Promis
       item = terapkanPerubahan(dasar, draf.data.item, menu).map(denganId);
       const total = totalItem(item);
       if (!item.length) return belumLengkap(TEKS_ITEM_KOSONG);
-      if (item.some(({ menuItemId, hargaSatuan }) => !menuItemId || hargaSatuan <= 0)) return belumLengkap(tanyaMenu(menu));
+      // Baris lama tanpa ID (menu di luar daftar) tetap sah selama namanya tercatat di pesanan ini.
+      if (item.some(({ menuItemId, namaMenu, hargaSatuan }) => (!menuItemId && !idMenu.has(samakan(namaMenu))) || hargaSatuan <= 0)) {
+        return belumLengkap(tanyaMenu(menu));
+      }
       if (!jumlahSah(item, total)) return belumLengkap("Periksa jumlah dan total pesanan.");
       if (total < await ambilDibayar()) return belumLengkap(teksTotalKurang(total, await ambilDibayar()));
       if (itemSama(item, dasar)) {

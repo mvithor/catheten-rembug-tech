@@ -7,6 +7,7 @@ import { POST } from "./route";
 const { kueri, kueriAkun, ekstrak, transaksi, klienWa } = vi.hoisted(() => ({
   kueri: {
     menu: { findAll: vi.fn() },
+    pelanggan: { findAll: vi.fn() },
     pesanan: { findAll: vi.fn() },
     draf: { create: vi.fn(), findOne: vi.fn(), findAll: vi.fn() },
     pesanMasuk: { create: vi.fn(), update: vi.fn() },
@@ -41,6 +42,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   vi.stubEnv("SESSION_SECRET", "rahasia-uji");
   kueriAkun.mockReturnValue(kueri);
+  kueri.pelanggan.findAll.mockResolvedValue([]);
   transaksi.mockImplementation((kerjakan) => kerjakan(transaction));
   kueri.pesanMasuk.create.mockImplementation(async (baris) => ({
     get: () => ({ ...baris, id: "pesan-1" }),

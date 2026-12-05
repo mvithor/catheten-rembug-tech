@@ -14,6 +14,8 @@ export const EkstraksiV1Schema = z.strictObject({
   pelanggan: z.strictObject({
     nama: z.string().nullable(),
     bukti: z.string().nullable(),
+    /** Dipilih pemilik saat nama cocok pelanggan lama tetapi alamat/telepon berbeda. */
+    pilihan: z.enum(["sama", "baru"]).optional(),
   }),
   item: z.array(z.strictObject({
     menu: z.string().nullable(),
