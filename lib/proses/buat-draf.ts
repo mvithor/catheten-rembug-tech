@@ -214,6 +214,11 @@ async function buatDraf(
     await balasTeks(kelompok, penjelasan, "hasil-periksa");
     return;
   }
+  // Web: sasaran yang tidak ada juga tidak menjadi draf. Beberapa calon tetap dipilih di Perlu dicek.
+  if (!kelompok && penjelasan && !orderId && !cek.pilihanSasaran.length && jenis !== "pesanan_baru") {
+    await kueri.panggilanAi.create(catatanAi(hasil, null));
+    return { status: "tanpa_sasaran", pesan: penjelasan } as const;
+  }
   const kartu = await getDb().sequelize.transaction(async (transaction) => {
     const draf = await kueri.draf.create({
       jenis, status: "menunggu", data, pemeriksaan, pertanyaan, orderId,
