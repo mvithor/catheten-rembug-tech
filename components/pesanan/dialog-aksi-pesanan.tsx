@@ -14,6 +14,7 @@ import { CaraBayarSchema, CaraKirimSchema, type CaraBayar, type PesananDetail } 
 import { formatTanggal, formatUang } from "@/lib/format";
 import { catatPembayaran, tanggalAcuanPesanan, ubahPesanan } from "@/lib/ui/data/pesanan";
 import { JendelaKerja, tombolKedua, tombolUtama } from "./bersama";
+import { alasanKunciItem, bacaPerubahanItem, IsianItemPesanan, siapkanItemPesanan } from "./isian-item-pesanan";
 import { LABEL_CARA } from "./logika";
 
 export const LABEL_BAYAR: Record<CaraBayar, string> = { tunai: "Tunai", transfer: "Transfer", qris: "QRIS" };
@@ -159,24 +160,35 @@ export function DialogUbahPesanan({ pesanan, menunggu, onTersimpan, className }:
   const aksi = useAksiPesanan(onTersimpan);
   const awal = isianPesanan(pesanan);
   const [isi, setIsi] = useState(awal);
+  const [item, setItem] = useState(() => siapkanItemPesanan(pesanan.item));
+  const alasanTerkunci = alasanKunciItem(pesanan.item);
 
   function ubah(perubahan: Partial<typeof isi>) {
     setIsi((sebelum) => ({ ...sebelum, ...perubahan }));
   }
 
   function buka(bukaBaru: boolean) {
-    if (bukaBaru) setIsi(awal);
+    if (bukaBaru) {
+      setIsi(awal);
+      setItem(siapkanItemPesanan(pesanan.item));
+    }
     aksi.gantiBuka(bukaBaru);
   }
 
   function kirim(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const hasilItem = bacaPerubahanItem(pesanan.item, item);
+    if (hasilItem.galat) {
+      aksi.setGalat(hasilItem.galat);
+      return;
+    }
     const perubahan = {
       ...(isi.namaPelanggan.trim() !== awal.namaPelanggan && { namaPelanggan: isi.namaPelanggan.trim() }),
       ...(isi.tanggalKirim !== awal.tanggalKirim && { tanggalKirim: isi.tanggalKirim }),
       ...(isi.jamKirim !== awal.jamKirim && { jamKirim: isi.jamKirim || null }),
       ...(isi.cara !== awal.cara && { cara: isi.cara }),
       ...(isi.alamat.trim() !== awal.alamat && { alamat: isi.alamat.trim() || null }),
+      ...(hasilItem.item && { item: hasilItem.item }),
     };
     if (!isi.alasan.trim()) {
       aksi.setGalat("Isi alasan perubahan sebelum menyimpan.");
@@ -239,6 +251,16 @@ export function DialogUbahPesanan({ pesanan, menunggu, onTersimpan, className }:
                 onChange={(event) => ubah({ alamat: event.target.value })} />
             </div>
           )}
+          <section aria-labelledby={id + "-item"} className="grid min-w-0 gap-2">
+            <h3 id={id + "-item"} className="font-semibold">Isi pesanan</h3>
+            {alasanTerkunci ? (
+              <p className="text-caption text-muted-foreground">
+                {alasanTerkunci} Daftar menu belum bisa diubah. Rincian lain tetap bisa diubah.
+              </p>
+            ) : aksi.buka && (
+              <IsianItemPesanan riwayat={pesanan.item} item={item} onUbah={setItem} sibuk={aksi.sibuk} />
+            )}
+          </section>
           <div className="grid gap-2">
             <Label htmlFor={id + "-alasan"}>Alasan perubahan (wajib)</Label>
             <Textarea id={id + "-alasan"} value={isi.alasan} maxLength={233} className="min-h-20 border-input bg-card text-base md:text-sm"
