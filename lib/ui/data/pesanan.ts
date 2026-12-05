@@ -21,6 +21,7 @@ import {
   type UbahPesanan,
 } from "@/lib/kontrak";
 import { apiWeb, ApiWebError, berkasApiWeb } from "../api";
+import { namaBerkas, periksaBerkas, PESAN_JENIS_DITOLAK, PESAN_TERLALU_BESAR } from "../media/berkas";
 
 export type SaringPesanan = {
   status?: StatusBayar;
@@ -86,6 +87,31 @@ export async function tambahPesanan(teks: string, signal?: AbortSignal): Promise
   const isi = TambahSchema.safeParse({ teks });
   if (!isi.success) throw new Error("Isi teks pesanan dulu.");
   const hasil = DrafDitambahSchema.safeParse(await apiWeb("tambah", { metode: "POST", isi: isi.data, signal }));
+  if (!hasil.success) throw new Error("Balasan pembacaan pesanan tidak bisa dibaca. Periksa antrean Perlu dicek.");
+  return hasil.data;
+}
+
+/** Kirim rekaman WAV atau foto nota sebagai multipart, field "berkas". Balasan sama dengan jalur teks. */
+export async function tambahPesananBerkas(berkas: Blob, signal?: AbortSignal): Promise<DrafDitambah> {
+  const galat = periksaBerkas(berkas);
+  if (galat) throw new Error(galat); // diperiksa di klien, tidak dikirim
+  const isi = new FormData();
+  isi.append("berkas", berkas, namaBerkas(berkas));
+
+  let balasan: unknown;
+  try {
+    balasan = await apiWeb("tambah", { metode: "POST", isi, signal });
+  } catch (sebab) {
+    // 413 bisa datang dari nginx tanpa badan JSON, jadi pesan dipetakan dari status.
+    if (sebab instanceof ApiWebError && sebab.status === 413) {
+      throw new ApiWebError(PESAN_TERLALU_BESAR, 413, "berkas_terlalu_besar");
+    }
+    if (sebab instanceof ApiWebError && sebab.status === 415) {
+      throw new ApiWebError(PESAN_JENIS_DITOLAK, 415, "jenis_berkas_tidak_didukung");
+    }
+    throw sebab;
+  }
+  const hasil = DrafDitambahSchema.safeParse(balasan);
   if (!hasil.success) throw new Error("Balasan pembacaan pesanan tidak bisa dibaca. Periksa antrean Perlu dicek.");
   return hasil.data;
 }

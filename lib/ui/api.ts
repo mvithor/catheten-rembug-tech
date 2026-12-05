@@ -2,6 +2,7 @@ import { GalatApiSchema, MasukDemoSchema } from "@/lib/kontrak";
 
 type OpsiApiWeb = {
   metode?: "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
+  /** Dikirim sebagai JSON, kecuali FormData yang dikirim apa adanya (multipart). */
   isi?: unknown;
   signal?: AbortSignal;
 };
@@ -88,8 +89,9 @@ async function mintaApi(
   alihkanJikaSesiHabis: boolean,
 ) {
   const headers: Record<string, string> = { Accept: tipeMedia };
-  const body = JSON.stringify(isi);
-  if (body !== undefined) headers["Content-Type"] = "application/json";
+  // FormData: browser menulis Content-Type multipart beserta batasnya sendiri.
+  const body = isi instanceof FormData ? isi : JSON.stringify(isi);
+  if (typeof body === "string") headers["Content-Type"] = "application/json";
 
   let respons: Response;
   try {

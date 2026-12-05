@@ -31,6 +31,20 @@ describe("apiWeb", () => {
     }));
   });
 
+  it("mengirim FormData apa adanya tanpa Content-Type JSON", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(Response.json({ ok: true }));
+    vi.stubGlobal("fetch", fetchMock);
+    const isi = new FormData();
+    isi.append("berkas", new Blob(["x"], { type: "image/jpeg" }), "nota.jpg");
+
+    await apiWeb("tambah", { metode: "POST", isi });
+    expect(fetchMock).toHaveBeenCalledWith("/api/web/tambah", expect.objectContaining({
+      method: "POST",
+      headers: { Accept: "application/json" },
+      body: isi,
+    }));
+  });
+
   it("menjaga pesan dan kode galat dari API", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(
       Response.json({ galat: "isian_kurang", pesan: "Isi jam kirim." }, { status: 409 }),
