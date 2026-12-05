@@ -56,9 +56,9 @@ async function unduhLampiran(media: PesanDiklaim[]): Promise<BerkasAI[]> {
 
 async function simpanPesanDraf(
   kueri: Kueri, pesan: PesanDiklaim[], draftId: string, transkrip: string | null,
-  mediaId: string | undefined, transaction: Transaction,
+  mediaId: string | undefined, transaction: Transaction, dariWeb = false,
 ) {
-  await kueri.pesanMasuk.update({ draftId }, {
+  await kueri.pesanMasuk.update(dariWeb ? { draftId, status: "selesai" } : { draftId }, {
     where: { id: { [Op.in]: pesan.map((satu) => satu.id) } }, transaction,
   });
   // AI memberi satu transkrip untuk kelompok. Simpan sekali agar bukti tidak terulang.
@@ -68,12 +68,23 @@ async function simpanPesanDraf(
 export async function buatDrafDariWhatsApp(kelompok: KelompokPesan, sekarang = new Date(), draftAktifId?: string) {
   const { accountId, pesan } = kelompok;
   const pertama = pesan[0];
-  if (!pertama) return;
-  const kueri = kueriAkun(accountId);
-  if (pertama.tipe === "tombol") return;
+  if (!pertama || pertama.tipe === "tombol") return;
+  await buatDraf(kueriAkun(accountId), pesan, sekarang, { kelompok, draftAktifId });
+}
 
+export function buatDrafDariWeb(kueri: Kueri, pesan: PesanDiklaim) {
+  return buatDraf(kueri, [pesan], pesan.diterimaPada);
+}
+
+async function buatDraf(
+  kueri: Kueri, pesan: PesanDiklaim[], sekarang: Date,
+  whatsapp?: { kelompok: KelompokPesan; draftAktifId?: string },
+) {
+  const pertama = pesan[0];
+  const kelompok = whatsapp?.kelompok;
+  const draftAktifId = whatsapp?.draftAktifId;
   const tertaut = pertama.draftId;
-  if (tertaut) {
+  if (kelompok && tertaut) {
     const baris = await kueri.draf.findOne({ where: { id: tertaut, status: "menunggu" } });
     if (!baris) return;
     const draf = baris.get({ plain: true });
@@ -93,12 +104,14 @@ export async function buatDrafDariWhatsApp(kelompok: KelompokPesan, sekarang = n
   }) : null;
   const aktif = barisAktif?.get({ plain: true });
   const drafAktif = aktif?.pertanyaan.length ? { data: aktif.data, pertanyaan: aktif.pertanyaan } : undefined;
-  const media = pesan.filter(({ tipe }) => tipe === "suara" || tipe === "foto");
+  const media = kelompok ? pesan.filter(({ tipe }) => tipe === "suara" || tipe === "foto") : [];
   let berkas: BerkasAI[];
   try {
     berkas = await unduhLampiran(media);
   } catch {
-    if (pertama.percobaan >= MAKS_PERCOBAAN_PESAN) await balasTeks(kelompok, TEKS_GAGAL_BACA, "gagal-baca");
+    if (kelompok && pertama.percobaan >= MAKS_PERCOBAAN_PESAN) {
+      await balasTeks(kelompok, TEKS_GAGAL_BACA, "gagal-baca");
+    }
     throw new Error("Lampiran tidak dapat dibaca.");
   }
   const hasil = await ekstrak({ teks, ...(berkas.length ? { berkas } : {}) }, {
@@ -107,11 +120,12 @@ export async function buatDrafDariWhatsApp(kelompok: KelompokPesan, sekarang = n
 
   if (!hasil.berhasil) {
     await kueri.panggilanAi.create(catatanAi(hasil, null));
+    if (!kelompok) return { status: "gagal_baca" } as const;
     if (pertama.percobaan >= MAKS_PERCOBAAN_PESAN) await balasTeks(kelompok, TEKS_GAGAL_BACA, "gagal-baca");
     throw new Error("Pesan belum berhasil dibaca.");
   }
   const jenis = hasil.data.intent;
-  if (aktif && drafAktif && hasil.data.menjawab_draf && jenis === aktif.jenis) {
+  if (kelompok && aktif && drafAktif && hasil.data.menjawab_draf && jenis === aktif.jenis) {
     const jawaban = hasil.data;
     const kartu = await getDb().sequelize.transaction(async (transaction) => {
       const where = { id: aktif.id, status: "menunggu" as const };
@@ -136,7 +150,8 @@ export async function buatDrafDariWhatsApp(kelompok: KelompokPesan, sekarang = n
 
   if (jenis === "bukan_pesanan") {
     await kueri.panggilanAi.create(catatanAi(hasil, null));
-    return balasTeks(kelompok, TEKS_BUKAN_PESANAN, "bukan-pesanan");
+    if (kelompok) await balasTeks(kelompok, TEKS_BUKAN_PESANAN, "bukan-pesanan");
+    return { status: "bukan_pesanan" } as const;
   }
 
   const { data, pemeriksaan, pertanyaan, orderId } = periksa({ ekstraksi: hasil.data, teks, menu, pesananAktif, sekarang });
@@ -146,10 +161,11 @@ export async function buatDrafDariWhatsApp(kelompok: KelompokPesan, sekarang = n
       kartuWaId: null, disetujuiPada: null, ditolakPada: null, alasanTolak: null,
     }, { transaction });
     const draftId = draf.getDataValue("id");
-    await simpanPesanDraf(kueri, pesan, draftId, data.transkrip, media[0]?.id, transaction);
+    await simpanPesanDraf(kueri, pesan, draftId, data.transkrip, media[0]?.id, transaction, !kelompok);
     await kueri.panggilanAi.create(catatanAi(hasil, draftId), { transaction });
     return draftId;
   });
 
-  await kirimKartu(kelompok, kueri, { id, jenis, data, pemeriksaan, orderId }, menu, pesananAktif);
+  if (kelompok) await kirimKartu(kelompok, kueri, { id, jenis, data, pemeriksaan, orderId }, menu, pesananAktif);
+  return { status: "ok", draftId: id } as const;
 }
