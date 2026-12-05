@@ -165,3 +165,4 @@ Ikuti skill `anti-slop-id`. Ringkasnya: kata tombol sama dengan bot (Setujui, Ub
 
 - 4 Des: pemilik meminta garis tepi dihapus dan gaya mengikuti shadcn `dashboard-01`. Diterapkan, kecuali tepi kolom isian (alasan aksesibilitas di atas).
 - Ukuran kontrol desktop 36 sampai 40px, di bawah 44px. R-03 berlaku untuk seluler. Di seluler tetap minimal 44px. Bila arah ini meminta pola yang ditolak `antislop`, catat di sini satu baris beserta keputusan pemilik.
+- 5 Des: halaman Masuk mengikuti desain usulan B yang dipilih pemilik: panel gelap berbintik, serta stabilo pucuk pada judul panel dan gelembung WEB, di luar aturan "hanya pada kutipan pesan asli". Berlaku hanya di halaman Masuk.
