@@ -63,7 +63,7 @@ describe("sapuPesanMasuk", () => {
     expect(ambilKlaim).toHaveBeenCalledTimes(1);
   });
 
-  it("S2 menjaga urutan koreksi, Setujui, lalu koreksi yang datang sesudahnya", async () => {
+  it("S2 menjaga urutan koreksi, ya, lalu koreksi; ya sesudah pesan baru tidak diikat ke draf lama", async () => {
     denganKunci.mockImplementation((jalan) => jalan());
     ambilKlaim.mockResolvedValue([{ ...kelompok("akun-a", pesan("1", "revisi 25"), pesan("2", "ya"), pesan("3", "jadi 30")),
       drafAktif: { id: "draf-sama", dibuatPada: sekarang, pertanyaan: [] },
@@ -72,11 +72,32 @@ describe("sapuPesanMasuk", () => {
     const koreksi = async (satu: KelompokPesan) => { urutan.push(satu.pesan.map((p) => p.id).join(",")); };
     vi.useFakeTimers({ now: sekarang });
     try {
-      await sapuPesanMasuk({ jawaban_draf: koreksi, aksi_draf: async ({ pesan: [satu] }) => { urutan.push(satu.id); } });
+      await sapuPesanMasuk({ jawaban_draf: koreksi, putusan_ditunda: koreksi, aksi_draf: async () => { urutan.push("aksi"); } });
     } finally {
       vi.useRealTimers();
     }
     expect(urutan).toEqual(["1", "2", "3"]);
+  });
+
+  it("B8 pesanan baru lalu ya atau tolak tidak memutuskan draf lama; ya di depan tetap diproses", async () => {
+    denganKunci.mockImplementation((jalan) => jalan());
+    const drafAktif = { id: "draf-lama", dibuatPada: sekarang, pertanyaan: [] };
+    ambilKlaim.mockResolvedValue([
+      { ...kelompok("akun-a", pesan("1", "Pak Darto pesan 30"), pesan("2", "ya"), pesan("3", "tolak")), drafAktif },
+      { ...kelompok("akun-b", pesan("4", "ya"), pesan("5", "Bu Ani pesan 10")), drafAktif },
+      { ...kelompok("akun-c", pesan("6", "hari ini"), pesan("7", "ya")), drafAktif },
+    ]);
+    const aksi = vi.fn();
+    const tunda = vi.fn();
+    vi.useFakeTimers({ now: sekarang });
+    try {
+      await sapuPesanMasuk({ jawaban_draf: vi.fn(), hari_ini: vi.fn(), aksi_draf: aksi, putusan_ditunda: tunda });
+    } finally {
+      vi.useRealTimers();
+    }
+    const id = (fn: typeof aksi) => fn.mock.calls.map(([k]) => k.pesan[0].id);
+    expect(id(aksi)).toEqual(["4", "7"]);
+    expect(id(tunda)).toEqual(["2", "3"]);
   });
 
   it("S2 hanya mencoba balasan cadangan pada percobaan terakhir, termasuk jalur galat non-AI", async () => {

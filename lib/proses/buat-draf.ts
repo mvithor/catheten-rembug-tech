@@ -40,9 +40,10 @@ async function kirimKartu(
 
 /** Teks tanya untuk pelanggan, dikirim ke nomor pengirim pesan. Gagal kirim tidak membatalkan kartu. */
 async function kirimTeksTanya(
-  kelompok: KelompokPesan, jenis: IsiKartu["jenis"], data: IsiKartu["data"], menu: MenuAktif[],
+  kelompok: KelompokPesan, { jenis, data, pemeriksaan }: Pick<IsiKartu, "jenis" | "data" | "pemeriksaan">,
+  menu: MenuAktif[],
 ) {
-  const tanya = teksTanyaPelanggan(jenis, data, menu);
+  const tanya = teksTanyaPelanggan(jenis, data, menu, pemeriksaan);
   if (!tanya) return;
   const kunci = kelompok.pesan[0].id;
   try {
@@ -120,7 +121,7 @@ async function buatDraf(
     // Teks tanya hanya untuk kelompok yang membuat draf, bukan jawaban yang digabung.
     // Kuncinya sama dengan jalur draf baru, jadi tidak terkirim dua kali.
     const [awal] = await ambilPesanDraf(kueri, draf.id);
-    if (awal?.id === pertama.id) await kirimTeksTanya(kelompok, draf.jenis, draf.data, menu);
+    if (awal?.id === pertama.id) await kirimTeksTanya(kelompok, draf, menu);
     return;
   }
 
@@ -129,10 +130,12 @@ async function buatDraf(
   const teks = teksPesanDraf(pesan);
   const barisAktif = draftAktifId ? await kueri.draf.findOne({
     where: { id: draftAktifId, nomorWa: kelompok?.nomorWa },
-    attributes: ["id", "jenis", "data", "pertanyaan", "orderId"],
+    attributes: ["id", "status", "jenis", "data", "pertanyaan", "orderId"],
   }) : null;
   const aktif = barisAktif?.get({ plain: true });
-  const drafAktif = aktif ? { data: aktif.data, pertanyaan: aktif.pertanyaan } : undefined;
+  // Draf yang sudah diputus tidak dikirim ke AI sebagai draf aktif.
+  const drafAktif = aktif && aktif.status !== "disetujui" && aktif.status !== "ditolak"
+    ? { data: aktif.data, pertanyaan: aktif.pertanyaan } : undefined;
   const media = kelompok || berkasWeb ? pesan.filter(({ tipe }) => tipe === "suara" || tipe === "foto") : [];
   const berkas = berkasWeb ? [berkasWeb] : await unduhLampiran(media);
   const hasil = await ekstrak({ teks, ...(berkas.length ? { berkas } : {}) }, {
@@ -211,12 +214,17 @@ async function buatDraf(
     await balasTeks(kelompok, penjelasan, "hasil-periksa");
     return;
   }
+  // Web: sasaran yang tidak ada juga tidak menjadi draf. Beberapa calon tetap dipilih di Perlu dicek.
+  if (!kelompok && penjelasan && !orderId && !cek.pilihanSasaran.length && jenis !== "pesanan_baru") {
+    await kueri.panggilanAi.create(catatanAi(hasil, null));
+    return { status: "tanpa_sasaran", pesan: penjelasan } as const;
+  }
   const kartu = await getDb().sequelize.transaction(async (transaction) => {
     const draf = await kueri.draf.create({
       jenis, status: "menunggu", data, pemeriksaan, pertanyaan, orderId,
       kartuWaId: null, disetujuiPada: null, ditolakPada: null, alasanTolak: null,
       // Mulai versi draf saat sasaran dibaca agar perubahan selama ekstraksi juga terdeteksi.
-      ...(jenis === "ubah" || jenis === "info_bayar" ? { createdAt: sekarang } : {}),
+      ...(jenis === "ubah" || jenis === "info_bayar" || jenis === "batal" ? { createdAt: sekarang } : {}),
       // Kartu dikirim ke nomor pengirim; jawaban teks hanya diterima dari nomor ini.
       nomorWa: kelompok?.nomorWa ?? null,
     }, { transaction });
@@ -228,7 +236,7 @@ async function buatDraf(
 
   if (kelompok) {
     await kirimKartu(kelompok, kueri, kartu, menu, pesananAktif);
-    await kirimTeksTanya(kelompok, jenis, data, menu);
+    await kirimTeksTanya(kelompok, kartu, menu);
   }
   return { status: "ok", draftId: kartu.id } as const;
 }

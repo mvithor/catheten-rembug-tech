@@ -8,6 +8,8 @@ type DataRute = {
   hari_ini: unknown;
   tautan_masuk: unknown;
   jawaban_draf: { draftId: string };
+  /** Ditentukan penyapu: "ya"/"tolak" yang didahului pesan baru dalam kelompok yang sama. */
+  putusan_ditunda: unknown;
   draf_baru: unknown;
   jenis_tidak_didukung: unknown;
 };

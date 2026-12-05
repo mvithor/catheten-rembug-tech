@@ -216,7 +216,7 @@ export async function jawabRiwayat(konteks: Konteks, formulir: Formulir): Promis
       tujuan: "/",
     };
   }
-  const hasil = await cariOrang(accountId, nama, model);
+  const hasil = await cariOrang(accountId, nama, model, true);
   if (hasil.status === "pilih") {
     const { pilihan, senama } = hasil;
     return { jenis: "pilih", subjek: "pelanggan", nama, pilihan, senama, tujuan: "/pelanggan" };

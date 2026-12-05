@@ -116,6 +116,17 @@ describe("POST /api/web/tambah", () => {
     expect(klienWa).not.toHaveBeenCalled();
   });
 
+  it.each(["ubah", "batal"] as const)("B11 %s tanpa pesanan sasaran tidak membuat draf", async (intent) => {
+    const isi = "Batalkan pesanan Pak Zulkifli";
+    ekstrak.mockResolvedValue({ ...catatan, berhasil: true, galat: null,
+      data: ekstraksi({ intent, pelanggan: { nama: "Pak Zulkifli", bukti: "Pak Zulkifli" } }) });
+    const respons = await POST(permintaan(JSON.stringify({ teks: isi })));
+    expect(respons.status).toBe(400);
+    expect(await respons.json()).toEqual({ galat: "pesanan_tidak_ada", pesan: "Tidak ada pesanan aktif atas nama Pak Zulkifli." });
+    expect(kueri.draf.create).not.toHaveBeenCalled();
+    expect(kueri.pesanMasuk.update).toHaveBeenCalledExactlyOnceWith({ status: "selesai" }, { where: { id: "pesan-1" } });
+  });
+
   it.each([
     { status: 400, galat: "bukan_pesanan", selesai: "selesai", hasil: { berhasil: true, data: ekstraksi({ intent: "bukan_pesanan" }), galat: null } },
     { status: 500, galat: "gagal_baca", selesai: "gagal", hasil: { berhasil: false, data: null, galat: "api_gagal" } },

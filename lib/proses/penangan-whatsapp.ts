@@ -10,7 +10,7 @@ import {
 } from "@/lib/wa";
 import { ambilDrafLama, teksKartuLama } from "./balasan-draf";
 import { buatDrafDariWhatsApp, kirimUlangKartu } from "./buat-draf";
-import { TEKS_FORMAT_PESAN } from "@/lib/wa/teks";
+import { TEKS_FORMAT_PESAN, TEKS_PERIKSA_KARTU_TERBARU, TEKS_PUTUSAN_DITUNDA } from "@/lib/wa/teks";
 import { putuskanDraf } from "./setujui";
 import type { PenanganPesan } from "./penyapu";
 import { GagalJawabTanya, balasGagalJawab } from "./jawab-tanya";
@@ -65,8 +65,8 @@ const aksiDraf: NonNullable<PenanganPesan["aksi_draf"]> = async (kelompok, { aks
   const hasil = await putuskanDraf({ accountId, draftId, aksi, pesanId: pesan.id,
     ...(konteksKartu ? { konteksKartu } : {}), ...(pesan.tipe === "teks" ? { dariTeks: true } : {}),
   });
-  if (hasil.status === "kartu_basi") {
-    await balas(kelompok, TEKS_KARTU_DIPERBARUI, kunci);
+  if (hasil.status === "kartu_basi" || hasil.status === "kartu_belum_dilihat") {
+    await balas(kelompok, hasil.status === "kartu_basi" ? TEKS_KARTU_DIPERBARUI : TEKS_PERIKSA_KARTU_TERBARU, kunci);
     await kirimUlangKartu(kelompok, draftId);
     return;
   }
@@ -109,6 +109,7 @@ export const penanganWhatsApp: PenanganPesan = {
   jawaban_draf: (kelompok, { draftId }) =>
     denganBatasAi(kelompok, () => buatDrafDariWhatsApp(kelompok, new Date(), draftId)),
   aksi_draf: aksiDraf,
+  putusan_ditunda: (kelompok) => balas(kelompok, TEKS_PUTUSAN_DITUNDA, `putusan-ditunda:${kelompok.pesan[0].id}`),
   hari_ini: async (kelompok) => {
     const { tanggal, jadwal } = await ambilHariIni(kelompok.accountId);
     await balas(kelompok, teksHariIni(tanggal, jadwal), `hari-ini:${kelompok.pesan[0].id}`);

@@ -49,6 +49,7 @@ export function POST(permintaan: NextRequest) {
       case "bukan_pesanan": return balasGalat(400, "bukan_pesanan", "Pesan ini sepertinya bukan pesanan. Periksa teks yang ditempel.");
       // Pertanyaan pesanan di Tambah diperlakukan seperti bukan pesanan.
       case "tanya_pesanan": return balasGalat(400, "bukan_pesanan", TEKS_TANYA_WEB);
+      case "tanpa_sasaran": return balasGalat(400, "pesanan_tidak_ada", hasil.pesan);
       case "batas_pemakaian": return balasGalat(429, "batas_pemakaian", TEKS_BATAS_PEMAKAIAN);
       case "gagal_baca": return balasGalat(500, "gagal_baca", "Teks pesanan belum bisa dibaca. Coba lagi.");
     }

@@ -22,9 +22,16 @@ type Pekerjaan = { rute: RutePesan; pesan: PesanDiklaim[] };
 function rencanaKelompok(kelompok: KelompokPesan, sekarang: Date): Pekerjaan[] {
   const daftar: Pekerjaan[] = [];
   let kunciLama: string | null = null;
+  let adaPesanBaru = false;
 
   for (const pesan of kelompok.pesan) {
-    const rute = pilahPesan(pesan, kelompok.drafAktif, sekarang);
+    let rute = pilahPesan(pesan, kelompok.drafAktif, sekarang);
+    // Teks "ya"/"tolak" tidak menunjuk kartu. Setelah pesan baru, yang dimaksud pemilik belum tentu
+    // draf lama. Pesan yang sudah tertaut draf (percobaan ulang keputusan) tetap diproses.
+    if (rute.jenis === "aksi_draf" && pesan.tipe === "teks" && !pesan.draftId && adaPesanBaru) {
+      rute = { jenis: "putusan_ditunda" };
+    }
+    adaPesanBaru ||= rute.jenis === "jawaban_draf" || rute.jenis === "draf_baru";
     if (rute.jenis === "jawaban_draf" || rute.jenis === "draf_baru") {
       // Kelompok yang pernah disimpan hanya mengulang pengiriman kartunya.
       // Pesan baru tidak boleh ikut dianggap telah disimpan dalam draf itu.
