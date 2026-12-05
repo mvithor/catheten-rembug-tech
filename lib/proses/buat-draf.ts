@@ -6,16 +6,13 @@ import { getDb, kueriAkun } from "@/lib/db";
 import {
   ambilDrafMenunggu, ambilMenuDraf, ambilPesanDraf, ambilSasaranDraf, sumberMediaDraf, teksPesanDraf,
 } from "@/lib/layanan/konteks-draf";
-import { buatTautanMasuk } from "@/lib/layanan/masuk";
-import { cariPesananTanya } from "@/lib/layanan/tanya-pesanan";
 import { teksTanyaPelanggan } from "@/lib/layanan/teks-tanya";
 import { MAKS_PERCOBAAN_PESAN, type KelompokPesan, type PesanDiklaim } from "@/lib/layanan/pesan-masuk";
 import { gabungJawaban, periksa, type MenuAktif, type PesananAktif } from "@/lib/periksa";
 import { jawabanUntukDraf, menuKoreksiAmbigu } from "@/lib/periksa/gabung";
-import {
-  buatKlienWa, TEKS_BUKAN_PESANAN, TEKS_GAGAL_BACA, TEKS_JUDUL_TANYA, teksJawabanTanya, teksKartu,
-} from "@/lib/wa";
+import { buatKlienWa, TEKS_BUKAN_PESANAN, TEKS_GAGAL_BACA, TEKS_JUDUL_TANYA, teksKartu } from "@/lib/wa";
 import { TEKS_TANPA_PERUBAHAN, teksSasaranDraf } from "@/lib/wa/teks";
+import { jawabTanya } from "./jawab-tanya";
 
 type Kueri = ReturnType<typeof kueriAkun>;
 type IsiKartu = Pick<Attributes<Draft>, "id" | "jenis" | "data" | "pemeriksaan" | "orderId">;
@@ -158,11 +155,7 @@ async function buatDraf(
     // Tanpa draf. AI hanya mengisi formulir; pencarian dan kalimat jawaban dari program.
     await kueri.panggilanAi.create(catatanAi(hasil, null));
     if (!kelompok) return { status: "tanya_pesanan" } as const;
-    const { accountId } = kelompok;
-    const cari = await cariPesananTanya(accountId, hasil.data.tanya, sekarang);
-    const [satu] = cari.pesanan;
-    const tujuan = cari.total === 1 && satu ? `/pesanan/${satu.id}` : "/pesanan";
-    await balasTeks(kelompok, teksJawabanTanya({ ...cari, tautan: await buatTautanMasuk(accountId, { tujuan }) }), "tanya-pesanan");
+    await jawabTanya(kelompok, hasil.data.tanya, sekarang);
     return;
   }
 
