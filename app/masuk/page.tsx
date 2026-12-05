@@ -1,32 +1,33 @@
 import type { Metadata } from "next";
-import { Wordmark } from "@/components/dashboard/wordmark";
-import { FormMasuk } from "./form-masuk";
+import { tautanWhatsApp } from "@/components/masuk/bantuan";
+import { FormMasuk } from "@/components/masuk/form-masuk";
+import { KerangkaMasuk } from "@/components/masuk/kerangka-masuk";
+import { TautanKedaluwarsa } from "@/components/masuk/tautan-kedaluwarsa";
 
 export const metadata: Metadata = { title: "Masuk" };
 
 export default async function Page({ searchParams }: {
   searchParams: Promise<{ galat?: string; keluar?: string }>;
 }) {
+  // Menunggu searchParams membuat halaman dirender per permintaan, jadi nilai env dibaca saat itu.
   const { galat, keluar } = await searchParams;
+
+  if (galat === "tautan") {
+    return (
+      <KerangkaMasuk kedaluwarsa>
+        <TautanKedaluwarsa tautanBot={tautanWhatsApp(process.env.CATHETEN_WA_NUMBER)} />
+      </KerangkaMasuk>
+    );
+  }
+
   return (
-    <>
-      <header className="mb-7 grid justify-items-center gap-2">
-        <Wordmark className="w-52 sm:w-60" />
-        <p className="text-tinta-700">Dari chat ke catatan.</p>
-      </header>
-      <section className="rounded-2xl bg-card p-5 md:p-7">
-        <h1 className="sr-only">{keluar === "1" ? "Sudah keluar dari CATHETEN" : "Masuk"}</h1>
-        {keluar === "1" && <p role="status" className="mb-4 font-bold">Sudah keluar dari CATHETEN</p>}
-        {galat === "tautan" && (
-          <p role="alert" className="mb-4 rounded-lg bg-gagal-bg px-3 py-2 text-gagal">
-            Tautan tidak berlaku atau sudah kedaluwarsa. Ketik WEB untuk meminta tautan baru.
-          </p>
-        )}
-        <FormMasuk />
-        <p className="mt-5 text-tinta-700">
-          Pemilik usaha masuk lewat tautan dari bot. Ketik WEB ke kontak CATHETEN. Tautan berlaku 30 menit.
-        </p>
-      </section>
-    </>
+    <KerangkaMasuk>
+      <h1 className="sr-only">{keluar === "1" ? "Sudah keluar dari CATHETEN" : "Masuk"}</h1>
+      {keluar === "1" && <p role="status" className="mt-6 font-bold">Sudah keluar dari CATHETEN</p>}
+      <FormMasuk />
+      <p className="mt-8 hidden text-muted-foreground md:block">
+        Pemilik usaha? Lihat cara masuk lewat WhatsApp di sebelah kanan.
+      </p>
+    </KerangkaMasuk>
   );
 }

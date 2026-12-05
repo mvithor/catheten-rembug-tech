@@ -139,6 +139,13 @@
   }
 }
 
+/* Panel gelap halaman masuk (desain usulan B): bintik 2 px tiap 22 px. */
+.latar-bintik {
+  background-color: var(--foreground);
+  background-image: radial-gradient(color-mix(in srgb, var(--zaitun-500) 25%, transparent) 1px, transparent 1.5px);
+  background-size: 22px 22px;
+}
+
 [data-slot="sidebar-menu-button"] {
   transition: background-color 150ms, color 150ms;
 }
