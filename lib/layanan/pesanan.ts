@@ -125,6 +125,9 @@ export async function detailPesanan(accountId: string, id: string, model?: Model
   };
 }
 
+export const teksTotalKurang = (total: number, dibayar: number) =>
+  `Total baru ${formatUang(total)} lebih kecil dari yang sudah dibayar ${formatUang(dibayar)}. Pesanan tidak diubah.`;
+
 type ItemSimpan = { menuItemId: string | null; namaMenu: string; jumlah: number; hargaSatuan: number };
 
 const tandaItem = (item: Pick<ItemSimpan, "menuItemId" | "jumlah">[]) =>
@@ -200,6 +203,9 @@ export async function ubahPesanan(
         if (total > MAKS_INTEGER || item.some((satu) => satu.jumlah > MAKS_INTEGER)) {
           throw new GalatLayanan(400, "jumlah_terlalu_besar", "Periksa jumlah pesanan.");
         }
+        const bayar = await kueri.pembayaran.findAll({ attributes: ["jumlah"], where: { orderId: id }, transaction });
+        const dibayar = bayar.reduce((jumlah, baris) => jumlah + baris.getDataValue("jumlah"), 0);
+        if (total < dibayar) throw new GalatLayanan(409, "total_kurang_dari_dibayar", teksTotalKurang(total, dibayar));
         sebelum.item = lama;
         sesudah.item = item;
         ganti("total", total);

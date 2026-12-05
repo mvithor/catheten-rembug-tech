@@ -38,6 +38,11 @@ describe("pilahPesan", () => {
     expect(pilahPesan(pesan, draf, new Date(sekarang.getTime() + 1))).toEqual({ jenis: "draf_baru" });
   });
 
+  it("balasan jam untuk draf yang hanya menyebut bagian hari dikenali sebagai jawaban draf", () => {
+    const drafSore = { id: "draf-sore", pertanyaan: ["Sore jam berapa?"], dibuatPada: new Date(sekarang.getTime() - 5 * 60_000) };
+    expect(pilahPesan({ tipe: "teks", isi: "jam 4" }, drafSore, sekarang)).toEqual({ jenis: "jawaban_draf", draftId: "draf-sore" });
+  });
+
   it("memperlakukan keterangan media dan teks mirip ID tombol sebagai bahan draf", () => {
     expect(pilahPesan({ tipe: "foto", isi: "web" }, null, sekarang)).toEqual({ jenis: "draf_baru" });
     expect(pilahPesan({ tipe: "teks", isi: "tolak:draf-aktif" }, null, sekarang)).toEqual({ jenis: "draf_baru" });

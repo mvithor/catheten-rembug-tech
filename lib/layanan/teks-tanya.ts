@@ -1,6 +1,7 @@
 // Teks tanya untuk diteruskan pemilik ke pelanggan (dirangkai program, bukan AI). Fungsi murni.
 import { formatTanggal } from "@/lib/format";
 import type { EkstraksiV1, JenisDraf } from "@/lib/kontrak";
+import { cariMenu, type MenuAktif } from "@/lib/periksa/perubahan";
 
 function gabungRapi(bagian: string[]): string {
   if (bagian.length <= 2) return bagian.join(" dan ");
@@ -8,7 +9,7 @@ function gabungRapi(bagian: string[]): string {
 }
 
 /** Hanya isian yang diketahui pelanggan: tanggal, jam, cara kirim, alamat. Null bila tidak ada yang kurang. */
-export function teksTanyaPelanggan(jenis: JenisDraf, data: EkstraksiV1): string | null {
+export function teksTanyaPelanggan(jenis: JenisDraf, data: EkstraksiV1, menu: MenuAktif[] = []): string | null {
   if (jenis !== "pesanan_baru") return null;
   const { kirim } = data;
   const tanya: string[] = [];
@@ -24,9 +25,11 @@ export function teksTanyaPelanggan(jenis: JenisDraf, data: EkstraksiV1): string 
 
   const sapaan = data.pelanggan.nama?.trim() || "Kak";
   const item = gabungRapi(data.item.flatMap((i) => {
-    const menu = (i.menu ?? i.teks)?.trim();
-    if (!menu) return [];
-    return [i.jumlah ? `${menu} ${i.jumlah} box` : menu];
+    const nama = (i.menu ?? i.teks)?.trim();
+    if (!nama) return [];
+    // Satuan dari data menu (porsi, dus); "box" bila menu tidak dikenal.
+    const satuan = cariMenu(i.menu, menu)?.satuan ?? cariMenu(i.teks, menu)?.satuan ?? "box";
+    return [i.jumlah ? `${nama} ${i.jumlah} ${satuan}` : nama];
   }));
   const untuk = kirim.tanggal ? ` untuk ${formatTanggal(kirim.tanggal)}` : "";
   const pembuka = item ? `terima kasih pesanannya: ${item}${untuk}.` : `terima kasih pesanannya${untuk}.`;

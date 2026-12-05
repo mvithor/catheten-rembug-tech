@@ -105,6 +105,61 @@ describe("putusan draf", () => {
     expect(kueri.pesanan.update).not.toHaveBeenCalled();
   });
 
+  it("menyimpan saran jam bila pesan hanya menyebut bagian hari", async () => {
+    draf.data = { ...data, kirim: kirim({ tanggal: "2026-12-08", bagian_hari: "sore", bukti: "8 Des sore" }) };
+    await expect(putuskanDraf(setujui)).resolves.toMatchObject({ status: "disetujui" });
+    expect(kueri.pesanan.create).toHaveBeenCalledWith(expect.objectContaining({ jamKirim: "15:00" }), { transaction });
+  });
+
+  it("lunas mencatat bayar penuh sebesar total dan mengabaikan nominal lama", async () => {
+    draf.data = { ...data, bayar: { status: "lunas", nominal: 50000, bukti: "lunas" } };
+    await expect(putuskanDraf(setujui)).resolves.toMatchObject({ status: "disetujui" });
+    expect(kueri.pembayaran.create).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ jumlah: 300000 }), { transaction });
+  });
+
+  it("lunas pada draf ubah melunasi sisa dari total baru", async () => {
+    draf = {
+      jenis: "ubah", status: "menunggu", orderId: "pesanan-1",
+      data: ekstraksi({
+        intent: "ubah", item: [item({ menu: "Snack Box", jumlah: 30, bukti: "30" })],
+        bayar: { status: "lunas", nominal: 50000, bukti: "lunas" },
+      }),
+    };
+    kueri.pesanan.findOne.mockResolvedValue(model({ id: "pesanan-1", tanggalKirim: "2026-12-08", jamKirim: null, total: 300000, status: "aktif" }));
+    kueri.itemPesanan.findAll.mockResolvedValue([model({ menuItemId: "m2", namaMenu: "Snack Box", jumlah: 25, hargaSatuan: 12000 })]);
+    kueri.pembayaran.findAll.mockResolvedValue([model({ jumlah: 100000 })]);
+    await expect(putuskanDraf(setujui)).resolves.toMatchObject({ status: "disetujui" });
+    expect(kueri.pembayaran.create).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ jumlah: 260000 }), { transaction });
+  });
+
+  describe("draf ubah yang tidak boleh disimpan", () => {
+    const siapkan = (itemUbah: EkstraksiV1["item"], dibayar: number) => {
+      draf = { jenis: "ubah", status: "menunggu", orderId: "pesanan-1", data: ekstraksi({ intent: "ubah", item: itemUbah }) };
+      kueri.pesanan.findOne.mockResolvedValue(model({ id: "pesanan-1", tanggalKirim: "2026-12-08", jamKirim: null, total: 300000, status: "aktif" }));
+      kueri.itemPesanan.findAll.mockResolvedValue([model({ menuItemId: "m2", namaMenu: "Snack Box", jumlah: 25, hargaSatuan: 12000 })]);
+      kueri.pembayaran.findAll.mockResolvedValue([model({ jumlah: dibayar })]);
+    };
+
+    it("menolak item kosong dengan pesan jelas", async () => {
+      siapkan([item({ menu: "Snack Box", jumlah: 0, bukti: "nol" })], 0);
+      await expect(putuskanDraf(setujui)).resolves.toEqual({
+        status: "belum_lengkap", pesan: expect.stringContaining("menghapus semua menu"),
+      });
+      expect(kueri.itemPesanan.destroy).not.toHaveBeenCalled();
+      expect(kueri.draf.update).not.toHaveBeenCalled();
+    });
+
+    it("menolak total baru di bawah uang yang sudah dibayar", async () => {
+      siapkan([item({ menu: "Snack Box", jumlah: 5, bukti: "5" })], 100000);
+      await expect(putuskanDraf(setujui)).resolves.toEqual({
+        status: "belum_lengkap",
+        pesan: "Total baru Rp60.000 lebih kecil dari yang sudah dibayar Rp100.000. Pesanan tidak diubah.",
+      });
+      expect(kueri.pesanan.update).not.toHaveBeenCalled();
+      expect(kueri.itemPesanan.destroy).not.toHaveBeenCalled();
+    });
+  });
+
   it("menolak secara idempoten tanpa membuat pesanan", async () => {
     const tolak = { ...setujui, aksi: "tolak" as const, alasan: "Uji" };
     await expect(putuskanDraf(tolak)).resolves.toEqual({ status: "ditolak", balas: true });
