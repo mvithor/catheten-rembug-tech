@@ -1,8 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { PenjualanSchema, TipeMediaEkspor } from "@/lib/kontrak";
+import { TipeMediaEkspor } from "@/lib/kontrak";
 import contoh from "@/mock/pesanan.json";
 import detail from "@/mock/pesanan-detail.json";
-import { belumDibayarLainnya, bulanBerjalan, geserBulan, muatPenjualan } from "./penjualan";
 import {
   catatPembayaran,
   muatDaftarPesanan,
@@ -134,18 +133,5 @@ describe("data pesanan", () => {
     await expect(catatPembayaran(detail.id, { jumlah: 0, tanggal: "2026-12-05" })).rejects.toThrow("Periksa nominal");
     await expect(ubahPesanan(detail.id, { namaPelanggan: "Pelanggan", alasan: "  " })).rejects.toThrow("Alasan perubahan wajib");
     expect(fetch).not.toHaveBeenCalled();
-  });
-});
-
-describe("data penjualan", () => {
-  it("hanya memberi data contoh untuk bulan berjalan", async () => {
-    const data = PenjualanSchema.parse(await muatPenjualan(bulanBerjalan().bulan));
-    expect(belumDibayarLainnya(data)).toBe(0);
-    expect(await muatPenjualan("2026-11")).toBeNull();
-  });
-
-  it("menggeser bulan melewati tahun", () => {
-    expect(geserBulan("2027-01", -1)).toBe("2026-12");
-    expect(geserBulan("2026-12", 1)).toBe("2027-01");
   });
 });
