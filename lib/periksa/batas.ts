@@ -3,6 +3,7 @@
 // permintaan menulis puisi yang tersalin sebagai nama pelanggan.
 import { PESAN_LEBIH_SISA, PESAN_LUNAS_KURANG } from "./rencana-bayar";
 import type { EkstraksiV1 } from "@/lib/kontrak";
+import { tanyaTanggalKirim } from "./tanggal";
 
 export const BATAS_ISIAN = { nama: 60, kataNama: 6, alamat: 200, item: 60, transkrip: 4000 } as const;
 export const KOLOM_ANGKA_BELUM_DIPAKAI = "angka.belum_dipakai";
@@ -75,6 +76,8 @@ export const gagalBatas = ({ lulus, pesan }: { lulus: boolean; pesan: string }) 
  */
 export function tanyaSebelumSetujui(pemeriksaan: { kolom: string; lulus: boolean; pesan: string }[]): string | null {
   const tanya = new Set<string>();
+  const tanggal = tanyaTanggalKirim(pemeriksaan);
+  if (tanggal) tanya.add(tanggal);
   for (const { kolom, lulus, pesan } of pemeriksaan) {
     if (lulus) continue;
     if (kolom === "pelanggan.nama") tanya.add(NAMA.tanya);
