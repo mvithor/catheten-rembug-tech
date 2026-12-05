@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { StatusChip } from "@/components/dashboard/status-chip";
 import type { HariIni, PesananRingkas } from "@/lib/kontrak";
 import { formatJam, formatTanggal, formatUang } from "@/lib/ui/format";
-import { HARIAN_MEMAKAI_CONTOH, labelSumber } from "@/lib/ui/data/harian";
+import { labelSumber } from "@/lib/ui/data/harian";
 import { waktuWib } from "@/lib/ui/data/pesanan";
 
 function MenuPesanan({ item }: { item: PesananRingkas["item"] }) {
@@ -25,11 +25,9 @@ export function JadwalHarian({ jadwal, berikutnyaId }: { jadwal: HariIni["jadwal
     <section aria-labelledby="judul-jadwal" className="min-w-0">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-x-3">
         <h2 id="judul-jadwal" className="text-section font-bold">Jadwal kirim dan ambil</h2>
-        {HARIAN_MEMAKAI_CONTOH && (
-          <Link href="/pesanan" className="inline-flex min-h-touch items-center rounded-sm text-caption font-semibold text-primary underline underline-offset-2 md:min-h-9">
-            Semua pesanan
-          </Link>
-        )}
+        <Link href="/pesanan" className="inline-flex min-h-touch items-center rounded-sm text-caption font-semibold text-primary underline underline-offset-2 md:min-h-9">
+          Semua pesanan
+        </Link>
       </div>
       <ul className="divide-y rounded-2xl bg-card px-4 lg:hidden">
         {jadwal.map((pesanan) => (
@@ -86,7 +84,7 @@ export function AlatDapur({ className, tanggal }: { className: string; tanggal: 
       <Button variant="ghost" type="button" className="h-touch px-3 md:h-9" onClick={() => window.print()}>
         <Printer aria-hidden="true" /> <span>Cetak<span className="hidden md:inline"> lembar dapur</span></span>
       </Button>
-      <DialogUnduhExcel awal={{ dari: tanggal, sampai: tanggal }} label="Excel" />
+      <DialogUnduhExcel awal={{ dari: tanggal, sampai: tanggal }} />
     </div>
   );
 }

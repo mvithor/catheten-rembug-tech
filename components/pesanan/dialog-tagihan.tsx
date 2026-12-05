@@ -1,7 +1,7 @@
 "use client";
 
 import { Copy } from "lucide-react";
-import { useId, useState } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -11,9 +11,9 @@ import type { PesananDetail } from "@/lib/kontrak";
 import { JendelaKerja, tombolKedua, tombolUtama } from "./bersama";
 
 export function DialogTagihan({ pesanan, teksTagihan, label, className }: {
-  pesanan: PesananDetail;
+  pesanan: Pick<PesananDetail, "namaTampil" | "sisa" | "total">;
   teksTagihan: string;
-  label: string;
+  label: ReactNode;
   className?: string;
 }) {
   const [buka, setBuka] = useState(false);
