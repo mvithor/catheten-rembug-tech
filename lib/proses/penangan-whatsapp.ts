@@ -4,13 +4,13 @@ import { batasAiTercapai, tandaiPesanKenaBatas } from "@/lib/layanan/batas-ai";
 import { ambilHariIni } from "@/lib/layanan/hari-ini";
 import { buatTautanMasuk } from "@/lib/layanan/masuk";
 import type { KelompokPesan } from "@/lib/layanan/pesan-masuk";
-import { buatKlienKirimdev, konfigurasiDariLingkungan, TEKS_BATAS_PEMAKAIAN, TEKS_TOLAK, teksHariIni, teksTersimpan, teksUbah } from "@/lib/wa";
+import { buatKlienWa, TEKS_BATAS_PEMAKAIAN, TEKS_TOLAK, teksHariIni, teksTersimpan, teksUbah } from "@/lib/wa";
 import { buatDrafDariWhatsApp } from "./buat-draf";
 import { putuskanDraf } from "./setujui";
 import type { PenanganPesan } from "./penyapu";
 
 async function balas(kelompok: KelompokPesan, teks: string, kunci: string) {
-  const klien = buatKlienKirimdev(konfigurasiDariLingkungan());
+  const klien = buatKlienWa();
   const hasil = await klien.kirimTeks(kelompok.nomorWa, teks, kunci);
   if (!hasil.ok) throw new Error("Balasan WhatsApp gagal dikirim.");
 }

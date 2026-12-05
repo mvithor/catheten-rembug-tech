@@ -2,13 +2,8 @@
 import type { ModelDb } from "@/db/models";
 import type { Pengaturan, UbahPengaturan } from "@/lib/kontrak";
 import { kueriAkun } from "@/lib/db";
+import { whatsappTerpasang } from "@/lib/wa/penyedia";
 import { GalatLayanan, periksaPanjang } from "./pembayaran";
-
-// "Tersambung" berarti kunci Kirimdev dan nomor CATHETEN terpasang di server, bukan hasil uji kirim.
-function whatsappTerpasang(env: Record<string, string | undefined> = process.env) {
-  return [env.KIRIMDEV_API_KEY, env.KIRIMDEV_PHONE_NUMBER_ID, env.KIRIMDEV_WEBHOOK_SECRET, env.CATHETEN_WA_NUMBER]
-    .every((nilai) => Boolean(nilai?.trim()));
-}
 
 function samarkanNomorPemilik(nomor: string | null | undefined): string | null {
   const lokal = nomor?.trim().replace(/^\+?62/, "0");

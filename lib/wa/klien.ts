@@ -28,7 +28,17 @@ export function konfigurasiDariLingkungan(
   return { apiKey, phoneNumberId };
 }
 
-const alasan = (galat: unknown) =>
+/** Tiga tombol kartu draf (Spek 04). Dipakai bersama oleh semua penyedia. */
+export function tombolKartu(draftId: string) {
+  return [["setujui", "Setujui"], ["ubah", "Ubah"], ["tolak", "Tolak"]].map(([aksi, judul]) => ({
+    type: "reply" as const,
+    reply: { id: `${aksi}:${draftId}`, title: judul },
+  }));
+}
+
+export const TEKS_CADANGAN_KARTU = "Balas: ya atau tolak";
+
+export const alasanGagalSambung = (galat: unknown) =>
   galat instanceof Error && galat.name === "TimeoutError" ? "Batas waktu habis." : "Sambungan gagal.";
 
 export function buatKlienKirimdev(konfig: KonfigurasiKirimdev) {
@@ -49,7 +59,7 @@ export function buatKlienKirimdev(konfig: KonfigurasiKirimdev) {
       const badan = await respons.json().catch(() => null);
       return { ok: true, wamid: badan?.messages?.[0]?.id ?? badan?.data?.messages?.[0]?.id ?? null };
     } catch (galat) {
-      return { ok: false, status: null, galat: alasan(galat) };
+      return { ok: false, status: null, galat: alasanGagalSambung(galat) };
     }
   }
 
@@ -64,10 +74,7 @@ export function buatKlienKirimdev(konfig: KonfigurasiKirimdev) {
     draftId: string,
     kunciIdempoten: string,
   ): Promise<HasilKirim & { cadangan: boolean }> {
-    const tombol = [["setujui", "Setujui"], ["ubah", "Ubah"], ["tolak", "Tolak"]].map(([aksi, judul]) => ({
-      type: "reply",
-      reply: { id: `${aksi}:${draftId}`, title: judul },
-    }));
+    const tombol = tombolKartu(draftId);
     const hasil = await kirim(
       {
         to: tujuan(ke),
@@ -77,7 +84,7 @@ export function buatKlienKirimdev(konfig: KonfigurasiKirimdev) {
       kunciIdempoten,
     );
     if (hasil.ok) return { ...hasil, cadangan: false };
-    const teksCadangan = await kirimTeks(ke, `${teks}\nBalas: ya atau tolak`, `${kunciIdempoten}:teks`);
+    const teksCadangan = await kirimTeks(ke, `${teks}\n${TEKS_CADANGAN_KARTU}`, `${kunciIdempoten}:teks`);
     return { ...teksCadangan, cadangan: true };
   }
 
@@ -100,7 +107,7 @@ export function buatKlienKirimdev(konfig: KonfigurasiKirimdev) {
         mimeType: respons.headers.get("content-type"),
       };
     } catch (galat) {
-      return { ok: false, status: null, galat: alasan(galat) };
+      return { ok: false, status: null, galat: alasanGagalSambung(galat) };
     }
   }
 

@@ -10,7 +10,7 @@ import { teksTanyaPelanggan } from "@/lib/layanan/teks-tanya";
 import { MAKS_PERCOBAAN_PESAN, type KelompokPesan, type PesanDiklaim } from "@/lib/layanan/pesan-masuk";
 import { gabungJawaban, periksa, type MenuAktif, type PesananAktif } from "@/lib/periksa";
 import {
-  buatKlienKirimdev, konfigurasiDariLingkungan, TEKS_BUKAN_PESANAN, TEKS_GAGAL_BACA, TEKS_JUDUL_TANYA, teksKartu,
+  buatKlienWa, TEKS_BUKAN_PESANAN, TEKS_GAGAL_BACA, TEKS_JUDUL_TANYA, teksKartu,
 } from "@/lib/wa";
 
 type Kueri = ReturnType<typeof kueriAkun>;
@@ -27,7 +27,7 @@ async function kirimKartu(
   const sasaran = pesananAktif.find((p) => p.id === draf.orderId);
   const isi = teksKartu({ jenis: draf.jenis, data: draf.data, pemeriksaan: draf.pemeriksaan, sasaran, menu });
   // Kunci sama untuk percobaan ulang dari kelompok pesan yang sama.
-  const klien = buatKlienKirimdev(konfigurasiDariLingkungan());
+  const klien = buatKlienWa();
   const kirim = await klien.kirimKartu(kelompok.nomorWa, isi, draf.id, `kartu:${kelompok.pesan[0].id}`);
   if (!kirim.ok) throw new Error("Kartu draf gagal dikirim.");
   if (kirim.wamid) {
@@ -43,7 +43,7 @@ async function kirimTeksTanya(
   if (!tanya) return;
   const kunci = kelompok.pesan[0].id;
   try {
-    const klien = buatKlienKirimdev(konfigurasiDariLingkungan());
+    const klien = buatKlienWa();
     const judul = await klien.kirimTeks(kelompok.nomorWa, TEKS_JUDUL_TANYA, `tanya-judul:${kunci}`);
     if (!judul.ok) throw new Error("judul");
     const isi = await klien.kirimTeks(kelompok.nomorWa, tanya, `tanya:${kunci}`);
@@ -54,14 +54,14 @@ async function kirimTeksTanya(
 }
 
 async function balasTeks(kelompok: KelompokPesan, teks: string, tujuan: string) {
-  const klien = buatKlienKirimdev(konfigurasiDariLingkungan());
+  const klien = buatKlienWa();
   const hasil = await klien.kirimTeks(kelompok.nomorWa, teks, `${tujuan}:${kelompok.pesan[0].id}`);
   if (!hasil.ok) throw new Error("Balasan WhatsApp gagal dikirim.");
 }
 
 async function unduhLampiran(media: PesanDiklaim[]): Promise<BerkasAI[]> {
   if (!media.length) return [];
-  const klien = buatKlienKirimdev(konfigurasiDariLingkungan());
+  const klien = buatKlienWa();
   const berkas: BerkasAI[] = [];
   for (const pesan of media) {
     const hasil = await klien.unduhMedia({ wamid: pesan.waMessageId ?? "", mediaUrl: pesan.mediaUrl });
