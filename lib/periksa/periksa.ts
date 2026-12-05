@@ -155,7 +155,9 @@ function periksaIsian(masukan: MasukanPeriksa): HasilPeriksa {
     .map(padatkan);
   const cekBukti = (kolom: string, bukti: string | null, adaNilai: boolean) => {
     if (!adaNilai) return;
-    if (bukti?.trim() && sumber.some((s) => s.includes(padatkan(bukti)))) return;
+    // Koma di antara dua digit tetap menjadi bagian dari angka desimal.
+    const potongan = bukti?.split(/;|(?<!\d),|,(?!\d)|\s+dan\s+/i).map(padatkan).filter(Boolean) ?? [];
+    if (potongan.length && potongan.every((bagian) => sumber.some((s) => s.includes(bagian)))) return;
     gagal(kolom, "Isian ini tidak ditemukan di pesan.");
   };
   if (!masukan.namaManual && data.pelanggan.nama) {

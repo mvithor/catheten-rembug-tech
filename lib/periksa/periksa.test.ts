@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { EkstraksiV1Schema } from "@/lib/kontrak";
+import { teksKartu } from "@/lib/wa/teks";
 import { ekstraksi, item, kirim, MENU, pesanan, SEKARANG } from "./contoh";
 import { gabungJawaban } from "./gabung";
 import { periksa } from "./periksa";
@@ -27,6 +28,28 @@ const ayu = ekstraksi({
 });
 
 describe("periksa pesanan baru", () => {
+  const teksDesi = "desi tanggal 6 des, 10 box paket a, lunas, ambil sendiri";
+  const desi = ekstraksi({
+    pelanggan: { nama: "Desi", bukti: "desi" },
+    item: [item({ menu: "Paket A", jumlah: 10, bukti: "10 box paket a" })],
+    kirim: kirim({ tanggal: "2026-12-06", frasa_tanggal: "6 des", cara: "diambil" }),
+    bayar: { status: "lunas", nominal: null, bukti: "lunas" },
+  });
+
+  it("menerima bukti kirim terpisah ketika setiap potongan ada di pesan", () => {
+    for (const pemisah of [", ", "; ", " dan "]) {
+      const hasil = jalankan({ ...desi, kirim: { ...desi.kirim, bukti: `tanggal 6 Des${pemisah}ambil sendiri` } }, teksDesi);
+      expect(gagal(hasil)).not.toContain("kirim");
+      expect(teksKartu({ ...hasil, jenis: "pesanan_baru" })).not.toContain("jadwal kirim");
+    }
+  });
+
+  it("menolak bukti kirim bila ada satu potongan yang tidak berasal dari pesan", () => {
+    const hasil = jalankan({ ...desi, kirim: { ...desi.kirim, bukti: "tanggal 6 Des, diantar ke Jalan Contoh; ambil sendiri" } }, teksDesi);
+    expect(hasil.pemeriksaan).toContainEqual({ kolom: "kirim", lulus: false, pesan: "Isian ini tidak ditemukan di pesan." });
+    expect(teksKartu({ ...hasil, jenis: "pesanan_baru" })).toContain("jadwal kirim");
+  });
+
   it("menormalkan menu, menyarankan jam, dan bertanya sesuai urutan", () => {
     const hasil = jalankan(ayu, teksAyu);
     expect(EkstraksiV1Schema.parse(hasil.data)).toEqual(hasil.data);
