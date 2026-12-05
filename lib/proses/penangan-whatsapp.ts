@@ -138,9 +138,12 @@ const aksiDraf: NonNullable<PenanganPesan["aksi_draf"]> = async (kelompok, { aks
     return;
   }
 
-  const konteksKartu = konteksTombol(pesan);
+  // "ya"/"tolak" yang membalas (geser) satu kartu diperlakukan seperti tombol pada kartu itu:
+  // kartu versi lama tidak menyetujui isi yang sudah berubah.
+  const konteksKartu = konteksTombol(pesan)
+    ?? (pesan.drafKonteks?.id === draftId ? pesan.konteksWaId ?? null : null);
   const hasil = await putuskanDraf({ accountId, draftId, aksi, pesanId: pesan.id,
-    ...(konteksKartu ? { konteksKartu } : {}), ...(pesan.tipe !== "tombol" ? { dariTeks: true } : {}),
+    ...(konteksKartu ? { konteksKartu } : {}), ...(pesan.tipe !== "tombol" && !konteksKartu ? { dariTeks: true } : {}),
   });
   if (hasil.status === "kartu_basi" || hasil.status === "kartu_belum_dilihat") {
     await balas(kelompok, hasil.status === "kartu_basi" ? TEKS_KARTU_DIPERBARUI : TEKS_PERIKSA_KARTU_TERBARU, kunci);
