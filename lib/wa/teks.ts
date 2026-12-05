@@ -13,6 +13,14 @@ export const TEKS_HARI_INI_KOSONG = "Hari ini belum ada kiriman.";
 export const TEKS_JUDUL_TANYA = "Teruskan pesan berikut ke pelanggan:";
 export const teksUbah = (tautan: string) => `Buka tautan ini untuk membetulkan: ${tautan}`;
 
+// Balasan untuk tombol atau teks pada kartu yang sudah diputus. `jam` berformat "HH:MM".
+export const TEKS_KARTU_TIDAK_BERLAKU = "Kartu ini sudah tidak berlaku.";
+export const teksDrafSudahDitolak = (jam: string) =>
+  `Draf ini sudah ditolak pukul ${formatJam(jam)}. Tidak ada yang disimpan. Teruskan ulang chat-nya bila ingin mencatat lagi.`;
+export const teksPesananSudahTersimpan = (masukan: { nama: string | null; jam: string; tautan: string }) =>
+  `Pesanan ${masukan.nama ?? "ini"} sudah tersimpan pukul ${formatJam(masukan.jam)}. Untuk mengubah atau membatalkan, buka: ${masukan.tautan}`;
+export const teksUbahSudahTersimpan = (tautan: string) => `Pesanan sudah tersimpan. Ubah lewat tautan ini: ${tautan}`;
+
 const BATAS_KARTU = 1024;
 const JUDUL: Record<JenisDraf, string> = {
   pesanan_baru: "Pesanan baru",
