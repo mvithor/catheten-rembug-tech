@@ -42,14 +42,14 @@ describe("periksa pesanan baru", () => {
     for (const pemisah of [", ", "; ", " dan "]) {
       const hasil = jalankan({ ...desi, kirim: { ...desi.kirim, bukti: `tanggal 6 Des${pemisah}ambil sendiri` } }, teksDesi);
       expect(gagal(hasil)).not.toContain("kirim");
-      expect(teksKartu({ ...hasil, jenis: "pesanan_baru" })).not.toContain("jadwal kirim");
+      expect(teksKartu({ ...hasil, jenis: "pesanan_baru" })).not.toContain("Jadwal kirimnya");
     }
   });
 
   it("menolak bukti kirim bila ada satu potongan yang tidak berasal dari pesan", () => {
     const hasil = jalankan({ ...desi, kirim: { ...desi.kirim, bukti: "tanggal 6 Des, diantar ke Jalan Contoh; ambil sendiri" } }, teksDesi);
     expect(hasil.pemeriksaan).toContainEqual({ kolom: "kirim", lulus: false, pesan: "Isian ini tidak ditemukan di pesan." });
-    expect(teksKartu({ ...hasil, jenis: "pesanan_baru" })).toContain("jadwal kirim");
+    expect(teksKartu({ ...hasil, jenis: "pesanan_baru" })).toContain("Jadwal kirimnya");
   });
 
   it("menormalkan menu, menyarankan jam, dan bertanya sesuai urutan", () => {

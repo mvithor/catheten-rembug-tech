@@ -31,11 +31,11 @@ const drafDitolak = baris({ status: "ditolak", orderId: null, disetujuiPada: nul
 const drafDisetujui = baris({ status: "disetujui", orderId: PESANAN, disetujuiPada: DISETUJUI, ditolakPada: null, updatedAt: DISETUJUI });
 const drafDigantikan = baris({ status: "digantikan", orderId: null, disetujuiPada: null, ditolakPada: null, updatedAt: DITOLAK });
 
-const TEKS_DITOLAK = "Draf ini sudah ditolak pukul 16.26. Tidak ada yang disimpan. Teruskan ulang chat-nya bila ingin mencatat lagi.";
+const TEKS_DITOLAK = "*TIDAK DIPROSES · Sudah ditolak*\nDraf ini sudah ditolak pukul 16.26. Tidak ada yang disimpan.\n\n_Teruskan ulang chat-nya bila ingin mencatat lagi._";
 const tersimpan = (nama: string) =>
-  `Pesanan ${nama} sudah tersimpan pukul 10.05. Untuk mengubah atau membatalkan, buka: ${TAUTAN}`;
-const TEKS_UBAH_TERSIMPAN = `Pesanan sudah tersimpan. Ubah lewat tautan ini: ${TAUTAN}`;
-const TIDAK_BERLAKU = "Kartu ini sudah tidak berlaku.";
+  `*SUDAH TERSIMPAN · ${nama === "ini" ? "Pesanan" : `Pesanan ${nama}`}*\nDisimpan pukul 10.05. Tidak ada yang berubah.\n\nUntuk mengubah atau membatalkan, buka: ${TAUTAN}`;
+const TEKS_UBAH_TERSIMPAN = `*SUDAH TERSIMPAN · Pesanan*\nPesanan sudah tersimpan, jadi kartu ini tidak bisa mengubahnya.\n\nUbah lewat tautan ini: ${TAUTAN}`;
+const TIDAK_BERLAKU = "*TIDAK DIPROSES · Kartu lama*\nKartu ini sudah tidak berlaku.\n\n_Ketuk tombol pada kartu terbaru._";
 
 let urut = 0;
 const pesanBaru = (tipe: "tombol" | "teks", isi: string): KelompokPesan => ({

@@ -1,6 +1,8 @@
-// Teks bot untuk menandai pesanan selesai. Gaya mengikuti kartu batal dan info bayar di teks.ts.
+// Teks bot untuk menandai pesanan selesai. Tata letak mengikuti kartu batal dan info bayar di teks.ts.
 import { formatJam, formatTanggal, formatUang } from "@/lib/format";
+import { cariMenu, type MenuAktif } from "@/lib/periksa/perubahan";
 import type { PesananAktif } from "@/lib/periksa/sasaran";
+import { baris, bersih, judulPesan, miring, susunBlok, tebal } from "./format-wa";
 
 const PENUTUP = "Periksa, lalu ketuk tombol.";
 
@@ -11,35 +13,47 @@ function sisaSasaran(sasaran: PesananAktif): number | null {
 }
 
 /** Kartu "Tandai selesai": pelanggan, tanggal, menu ringkas, dan sisa tagihan bila ada. */
-export function teksKartuSelesai(sasaran: PesananAktif | null | undefined, nama: string | null): string {
+export function teksKartuSelesai(sasaran: PesananAktif | null | undefined, nama: string | null, menu: MenuAktif[] = []): string {
+  const judul = judulPesan("PERLU DICEK", "Tandai selesai");
   if (!sasaran) {
-    return ["Tandai selesai", `Atas nama: ${nama ?? "belum jelas"}`, "Pesanan tidak ditemukan. Tolak kartu ini lalu kirim ulang."].join("\n");
+    return susunBlok(
+      baris(judul, `Atas nama: ${nama ? tebal(nama) : "belum jelas"}`, "Pesanan tidak ditemukan."),
+      miring("Tolak kartu ini, lalu kirim ulang."),
+    );
   }
-  const label = sasaran.cara === "diambil" ? "Ambil sendiri" : "Kirim";
-  const waktu = [formatTanggal(sasaran.tanggalKirim), sasaran.jamKirim ? `jam ${formatJam(sasaran.jamKirim)}` : null]
-    .filter(Boolean).join(", ");
+  const cara = sasaran.cara === "diambil" ? "Ambil sendiri" : sasaran.cara === "diantar" ? "Diantar" : "Kirim";
   const sisa = sisaSasaran(sasaran);
-  return [
-    "Tandai selesai",
-    `Atas nama: ${sasaran.namaTampil}`,
-    sasaran.item.map((i) => `${i.namaMenu} x ${i.jumlah}`).join(", "),
-    `${label}: ${waktu}`,
-    sisa ? `Sisa tagihan: ${formatUang(sisa)}` : sisa === 0 ? "Bayar: Lunas" : null,
+  return susunBlok(
+    baris(judul),
+    baris(
+      `${tebal(sasaran.namaTampil)} · ${tebal(formatTanggal(sasaran.tanggalKirim))}`,
+      sasaran.item.map((i) => `${bersih(i.namaMenu)} × ${tebal(`${i.jumlah} ${cariMenu(i.namaMenu, menu)?.satuan ?? "box"}`)}`).join(", "),
+      `${cara}${sasaran.jamKirim ? `, jam ${tebal(formatJam(sasaran.jamKirim))}` : ""}`,
+    ),
+    sisa ? `Sisa tagihan ${tebal(formatUang(sisa))}` : sisa === 0 ? "Pembayaran sudah lunas." : null,
     "Setelah selesai, pesanan tidak bisa diubah. Pembayaran tetap bisa dicatat.",
-    PENUTUP,
-  ].filter(Boolean).join("\n").slice(0, 1024);
+    miring(PENUTUP),
+  ).slice(0, 1024);
 }
 
 /** Balasan setelah Setujui. */
 export function teksSelesaiTersimpan(masukan: { nama: string | null; sisa: number; tautan: string }): string {
   const { nama, sisa, tautan } = masukan;
-  return [
-    `Pesanan ${nama ?? "ini"} ditandai selesai.`,
-    sisa > 0 ? `Sisa tagihan ${formatUang(sisa)}. Pembayaran tetap bisa dicatat.` : null,
+  return susunBlok(
+    baris(
+      judulPesan("SELESAI", `Pesanan ${nama ?? ""}`.trim()),
+      sisa > 0 && `Sisa tagihan ${tebal(formatUang(sisa))}. Pembayaran tetap bisa dicatat.`,
+    ),
     `Lihat pesanan: ${tautan}`,
-  ].filter(Boolean).join("\n");
+  );
 }
 
 /** Balasan untuk kartu selesai yang sudah disetujui sebelumnya. `jam` berformat "HH:MM". */
 export const teksSelesaiSudahTersimpan = (masukan: { nama: string | null; jam: string; tautan: string }) =>
-  `Pesanan ${masukan.nama ?? "ini"} sudah ditandai selesai pukul ${formatJam(masukan.jam)}. Lihat: ${masukan.tautan}`;
+  susunBlok(
+    baris(
+      judulPesan("SUDAH SELESAI", `Pesanan ${masukan.nama ?? ""}`.trim()),
+      `Ditandai selesai pukul ${formatJam(masukan.jam)}.`,
+    ),
+    `Lihat pesanan: ${masukan.tautan}`,
+  );

@@ -40,7 +40,7 @@ describe("balasan Setujui kartu selesai", () => {
     putuskanDraf.mockResolvedValue({ status: "disetujui", orderId: "pesanan-1", balas: true });
     await penanganWhatsApp.aksi_draf!(tombol("p1"), { jenis: "aksi_draf", aksi: "setujui", draftId });
     expect(kirimTeks).toHaveBeenCalledExactlyOnceWith("628000000000", [
-      "Pesanan Bu Rina ditandai selesai.", "Sisa tagihan Rp200.000. Pembayaran tetap bisa dicatat.",
+      "*SELESAI · Pesanan Bu Rina*", "Sisa tagihan *Rp200.000*. Pembayaran tetap bisa dicatat.", "",
       "Lihat pesanan: https://contoh.example/masuk?t=x",
     ].join("\n"), "setujui:p1");
     expect(ringkasSatu).toHaveBeenCalledWith("akun-a", "pesanan-1", expect.anything());
@@ -51,6 +51,6 @@ describe("balasan Setujui kartu selesai", () => {
     putuskanDraf.mockResolvedValue({ status: "disetujui", orderId: "pesanan-1", balas: false });
     await penanganWhatsApp.aksi_draf!(tombol("p2"), { jenis: "aksi_draf", aksi: "setujui", draftId });
     expect(kirimTeks).toHaveBeenCalledExactlyOnceWith("628000000000",
-      "Pesanan Bu Rina sudah ditandai selesai pukul 18.05. Lihat: https://contoh.example/masuk?t=x", "setujui:p2");
+      "*SUDAH SELESAI · Pesanan Bu Rina*\nDitandai selesai pukul 18.05.\n\nLihat pesanan: https://contoh.example/masuk?t=x", "setujui:p2");
   });
 });

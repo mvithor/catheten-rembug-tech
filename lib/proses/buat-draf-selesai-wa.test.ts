@@ -4,7 +4,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ekstraksi, MENU, pesanan } from "@/lib/periksa/contoh";
 import type { KelompokPesan } from "@/lib/layanan/pesan-masuk";
 import { buatDrafDariWhatsApp } from "./buat-draf";
-import { TEKS_SELESAI_SATU_PER_SATU } from "./buat-draf-selesai";
 
 const { kueri, ekstrak, transaksi, transaction, kirimKartu, kirimTeks } = vi.hoisted(() => ({
   kueri: {
@@ -66,11 +65,21 @@ describe("kartu selesai dari WhatsApp", () => {
       expect.objectContaining({ jenis: "selesai", orderId: "rina", status: "menunggu" }), expect.anything());
     const [nomor, teks, draftId, kunci, opsi] = kirimKartu.mock.calls[0];
     expect([nomor, draftId, kunci, opsi]).toEqual(["628000000000", "draf-1", "kartu:p0", { bolehUbah: false }]);
-    expect(teks.split("\n")).toEqual([
-      "Tandai selesai", "Atas nama: Bu Rina", "Snack Box x 20", "Kirim: Minggu, 6 Des, jam 11.00",
-      "Sisa tagihan: Rp140.000", "Setelah selesai, pesanan tidak bisa diubah. Pembayaran tetap bisa dicatat.",
-      "Periksa, lalu ketuk tombol.",
-    ]);
+    expect(teks.split("\n")).toMatchInlineSnapshot(`
+      [
+        "*PERLU DICEK · Tandai selesai*",
+        "",
+        "*Bu Rina* · *Minggu, 6 Des*",
+        "Snack Box × *20 box*",
+        "Diantar, jam *11.00*",
+        "",
+        "Sisa tagihan *Rp140.000*",
+        "",
+        "Setelah selesai, pesanan tidak bisa diubah. Pembayaran tetap bisa dicatat.",
+        "",
+        "_Periksa, lalu ketuk tombol._",
+      ]
+    `);
     // Sasaran selesai dicari di pesanan aktif dan selesai, 14 hari ke belakang.
     expect(kueri.pesanan.findAll).toHaveBeenCalledWith(expect.objectContaining({
       where: { status: { [Op.in]: ["aktif", "selesai"] }, tanggalKirim: { [Op.gte]: "2026-11-22" } },
@@ -84,8 +93,11 @@ describe("kartu selesai dari WhatsApp", () => {
     await buatDrafDariWhatsApp(kelompok("Pak Zulkifli sudah ambil"), SEKARANG);
     dibaca("bu rina");
     await buatDrafDariWhatsApp(kelompok("bu rina sudah ambil"), SEKARANG);
-    expect(balasan()[0]).toBe("Tidak ada pesanan aktif atas nama Pak Zulkifli sampai hari ini.");
-    expect(balasan()[1].split("\n")[0]).toBe("Pesanan yang mana?");
+    expect(balasan()[0]).toMatchInlineSnapshot(`
+      "*TIDAK DIPROSES · Pesanan tidak ditemukan*
+      Tidak ada pesanan aktif atas nama *Pak Zulkifli* sampai hari ini."
+    `);
+    expect(balasan()[1].split("\n")[0]).toMatchInlineSnapshot(`"*PERLU JAWABAN · Pesanan yang mana*"`);
     expect(kueri.draf.create).not.toHaveBeenCalled();
     expect(kirimKartu).not.toHaveBeenCalled();
   });
@@ -94,10 +106,17 @@ describe("kartu selesai dari WhatsApp", () => {
     kueri.pesanan.findAll.mockResolvedValue([baris("r6", "Bu Rina", "2026-12-06"), baris("b6", "Pak Budi", "2026-12-06")]);
     dibaca(null, { kirim: { ...ekstraksi().kirim, frasa_tanggal: "minggu" } });
     await buatDrafDariWhatsApp(kelompok("yang minggu sudah dikirim semua"), SEKARANG);
-    expect(balasan()[0].split("\n")).toEqual([
-      "Ada 2 pesanan aktif untuk Minggu, 6 Des:", expect.stringContaining("Bu Rina"), expect.stringContaining("Pak Budi"),
-      TEKS_SELESAI_SATU_PER_SATU,
-    ]);
+    expect(balasan()[0].split("\n")).toMatchInlineSnapshot(`
+      [
+        "*PERLU JAWABAN · Pesanan yang mana*",
+        "Ada 2 pesanan aktif untuk Minggu, 6 Des:",
+        "",
+        "• Bu Rina (Minggu, 6 Des, jam 11.00, Snack Box 20)",
+        "• Pak Budi (Minggu, 6 Des, jam 11.00, Snack Box 20)",
+        "",
+        "_Tandai satu per satu dengan nama pelanggan, misalnya “pesanan Bu Rina sudah diantar”._",
+      ]
+    `);
     expect(kueri.draf.create).not.toHaveBeenCalled();
   });
 });
@@ -114,7 +133,8 @@ describe("sasaran kartu lain", () => {
     }) });
     await buatDrafDariWhatsApp(kelompok(`Bu Rina ${intent} 100rb`), SEKARANG);
     const where = kueri.pesanan.findAll.mock.calls.map(([opsi]) => opsi.where.status);
-    expect(where.at(-1)).toEqual(status);
+    // Pencarian sasaran memakai status ini; kueri tambahan "sudah selesai" hanya dipakai bila sasaran tidak ada.
+    expect(where).toContainEqual(status);
   });
 });
 
@@ -145,7 +165,14 @@ describe("butir 3: info bayar WhatsApp untuk pesanan selesai yang sudah lewat", 
     ekstrak.mockResolvedValueOnce({ ...catatan, berhasil: true, data: ekstraksi({ intent: "ubah",
       pelanggan: { nama: "Bu Rina", bukti: "Bu Rina" }, kirim: { ...ekstraksi().kirim, jam: "11:00", bukti: "jam 11" } }) });
     await buatDrafDariWhatsApp(kelompok("Bu Rina jam 11"), SEKARANG);
-    expect(balasan()).toEqual(["Tidak ada pesanan aktif atas nama Bu Rina."]);
+    expect(balasan()).toMatchInlineSnapshot(`
+      [
+        "*TIDAK DIPROSES · Pesanan sudah selesai*
+      Pesanan *Bu Rina* (*Selasa, 1 Des*) sudah selesai, jadi tidak bisa diubah.
+
+      _Pembayaran masih bisa dicatat._",
+      ]
+    `);
     expect(kueri.draf.create).toHaveBeenCalledTimes(2);
   });
 });

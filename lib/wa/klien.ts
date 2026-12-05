@@ -39,7 +39,7 @@ export function tombolKartu(draftId: string, { bolehUbah = true }: Partial<OpsiK
   }));
 }
 
-export const TEKS_CADANGAN_KARTU = "Balas: ya atau tolak";
+export const TEKS_CADANGAN_KARTU = "_Tombol tidak tampil? Balas ya untuk Setujui, atau tolak._";
 
 export const alasanGagalSambung = (galat: unknown) =>
   galat instanceof Error && galat.name === "TimeoutError" ? "Batas waktu habis." : "Sambungan gagal.";

@@ -1,3 +1,4 @@
+import { TEKS_CADANGAN_KARTU } from "./klien";
 import { createHmac } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
 import { buatIngatanKiriman, buatKlienMeta, konfigurasiMetaDariLingkungan, rujukanMediaMeta, VERSI_GRAPH } from "./meta";
@@ -118,7 +119,8 @@ describe("klien Meta", () => {
         { type: "reply", reply: { id: "tolak:d1", title: "Tolak" } },
       ] },
     });
-    expect(cadangan.isi.text.body.endsWith("\nBalas: ya atau tolak")).toBe(true);
+    expect(cadangan.isi.text.body.endsWith(`\n${TEKS_CADANGAN_KARTU}`)).toBe(true);
+    expect(TEKS_CADANGAN_KARTU).toMatchInlineSnapshot(`"_Tombol tidak tampil? Balas ya untuk Setujui, atau tolak._"`);
   });
 
   it("menandai dibaca dengan indikator mengetik", async () => {

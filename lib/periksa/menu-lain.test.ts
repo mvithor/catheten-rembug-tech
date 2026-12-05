@@ -39,8 +39,8 @@ describe("menu di luar daftar", () => {
     expect(hasil.data.item[0]).toMatchObject({ menu: null, teks: "Nasi Liwet", harga_satuan: 30000 });
     const kartu = teksKartu({ jenis: "pesanan_baru", data: hasil.data, pemeriksaan: hasil.pemeriksaan, menu: MENU });
     expect(kartu).toContain("Menu di luar daftar: Nasi Liwet Rp30.000. Periksa.");
-    expect(kartu).toContain("Nasi Liwet x 20 @ Rp30.000");
-    expect(kartu).toContain("Total: Rp600.000");
+    expect(kartu).toContain("Nasi Liwet × *20 box* · Rp30.000");
+    expect(kartu).toContain("Total *Rp600.000*");
     expect(kartu).not.toContain("Belum jelas");
   });
 
@@ -50,7 +50,7 @@ describe("menu di luar daftar", () => {
     expect(hasil.pertanyaan).toEqual(["Berapa harga per box untuk Nasi Liwet?"]);
     const kartu = teksKartu({ jenis: "pesanan_baru", data: hasil.data, pemeriksaan: hasil.pemeriksaan, menu: MENU });
     expect(kartu).toContain("Berapa harga per box untuk Nasi Liwet?");
-    expect(kartu).not.toContain("Total:");
+    expect(kartu).not.toContain("Total *");
 
     const jawaban = ekstraksi({ menjawab_draf: true, item: [item({ teks: "Nasi Liwet", harga_satuan: 30000, bukti_harga: "30rb", bukti: "30rb" })] });
     expect(jawabanUntukDraf(hasil.data, jawaban, "30rb", { pesananAktif: [], orderId: null, sekarang: SEKARANG })).toBe(true);

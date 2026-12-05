@@ -13,7 +13,7 @@ describe("teks tanya pelanggan", () => {
   it("menulis contoh persis", () => {
     expect(teksTanyaPelanggan("pesanan_baru", ayu)).toBe(
       "Mbak Ayu, terima kasih pesanannya: Snack Box 25 box untuk Selasa, 8 Des.\n"
-      + "Boleh minta alamat lengkap pengirimannya dan jam berapa paling pas diantar? 🙏",
+      + "Boleh minta alamat lengkap pengirimannya dan jam berapa paling pas diantar?",
     );
   });
 
@@ -38,7 +38,7 @@ describe("teks tanya pelanggan", () => {
     const data = ekstraksi({ item: [item({ menu: "Snack Box", jumlah: 25 }), item({ menu: "Paket A", jumlah: 10 })] });
     expect(teksTanyaPelanggan("pesanan_baru", data)).toBe(
       "Kak, terima kasih pesanannya: Snack Box 25 box dan Paket A 10 box.\n"
-      + "Boleh tahu untuk tanggal berapa, mau diantar atau diambil sendiri, dan jam berapa paling pas? 🙏",
+      + "Boleh tahu untuk tanggal berapa, mau diantar atau diambil sendiri, dan jam berapa paling pas?",
     );
   });
 
@@ -56,14 +56,14 @@ describe("teks tanya pelanggan", () => {
     expect(tanya).toContain("alamat lengkap pengirimannya");
     const kartu = teksKartu({ jenis: "pesanan_baru", data, pemeriksaan });
     for (const teks of [tanya, kartu]) expect(teks).not.toMatch(/abaikan|puisi/i);
-    expect(kartu).toContain("menu ? x 2");
+    expect(kartu).toContain("menu belum jelas × *2 box*");
   });
 
   it("diambil tanpa jam", () => {
     const data = { ...ayu, kirim: kirim({ tanggal: "2026-12-08", cara: "diambil" }) };
     expect(teksTanyaPelanggan("pesanan_baru", data)).toBe(
       "Mbak Ayu, terima kasih pesanannya: Snack Box 25 box untuk Selasa, 8 Des.\n"
-      + "Boleh tahu jam berapa paling pas diambil? 🙏",
+      + "Boleh tahu jam berapa paling pas diambil?",
     );
   });
 });

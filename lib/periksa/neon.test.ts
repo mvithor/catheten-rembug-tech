@@ -39,7 +39,7 @@ const kartuUbah = (hasil: ReturnType<typeof periksa>) => teksKartu({ ...hasil, j
 it("K3 pesanan lengkap membandingkan nominal kumulatif dengan DP tercatat", () => {
   for (const [nominal, harapan] of [
     [500000, "DP sudah tercatat."],
-    [600000, "Tambah pembayaran Rp100.000 (total dibayar Rp600.000)"],
+    [600000, "Bayar tambahan: *Rp100.000* (total dibayar Rp600.000)"],
     [400000, "lebih kecil dari pembayaran tercatat Rp500.000. Pembayaran tidak diubah."],
   ] as const) {
     const bukti = `DP ${nominal / 1000}rb`;
@@ -64,7 +64,7 @@ it("K3 perubahan jumlah tidak mengubah DP, tetapi transfer lagi mencatat penamba
   const tambahan = periksaUji({ ...data, bayar: { ...data.bayar, bukti: "Rp100.000" } },
     "Bu Rina tambah 5 box Paket A dan transfer lagi Rp100.000");
   expect(tambahan.data.bayar.tambahan).toBe(true);
-  expect(kartuUbah(tambahan)).toContain("Tambah pembayaran Rp100.000 (total dibayar Rp600.000)");
+  expect(kartuUbah(tambahan)).toContain("Bayar tambahan: *Rp100.000* (total dibayar Rp600.000)");
 });
 
 it("T1 memerlukan nominal minimal Rp1.000, penanda harga, dan kutipan yang cocok", () => {

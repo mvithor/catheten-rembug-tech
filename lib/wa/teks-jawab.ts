@@ -1,31 +1,46 @@
 // Jawaban "Tanya ke bot" (Spek 12). Dirangkai program dari hasil lib/layanan/tanya; AI tidak menyusun
 // kalimat atau angka. Tiap balasan paling panjang 1024 karakter dengan tautan utuh.
+// Tata letak: judul = yang ditanyakan, angka utama di baris kedua, rincian di bawahnya, tautan paling akhir.
 import { formatJam, formatTanggal, formatUang } from "@/lib/format";
 import type { Draf, JenisDraf, PesananRingkas } from "@/lib/kontrak";
+import { UMUR_TAUTAN_MENIT } from "@/lib/layanan/masuk";
 import type { SaringTanya } from "@/lib/layanan/tanya/formulir";
 import type { Jawaban } from "@/lib/layanan/tanya/jawaban";
 import { teksKapasitas } from "@/lib/periksa/kapasitas";
 import { jamJakarta, tanggalJakarta } from "@/lib/periksa/tanggal";
+import { baris, bernomor, bersih, judulPesan, miring, susunBlok, tebal } from "./format-wa";
 
 export const TEKS_TANYA_KOSONG = "Belum ada pesanan yang cocok.";
-export const TEKS_TAGIHAN_BERIKUT = "Teks tagihan di pesan berikut, siap diteruskan.";
+export const TEKS_TAGIHAN_BERIKUT = "Pesan berikut siap diteruskan ke pelanggan. Tekan lama, lalu Teruskan.";
 export const TEKS_TAGIHAN_PANJANG = "Teks tagihan terlalu panjang untuk chat. Salin dari halaman pesanan.";
 export const TEKS_BUKAN_LABA = "CATHETEN mencatat penjualan, bukan laba, karena biaya bahan belum dicatat.";
 export const TEKS_PESANAN_BATAL = "Pesanan yang dibatalkan tidak dirinci lewat chat. Lihat tab Semua di halaman Pesanan.";
-export const teksUbahDiWeb = (tautan: string) => `Belum bisa diubah lewat chat. Ubah di web: ${tautan}`;
-export const teksGagalJawab = (tautan: string) => `Maaf, belum bisa dijawab sekarang. Buka dasbor: ${tautan}`;
+export const teksUbahDiWeb = (tautan: string) =>
+  susunBlok(baris(judulPesan("TIDAK DIPROSES", "Ubah di web"), "Belum bisa diubah lewat chat."), `Ubah di web: ${tautan}`);
+export const teksGagalJawab = (tautan: string) =>
+  susunBlok(baris(judulPesan("TIDAK DIPROSES", "Belum bisa dijawab"), "Maaf, belum bisa dijawab sekarang."), `Buka dasbor: ${tautan}`);
+/** Balasan perintah WEB: tautan masuk, berlaku sebentar. */
+export const teksTautanMasuk = (tautan: string) =>
+  baris(judulPesan("MASUK DASBOR"), tautan, miring(`Tautan berlaku ${UMUR_TAUTAN_MENIT} menit.`));
 
 const BATAS_JAWABAN = 1024;
 const MAKS_DETAIL = 5;
 const MAKS_BARIS = 150;
-const LABEL_BAYAR: Record<PesananRingkas["statusBayar"], string> = { belum_bayar: "Belum bayar", dp: "DP", lunas: "Lunas" };
+const LABEL_BAYAR: Record<PesananRingkas["statusBayar"], string> = { belum_bayar: "belum bayar", dp: "DP", lunas: "lunas" };
 const LABEL_SARING_BAYAR = { belum_bayar: "belum bayar", dp: "DP", lunas: "lunas", belum_lunas: "belum lunas" } as const;
 const LABEL_DRAF: Record<JenisDraf, string> = {
   pesanan_baru: "Pesanan baru", ubah: "Ubah pesanan", batal: "Batalkan pesanan", info_bayar: "Pembayaran",
   ubah_pelanggan: "Perubahan pelanggan", ubah_menu: "Perubahan menu", selesai: "Tandai selesai",
 };
 
-const potong = (teks: string, batas: number) => (teks.length > batas ? `${teks.slice(0, batas - 3)}...` : teks);
+/** Memotong di batas baris supaya tanda format tidak menggantung. */
+function potong(teks: string, batas: number) {
+  if (teks.length <= batas) return teks;
+  const sisa = teks.slice(0, batas - 2);
+  const akhir = sisa.lastIndexOf("\n");
+  return `${(akhir > 0 ? sisa.slice(0, akhir) : sisa).trimEnd()}\n…`;
+}
+const potongBaris = (teks: string, batas: number) => (teks.length > batas ? `${teks.slice(0, batas - 1).trimEnd()}…` : teks);
 
 /** "Des 2026", diturunkan dari format K6. */
 const bulanTahun = (bulan: string) => `${formatTanggal(`${bulan}-01`).split(" ").at(-1)} ${bulan.slice(0, 4)}`;
@@ -40,69 +55,79 @@ function teksRentang(dari: string | null, sampai: string | null): string | null 
 /** Baris pertama mengulang isi pencarian agar pemilik bisa memeriksa tafsiran AI. */
 function barisDicari({ nama, dari, sampai, statusBayar, menu }: SaringTanya): string[] {
   const bagian = [
-    nama, teksRentang(dari, sampai), statusBayar && LABEL_SARING_BAYAR[statusBayar], menu && `pesanan berisi ${menu}`,
+    nama && bersih(nama), teksRentang(dari, sampai), statusBayar && LABEL_SARING_BAYAR[statusBayar], menu && `pesanan berisi ${bersih(menu)}`,
   ].filter(Boolean);
-  return bagian.length ? [`Dicari: ${bagian.join("; ")}.`] : [];
+  return bagian.length ? [miring(`Dicari: ${bagian.join("; ")}.`)] : [];
 }
 
-const teksItem = (item: PesananRingkas["item"], pemisah: string) => item.map((i) => `${i.namaMenu}${pemisah}${i.jumlah}`);
+const teksItem = (item: PesananRingkas["item"], pemisah: string) => item.map((i) => `${bersih(i.namaMenu)}${pemisah}${i.jumlah}`);
+const itemBox = (item: PesananRingkas["item"]) => item.map((i) => `${bersih(i.namaMenu)} × ${tebal(`${i.jumlah} box`)}`);
 
 function bayarRingkas(p: PesananRingkas): string {
   if (p.statusBayar === "lunas") return "lunas";
-  return `${p.statusBayar === "dp" ? "DP, sisa" : "belum bayar"} ${formatUang(p.sisa)}`;
+  return `${p.statusBayar === "dp" ? "DP, sisa" : "belum bayar"} ${tebal(formatUang(p.sisa))}`;
 }
 
 function barisPesanan(p: PesananRingkas): string {
-  const jam = p.jamKirim ? ` ${formatJam(p.jamKirim)}` : "";
-  return `- ${formatTanggal(p.tanggalKirim)}${jam} ${p.namaTampil}: ${teksItem(p.item, " ").join(", ")}; ${bayarRingkas(p)}`;
+  const jam = p.jamKirim ? ` · ${formatJam(p.jamKirim)}` : "";
+  return `${formatTanggal(p.tanggalKirim)}${jam} · ${tebal(p.namaTampil)} · ${teksItem(p.item, " ").join(", ")} · ${bayarRingkas(p)}`;
 }
 
-const barisTotalSisa = (sisa: number, banyak: number) => `Total belum dibayar: ${formatUang(sisa)} dari ${banyak} pesanan`;
+const barisTotalSisa = (sisa: number, banyak: number) => `Total belum dibayar ${tebal(formatUang(sisa))} dari ${banyak} pesanan`;
 
 type Susunan = {
-  kepala?: string[];
+  judul: string;
+  /** Angka utama dan keterangan di bawah judul. */
+  utama?: string[];
   /** Paling banyak lima yang ditampilkan. */
   detail?: string[];
+  /** Detail diberi nomor. */
+  urut?: boolean;
   /** Jumlah semua hasil, untuk "dan N lainnya". */
   total?: number;
   /** Tidak pernah terpotong, misalnya baris total. */
   ekor?: string[];
+  /** Baris miring: yang perlu dilakukan pemilik. */
+  tindakan?: string;
   tombol: string;
 };
 
-/** Bila kepanjangan, hanya kepala dan detail yang dipotong; ekor dan tautan tetap utuh. */
-function susun({ kepala = [], detail = [], total = detail.length, ekor = [], tombol }: Susunan, tautan: string): string {
-  const tampil = detail.slice(0, MAKS_DETAIL).map((baris) => potong(baris, MAKS_BARIS));
-  const lainnya = total > tampil.length && tampil.length ? [`dan ${total - tampil.length} lainnya.`] : [];
-  const penutup = [...lainnya, ...ekor, `${tombol}: ${tautan}`].join("\n");
-  const isi = [...kepala, ...tampil].join("\n");
-  return isi ? `${potong(isi, BATAS_JAWABAN - penutup.length - 1)}\n${penutup}` : penutup;
+/** Bila kepanjangan, hanya judul, angka utama, dan detail yang dipotong; ekor dan tautan tetap utuh. */
+function susun({ judul, utama = [], detail = [], urut = false, total = detail.length, ekor = [], tindakan, tombol }: Susunan, tautan: string): string {
+  const tampil = detail.slice(0, MAKS_DETAIL).map((satu) => potongBaris(satu, MAKS_BARIS));
+  const lainnya = total > tampil.length && tampil.length ? `dan ${total - tampil.length} lainnya` : null;
+  const penutup = susunBlok(ekor.length ? ekor.join("\n") : null, tindakan && miring(tindakan), `${tombol}: ${tautan}`);
+  const isi = susunBlok(baris(judul, ...utama), tampil.length ? baris(urut ? bernomor(tampil) : tampil.join("\n"), lainnya) : null);
+  return `${potong(isi, BATAS_JAWABAN - penutup.length - 2)}\n\n${penutup}`;
 }
+
+const JUDUL_SUBJEK = { pesanan: "PESANAN", pelanggan: "PELANGGAN", menu: "MENU" } as const;
 
 function jawabanPesanan(j: Extract<Jawaban, { jenis: "pesanan" }>, tautan: string): string {
   const dicari = barisDicari(j.saring);
   const [p] = j.pesanan;
   if (j.total === 1 && p) {
-    const cara = p.cara === "diambil" ? ", diambil" : p.cara === "diantar" ? ", diantar" : "";
+    const cara = p.cara === "diambil" ? " · diambil" : p.cara === "diantar" ? " · diantar" : "";
     return susun({
-      kepala: [
+      judul: judulPesan("PESANAN", p.namaTampil),
+      utama: [
         ...dicari,
-        p.namaTampil,
-        `${formatTanggal(p.tanggalKirim)}, jam ${p.jamKirim ? formatJam(p.jamKirim) : "?"}${cara}`,
-        ...teksItem(p.item, " x "),
+        `${tebal(formatTanggal(p.tanggalKirim))}, jam ${p.jamKirim ? tebal(formatJam(p.jamKirim)) : "?"}${cara}`,
+        ...itemBox(p.item),
       ],
       ekor: [
-        `Total: ${formatUang(p.total)}`,
-        `Dibayar: ${formatUang(p.dibayar)}`,
-        `Sisa: ${formatUang(p.sisa)}`,
-        `Status: ${LABEL_BAYAR[p.statusBayar]}`,
+        `Total ${tebal(formatUang(p.total))}`,
+        `Dibayar ${formatUang(p.dibayar)}`,
+        `Sisa ${tebal(formatUang(p.sisa))} · ${LABEL_BAYAR[p.statusBayar]}`,
       ],
       tombol: "Buka pesanan",
     }, tautan);
   }
   return susun({
-    kepala: [...dicari, j.total ? `${j.total} pesanan cocok:` : TEKS_TANYA_KOSONG],
+    judul: judulPesan("PESANAN"),
+    utama: [...dicari, j.total ? `${tebal(`${j.total} pesanan`)} cocok` : TEKS_TANYA_KOSONG],
     detail: j.pesanan.map(barisPesanan),
+    urut: true,
     total: j.total,
     ekor: j.totalSisa === null ? [] : [barisTotalSisa(j.totalSisa, j.total)],
     tombol: "Lihat daftar pesanan",
@@ -110,38 +135,39 @@ function jawabanPesanan(j: Extract<Jawaban, { jenis: "pesanan" }>, tautan: strin
 }
 
 function barisDraf(draf: Draf): string {
-  if (draf.data.perubahanUsaha) return `- ${LABEL_DRAF[draf.jenis]}: ${draf.data.perubahanUsaha.nama}`;
+  if (draf.data.perubahanUsaha) return `${LABEL_DRAF[draf.jenis]} · ${tebal(draf.data.perubahanUsaha.nama)}`;
   const namaGagal = draf.pemeriksaan.some((p) => p.kolom === "pelanggan.nama" && !p.lulus);
   const nama = namaGagal ? "nama belum jelas" : draf.data.pelanggan.nama ?? draf.sasaran?.namaTampil ?? "tanpa nama";
   const item = draf.data.item.length
     ? draf.data.item.map((i) => {
       const selisih = i.selisih ? `${i.selisih > 0 ? "+" : ""}${i.selisih}` : "?";
-      return `${i.menu ?? i.teks ?? "menu ?"} ${i.jumlah ?? selisih}`;
+      return `${bersih(i.menu ?? i.teks ?? "menu ?")} ${i.jumlah ?? selisih}`;
     })
     : teksItem(draf.sasaran?.item ?? [], " ");
   const tanggal = draf.data.kirim.tanggal ?? draf.sasaran?.tanggalKirim;
-  return `- ${LABEL_DRAF[draf.jenis]}: ${[nama, item.join(", "), tanggal && formatTanggal(tanggal)].filter(Boolean).join("; ")}`;
+  return [`${LABEL_DRAF[draf.jenis]} · ${tebal(nama)}`, item.join(", "), tanggal && formatTanggal(tanggal)].filter(Boolean).join(" · ");
 }
 
 function jawabanPenjualan(j: Extract<Jawaban, { jenis: "penjualan" }>, tautan: string): string {
   const { data, topik } = j;
   const bulan = bulanTahun(j.bulan);
   const milik = j.nama ? `${j.nama}, ${bulan}` : bulan;
-  const laba = topik === "laba" ? [TEKS_BUKAN_LABA] : [];
+  const laba = topik === "laba" ? [miring(TEKS_BUKAN_LABA)] : [];
   const catatan = [
     ...(j.rentang === "lintas" ? [`Penjualan dihitung per bulan. Yang ditampilkan hanya ${bulan}, bulan tanggal akhir.`] : []),
     ...(j.rentang === "sebagian" ? ["Angka Penjualan dihitung per bulan penuh, menurut tanggal kirim."] : []),
     ...(j.menu ? ["Penjualan belum bisa disaring per menu. Angka ini untuk semua menu."] : []),
-  ];
+  ].map((teks) => miring(teks));
   const tombol = "Lihat Penjualan";
   if (!data.jumlahPesanan) {
-    const kosong = j.nama ? `Belum ada penjualan ${bulan} dari ${j.nama}.` : `Belum ada penjualan ${bulan}.`;
-    return susun({ kepala: [...laba, kosong], ekor: catatan, tombol }, tautan);
+    const kosong = j.nama ? `Belum ada penjualan ${bulan} dari ${bersih(j.nama)}.` : `Belum ada penjualan ${bulan}.`;
+    return susun({ judul: judulPesan("PENJUALAN", milik), utama: [...laba, kosong], ekor: catatan, tombol }, tautan);
   }
   if (topik === "menu_terlaris") {
     return susun({
-      kepala: [`Menu terlaris ${milik}:`],
-      detail: data.menuTerlaris.map((m) => `- ${m.namaMenu}: ${m.jumlah} box, ${formatUang(m.nilai)}`),
+      judul: judulPesan("MENU TERLARIS", milik),
+      detail: data.menuTerlaris.map((m) => `${bersih(m.namaMenu)} · ${tebal(`${m.jumlah} box`)} · ${formatUang(m.nilai)}`),
+      urut: true,
       ekor: catatan,
       tombol,
     }, tautan);
@@ -149,19 +175,21 @@ function jawabanPenjualan(j: Extract<Jawaban, { jenis: "penjualan" }>, tautan: s
   if (topik === "pelanggan_terbesar") {
     const teratas = data.pelangganTerbesar.slice(0, MAKS_DETAIL);
     return susun({
-      kepala: [`Pelanggan terbesar ${milik}:`],
-      detail: teratas.map((p) => `- ${p.nama}: ${formatUang(p.nilai)}, ${p.pesanan} pesanan`),
+      judul: judulPesan("PELANGGAN TERBESAR", milik),
+      detail: teratas.map((p) => `${tebal(p.nama)} · ${tebal(formatUang(p.nilai))} · ${p.pesanan} pesanan`),
+      urut: true,
       ekor: catatan,
       tombol,
     }, tautan);
   }
   return susun({
-    kepala: [
+    judul: judulPesan("PENJUALAN", milik),
+    utama: [
       ...laba,
-      `Penjualan ${milik}: ${formatUang(data.penjualan)}`,
-      `${data.jumlahPesanan} pesanan, ${data.jumlahBox} box`,
-      `Uang masuk: ${formatUang(data.uangMasuk)}`,
-      `Belum dibayar: ${formatUang(data.belumDibayar)}`,
+      `Penjualan ${tebal(formatUang(data.penjualan))}`,
+      `${data.jumlahPesanan} pesanan · ${data.jumlahBox} box`,
+      `\nSudah masuk ${tebal(formatUang(data.uangMasuk))}`,
+      `Belum dibayar ${tebal(formatUang(data.belumDibayar))}`,
     ],
     ekor: catatan,
     tombol,
@@ -170,30 +198,31 @@ function jawabanPenjualan(j: Extract<Jawaban, { jenis: "penjualan" }>, tautan: s
 
 function jawabanPelanggan(j: Extract<Jawaban, { jenis: "pelanggan" }>, tautan: string): string {
   const p = j.pelanggan;
-  const alamat = p.alamat ? `Alamat: ${p.alamat}` : "Alamat belum tercatat.";
+  const alamat = p.alamat ? `Alamat: ${bersih(p.alamat)}` : "Alamat belum tercatat.";
   const pesanan = p.pesanan
-    ? [`Sudah pesan ${p.pesanan} kali, total ${formatUang(p.nilai)}.`, `Belum dibayar: ${formatUang(p.belumLunas)}`]
+    ? [`Sudah pesan ${tebal(`${p.pesanan} kali`)}, total ${tebal(formatUang(p.nilai))}.`, `Belum dibayar ${tebal(formatUang(p.belumLunas))}`]
     : ["Belum ada pesanan tercatat."];
-  const telepon = p.telepon ? [`Telepon: ${p.telepon}`] : [];
-  const kepala = j.topik === "alamat" ? [p.nama, alamat, ...telepon] : [p.nama, ...pesanan, alamat, ...telepon];
+  const telepon = p.telepon ? [`Telepon: ${bersih(p.telepon)}`] : [];
+  const utama = j.topik === "alamat" ? [alamat, ...telepon] : [...pesanan, alamat, ...telepon];
   const ekor = j.sepanjangWaktu && j.topik !== "alamat"
-    ? ["Angka pelanggan dihitung dari semua waktu, bukan hanya tanggal yang disebut."]
+    ? [miring("Angka pelanggan dihitung dari semua waktu, bukan hanya tanggal yang disebut.")]
     : [];
-  return susun({ kepala, ekor, tombol: "Lihat Pelanggan" }, tautan);
+  return susun({ judul: judulPesan("PELANGGAN", p.nama), utama, ekor, tombol: "Lihat Pelanggan" }, tautan);
 }
 
 function jawabanMenu(j: Extract<Jawaban, { jenis: "menu" }>, tautan: string): string {
   const tombol = "Lihat Menu";
   const harga = (m: (typeof j.menu)[number]) =>
-    `${m.nama}: ${formatUang(m.harga)} per ${m.satuan}${m.aktif ? "" : " (tidak aktif)"}`;
-  if (!j.menu.length) return susun({ kepala: ["Belum ada menu aktif. Isi lewat halaman Menu."], tombol }, tautan);
+    `${tebal(formatUang(m.harga))} per ${bersih(m.satuan)}${m.aktif ? "" : " (tidak aktif)"}`;
+  if (!j.menu.length) return susun({ judul: judulPesan("MENU"), utama: ["Belum ada menu aktif. Isi lewat halaman Menu."], tombol }, tautan);
   if (j.diminta && j.menu.length === 1) {
     const [satu] = j.menu;
-    return susun({ kepala: [harga(satu), ...(satu.isi ? [`Isi: ${satu.isi}`] : [])], tombol }, tautan);
+    return susun({ judul: judulPesan("HARGA", satu.nama), utama: [harga(satu), ...(satu.isi ? [`Isi: ${bersih(satu.isi)}`] : [])], tombol }, tautan);
   }
   return susun({
-    kepala: [j.diminta ? `Menu yang cocok dengan "${j.diminta}":` : `${j.menu.length} menu aktif:`],
-    detail: j.menu.map((m) => `- ${harga(m)}`),
+    judul: judulPesan("MENU", j.diminta ? `cocok dengan "${bersih(j.diminta)}"` : undefined),
+    utama: j.diminta ? [] : [`${tebal(`${j.menu.length} menu`)} aktif`],
+    detail: j.menu.map((m) => `${bersih(m.nama)} · ${harga(m)}`),
     tombol,
   }, tautan);
 }
@@ -202,43 +231,54 @@ function jawabanMenu(j: Extract<Jawaban, { jenis: "menu" }>, tautan: string): st
 function pesanUtama(j: Jawaban, tautan: string, teruskan: number): string {
   switch (j.jenis) {
     case "tidak_ada": {
-      const sebutan = j.subjek === "menu" ? `menu bernama ${j.nama}` : `${j.subjek} atas nama ${j.nama}`;
-      const saran = j.saran.length ? [`Maksudnya ${j.saran.join(" atau ")}? Tanyakan lagi dengan nama itu.`] : [];
+      const sebutan = j.subjek === "menu" ? `menu bernama ${bersih(j.nama)}` : `${j.subjek} atas nama ${bersih(j.nama)}`;
       const tombol = j.tujuan === "/cek" ? "Lihat Perlu dicek"
         : j.subjek === "menu" ? "Lihat Menu" : j.subjek === "pelanggan" ? "Lihat Pelanggan" : "Lihat daftar pesanan";
-      const kepala = j.tujuan === "/cek" ? `Tidak ada yang perlu dicek atas nama ${j.nama}.` : `Tidak ada ${sebutan}.`;
-      return susun({ kepala: [kepala, ...saran], tombol }, tautan);
+      const kepala = j.tujuan === "/cek" ? `Tidak ada yang perlu dicek atas nama ${bersih(j.nama)}.` : `Tidak ada ${sebutan}.`;
+      return susun({
+        judul: judulPesan(j.tujuan === "/cek" ? "PERLU DICEK" : JUDUL_SUBJEK[j.subjek], j.nama),
+        utama: [kepala, ...(j.saran.length ? [`Maksudnya ${j.saran.map(tebal).join(" atau ")}?`] : [])],
+        tindakan: j.saran.length ? "Tanyakan lagi dengan nama itu." : undefined,
+        tombol,
+      }, tautan);
     }
     case "pilih":
       return susun({
-        kepala: [`Ada ${j.pilihan.length} ${j.subjek} yang cocok dengan "${j.nama}":`],
-        detail: j.pilihan.map((satu) => `- ${satu}`),
-        ekor: [j.senama
-          ? "Namanya sama. Buka halaman Pelanggan untuk melihat masing-masing."
-          : "Tanyakan lagi dengan nama lengkapnya."],
+        judul: judulPesan(JUDUL_SUBJEK[j.subjek], j.nama),
+        utama: [`Ada ${tebal(`${j.pilihan.length} ${j.subjek}`)} yang cocok:`],
+        detail: j.pilihan.map((satu) => bersih(satu)),
+        urut: true,
+        ekor: j.senama ? ["Namanya sama. Buka halaman Pelanggan untuk melihat masing-masing."] : [],
+        tindakan: j.senama ? undefined : "Tanyakan lagi dengan nama lengkapnya.",
         tombol: j.subjek === "menu" ? "Lihat Menu" : "Lihat Pelanggan",
       }, tautan);
     case "pesanan":
       return jawabanPesanan(j, tautan);
     case "belum_bayar":
       return susun({
-        kepala: [
+        judul: judulPesan("BELUM DIBAYAR"),
+        utama: [
           // Saringan tanggal, menu, atau "belum bayar sama sekali" diulang agar total tidak disalahartikan.
           ...(j.saring.dari || j.saring.sampai || j.saring.menu || j.saring.statusBayar === "belum_bayar"
             ? barisDicari(j.saring)
             : []),
-          j.total ? "Belum dibayar:" : "Tidak ada pesanan yang belum dibayar.",
+          j.total ? `${tebal(formatUang(j.totalSisa))} dari ${j.total} pesanan` : "Tidak ada pesanan yang belum dibayar.",
         ],
-        detail: j.pesanan.map((p) => `- ${formatTanggal(p.tanggalKirim)} ${p.namaTampil}: ${bayarRingkas(p)}`),
+        detail: j.pesanan.map((p) => `${tebal(p.namaTampil)} · ${formatTanggal(p.tanggalKirim)} · ${
+          p.statusBayar === "dp" ? "DP, sisa " : ""}${tebal(formatUang(p.sisa))}`),
+        urut: true,
         total: j.total,
-        ekor: [barisTotalSisa(j.totalSisa, j.total)],
-        tombol: "Lihat daftar pesanan",
+        tombol: "Daftar lengkap",
       }, tautan);
     case "tagihan": {
       const rentang = teksRentang(j.dari, j.sampai);
-      const judul = [j.nama, rentang && `kirim ${rentang}`, j.menu && `berisi ${j.menu}`].filter(Boolean).join(", ");
+      const keterangan = [rentang && `Kirim ${rentang}`, j.menu && `Berisi ${bersih(j.menu)}`].filter(Boolean).join(" · ");
       if (!j.total) {
-        return susun({ kepala: [`Tidak ada sisa pembayaran untuk ${judul}.`], tombol: "Lihat daftar pesanan" }, tautan);
+        return susun({
+          judul: judulPesan("TAGIHAN", j.nama),
+          utama: [...(keterangan ? [keterangan] : []), "Tidak ada sisa pembayaran."],
+          tombol: "Lihat daftar pesanan",
+        }, tautan);
       }
       // Teks yang tidak ikut selalu disebut; tidak ada tagihan yang hilang diam-diam.
       const penanda = !teruskan
@@ -246,52 +286,63 @@ function pesanUtama(j: Jawaban, tautan: string, teruskan: number): string {
         : teruskan < j.total
           ? `Teks tagihan di pesan berikut hanya untuk ${teruskan} dari ${j.total} pesanan. Sisanya salin dari halaman pesanan.`
           : TEKS_TAGIHAN_BERIKUT;
+      const [satu] = j.pesanan;
       return susun({
-        kepala: [`Tagihan ${judul}:`],
-        detail: j.pesanan.map((p) =>
-          `- ${formatTanggal(p.tanggalKirim)}: ${teksItem(p.item, " ").join(", ")}; total ${formatUang(p.total)}, ${bayarRingkas(p)}`),
+        judul: judulPesan("TAGIHAN", j.nama),
+        utama: [
+          ...(keterangan ? [keterangan] : []),
+          j.total === 1 && satu ? `Sisa ${tebal(formatUang(j.totalSisa))} dari ${formatUang(satu.total)}` : barisTotalSisa(j.totalSisa, j.total),
+        ],
+        detail: j.total === 1 ? [] : j.pesanan.map((p) =>
+          `${formatTanggal(p.tanggalKirim)} · ${teksItem(p.item, " ").join(", ")} · total ${formatUang(p.total)} · ${bayarRingkas(p)}`),
+        urut: true,
         total: j.total,
-        ekor: [barisTotalSisa(j.totalSisa, j.total), penanda],
+        tindakan: penanda,
         tombol: j.total === 1 ? "Buka pesanan" : "Lihat daftar pesanan",
       }, tautan);
     }
     case "jadwal": {
       const tanggal = formatTanggal(j.tanggal);
-      const kepala = j.total
+      const judul = judulPesan("JADWAL", j.menu ? `${tanggal}, ${j.menu}` : tanggal);
+      const utama = j.total
         ? j.menu
-          ? `${tanggal}: ${j.total} pesanan berisi ${j.menu}, ${j.totalBox} box ${j.menu}`
-          : `${tanggal}: ${j.total} pesanan, ${teksKapasitas(j.totalBox, j.kapasitas, j.kapasitasSatuan) ?? `${j.totalBox} box`}`
-        : `Belum ada kiriman ${j.menu ? `${j.menu} ` : ""}${tanggal}.`;
+          ? `${tebal(`${j.total} pesanan`)} berisi ${bersih(j.menu)} · ${tebal(`${j.totalBox} box`)}`
+          : `${tebal(`${j.total} pesanan`)} · ${tebal(teksKapasitas(j.totalBox, j.kapasitas, j.kapasitasSatuan) ?? `${j.totalBox} box`)}`
+        : `Belum ada kiriman${j.menu ? ` ${bersih(j.menu)}` : ""} untuk tanggal ini.`;
       return susun({
-        kepala: [kepala],
+        judul,
+        utama: [utama],
         detail: j.pesanan.map((p) =>
-          `- ${p.jamKirim ? formatJam(p.jamKirim) : "jam ?"} ${p.namaTampil}, ${teksItem(p.item, " ").join(" + ")}, ${bayarRingkas(p)}`),
+          `${p.jamKirim ? formatJam(p.jamKirim) : "jam ?"} · ${tebal(p.namaTampil)} · ${teksItem(p.item, " ").join(" + ")} · ${bayarRingkas(p)}`),
         total: j.total,
         tombol: "Lihat jadwal",
       }, tautan);
     }
     case "daftar_masak": {
       const tanggal = formatTanggal(j.tanggal);
-      const menu = j.menu ? `, ${j.menu}` : "";
+      const judul = judulPesan("DAFTAR MASAK", j.menu ? `${tanggal}, ${j.menu}` : tanggal);
       return susun({
-        kepala: [j.daftar.length
-          ? `Daftar masak ${tanggal}${menu}: ${teksKapasitas(j.totalBox, j.kapasitas, j.kapasitasSatuan) ?? `${j.totalBox} box`}`
+        judul,
+        utama: [j.daftar.length
+          ? `Total ${tebal(teksKapasitas(j.totalBox, j.kapasitas, j.kapasitasSatuan) ?? `${j.totalBox} box`)}`
           : j.menu
-            ? `Belum ada ${j.menu} yang perlu dimasak ${tanggal}.`
-            : `Belum ada yang perlu dimasak ${tanggal}. Belum ada pesanan disetujui untuk tanggal itu.`],
-        detail: j.daftar.map((m) => `- ${m.namaMenu}: ${m.jumlah} box`),
-        ekor: j.perHari ? ["Daftar masak dihitung per hari. Sebut tanggalnya untuk hari lain."] : [],
+            ? `Belum ada ${bersih(j.menu)} yang perlu dimasak.`
+            : "Belum ada yang perlu dimasak. Belum ada pesanan disetujui untuk tanggal itu."],
+        detail: j.daftar.map((m) => `${bersih(m.namaMenu)} · ${tebal(`${m.jumlah} box`)}`),
+        ekor: j.perHari ? [miring("Daftar masak dihitung per hari. Sebut tanggalnya untuk hari lain.")] : [],
         tombol: "Lihat Hari ini",
       }, tautan);
     }
     case "uang_masuk": {
       const rentang = j.hariIni ? "hari ini" : teksRentang(j.dari, j.sampai);
       const kiriman = j.kiriman
-        ? [`Untuk kiriman ${rentang} (sama dengan halaman Hari ini): sudah masuk ${formatUang(j.kiriman.masuk)}, belum dibayar ${formatUang(j.kiriman.belum)}`]
+        ? [`Untuk kiriman ${rentang} (sama dengan halaman Hari ini): sudah masuk ${tebal(formatUang(j.kiriman.masuk))}, belum dibayar ${tebal(formatUang(j.kiriman.belum))}`]
         : [];
       return susun({
-        kepala: [...kiriman, `Diterima ${rentang} (menurut tanggal bayar): ${formatUang(j.jumlah)}`],
-        detail: j.pembayaran.map((p) => `- ${p.nama}: ${formatUang(p.jumlah)}`),
+        judul: judulPesan("UANG MASUK", rentang),
+        utama: [`Diterima ${tebal(formatUang(j.jumlah))} (menurut tanggal bayar)`, ...kiriman],
+        detail: j.pembayaran.map((p) => `${tebal(p.nama)} · ${formatUang(p.jumlah)}`),
+        urut: true,
         total: j.total,
         ekor: j.dariBatal ? [`Termasuk ${formatUang(j.dariBatal)} dari pesanan yang sudah dibatalkan.`] : [],
         tombol: j.tujuan === "/" ? "Lihat Hari ini" : "Lihat pesanan",
@@ -303,8 +354,10 @@ function pesanUtama(j: Jawaban, tautan: string, teruskan: number): string {
       return jawabanPelanggan(j, tautan);
     case "daftar_pelanggan":
       return susun({
-        kepala: [j.total ? `${j.total} pelanggan tercatat:` : "Belum ada pelanggan tercatat."],
-        detail: j.pelanggan.map((p) => `- ${p.nama}: ${p.pesanan} pesanan`),
+        judul: judulPesan("PELANGGAN"),
+        utama: [j.total ? `${tebal(`${j.total} pelanggan`)} tercatat` : "Belum ada pelanggan tercatat."],
+        detail: j.pelanggan.map((p) => `${tebal(p.nama)} · ${p.pesanan} pesanan`),
+        urut: true,
         total: j.total,
         tombol: "Lihat Pelanggan",
       }, tautan);
@@ -314,24 +367,25 @@ function pesanUtama(j: Jawaban, tautan: string, teruskan: number): string {
       const rentang = teksRentang(j.dari, j.sampai);
       const untuk = rentang ? ` untuk kirim ${rentang}` : "";
       return susun({
-        kepala: [j.draf.length ? `${j.draf.length} perlu dicek${untuk}:` : `Tidak ada yang perlu dicek${untuk}.`],
+        judul: judulPesan("PERLU DICEK"),
+        utama: [j.draf.length ? `${tebal(`${j.draf.length} kartu`)} menunggu${untuk}` : `Tidak ada yang perlu dicek${untuk}.`],
         detail: j.draf.map(barisDraf),
+        urut: true,
         ekor: j.tanpaTanggal ? [`Ada ${j.tanpaTanggal} lagi yang belum punya tanggal kirim.`] : [],
         tombol: "Lihat Perlu dicek",
       }, tautan);
     }
     case "riwayat":
       return susun({
-        kepala: [
-          ...(j.tanggalDiabaikan ? ["Riwayat belum bisa disaring menurut tanggal. Berikut yang terbaru."] : []),
-          !j.total
-            ? `Belum ada riwayat${j.nama ? ` pesanan ${j.nama}` : " perubahan"}.`
-            : j.nama ? `Riwayat pesanan ${j.nama}:` : "Perubahan terbaru:",
+        judul: judulPesan("RIWAYAT", j.nama),
+        utama: [
+          ...(j.tanggalDiabaikan ? [miring("Riwayat belum bisa disaring menurut tanggal. Berikut yang terbaru.")] : []),
+          !j.total ? `Belum ada riwayat${j.nama ? ` pesanan ${bersih(j.nama)}` : " perubahan"}.` : "Perubahan terbaru:",
         ],
         detail: j.riwayat.map((r) => {
           const waktu = new Date(r.waktu);
           const kirim = r.tanggalKirim ? ` (kirim ${formatTanggal(r.tanggalKirim)})` : "";
-          return `- ${formatTanggal(tanggalJakarta(waktu))} ${formatJam(jamJakarta(waktu))}${kirim}: ${r.keterangan}`;
+          return `${formatTanggal(tanggalJakarta(waktu))} ${formatJam(jamJakarta(waktu))}${kirim} · ${bersih(r.keterangan)}`;
         }),
         total: j.total,
         tombol: j.tujuan === "/" ? "Lihat Hari ini" : "Buka pesanan",
@@ -339,11 +393,12 @@ function pesanUtama(j: Jawaban, tautan: string, teruskan: number): string {
     case "ubah_di_web":
       return teksUbahDiWeb(tautan);
     case "pesanan_batal":
-      return susun({ kepala: [TEKS_PESANAN_BATAL], tombol: "Lihat daftar pesanan" }, tautan);
+      return susun({ judul: judulPesan("PESANAN", "Dibatalkan"), utama: [TEKS_PESANAN_BATAL], tombol: "Lihat daftar pesanan" }, tautan);
     case "excel": {
       const rentang = teksRentang(j.dari, j.sampai);
       return susun({
-        kepala: [
+        judul: judulPesan("UNDUH EXCEL"),
+        utama: [
           "Berkas Excel diunduh dari halaman Penjualan lewat tombol Unduh Excel.",
           ...(rentang ? [`Pilih tanggal: ${rentang}.`] : []),
         ],

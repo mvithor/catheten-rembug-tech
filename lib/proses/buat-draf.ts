@@ -6,8 +6,8 @@ import { ekstrak, type BerkasAI, type HasilEkstrak } from "@/lib/ai";
 import { getDb, kueriAkun } from "@/lib/db";
 import { jenisDrafUsaha } from "@/lib/kontrak";
 import {
-  ambilDrafMenunggu, ambilMenuDraf, ambilPelangganDraf, ambilPesanDraf, ambilSasaranDraf, ambilSasaranKartu, sumberMediaDraf,
-  teksPesanDraf,
+  ambilDrafMenunggu, ambilMenuDraf, ambilPelangganDraf, ambilPesanDraf, ambilSasaranDraf, ambilSasaranKartu, HARI_MUNDUR_SELESAI,
+  sumberMediaDraf, tanggalMundur, teksPesanDraf,
 } from "@/lib/layanan/konteks-draf";
 import { kapasitasUntuk } from "@/lib/layanan/kapasitas";
 import { pesanDiteruskan, rujukanMedia, suaraDitunda } from "@/lib/layanan/penanda-pesan";
@@ -18,9 +18,14 @@ import { pesanAngkaBelumDipakai } from "@/lib/periksa/batas";
 import { pulihkanIntentPesanan } from "@/lib/periksa/data-usaha";
 import { jawabanUntukDraf, menuKoreksiAmbigu } from "@/lib/periksa/gabung";
 import { menuUntukDraf } from "@/lib/periksa/perubahan";
-import { jawabTanggalKirim, masalahTanggalKirim, tanyaTanggalKirim } from "@/lib/periksa/tanggal";
+import { cariSasaranSelesai } from "@/lib/periksa/sasaran";
+import { jawabTanggalKirim, masalahTanggalKirim, tanggalJakarta, tanyaTanggalKirim } from "@/lib/periksa/tanggal";
 import { buatKlienWa, TEKS_BUKAN_PESANAN, TEKS_JUDUL_TANYA, teksKartu } from "@/lib/wa";
-import { TEKS_KARTU_TANPA_PERUBAHAN, TEKS_TANPA_PERUBAHAN, teksSasaranDraf } from "@/lib/wa/teks";
+import {
+  penjelasanSasaran, penjelasanSudahSelesai, penjelasanTanpaPerubahan, TEKS_KARTU_TANPA_PERUBAHAN,
+} from "@/lib/wa/teks";
+import { judulPesan, miring, susunBlok } from "@/lib/wa/format-wa";
+import { tidakDiproses } from "@/lib/wa/teks-hasil";
 import { kenaliKataAksi, type KataAksi } from "./kata-aksi";
 import { jawabTanya } from "./jawab-tanya";
 import { ambilDrafLama, teksKartuLama } from "./balasan-draf";
@@ -43,6 +48,16 @@ function jawabanTanggalDraf(draf: DrafJawabanTanggal | null | undefined, teks: s
     kirim: { tanggal, frasa_tanggal: teks, bukti: teks, jam: null, bagian_hari: null, cara: null, alamat: null },
     bayar: { status: null, nominal: null, bukti: null }, ragu: [], pertanyaan: [],
   };
+}
+
+/** Pesanan selesai (14 hari terakhir) yang cocok dengan nama dan tanggal pesan ubah atau batal. Hanya bila tepat satu. */
+async function cariPesananSelesai(kueri: Kueri, data: EkstraksiV1, teks: string | null | undefined, sekarang: Date, transaction?: Transaction) {
+  if (!data.pelanggan.nama) return null;
+  const selesai = await ambilSasaranDraf(kueri, sekarang, transaction, {
+    status: ["selesai"], dari: tanggalMundur(tanggalJakarta(sekarang), HARI_MUNDUR_SELESAI),
+  });
+  const calon = cariSasaranSelesai({ ekstraksi: data, teks, selesai, sekarang });
+  return calon.length === 1 ? calon[0] : null;
 }
 
 function catatanAi(hasil: HasilEkstrak, draftId: string | null) {
@@ -317,7 +332,9 @@ async function buatDraf(
       return;
     }
     if (kartu.jenis === "menu") {
-      await balasTeks(kelompok, "Koreksi untuk menu yang mana? Kirim nama menu dan perubahan jumlahnya.", "menu-koreksi");
+      await balasTeks(kelompok, susunBlok(
+        judulPesan("PERLU JAWABAN", "Menu"), "Koreksi untuk menu yang mana?", miring("Kirim nama menu dan perubahan jumlahnya."),
+      ), "menu-koreksi");
       return;
     }
   }
@@ -354,7 +371,7 @@ async function buatDraf(
     const cek = await siapkanDrafDataUsaha(kueri, hasil.data, teks, sumberMediaDraf(pesan));
     if ("pesan" in cek) {
       await kueri.panggilanAi.create(catatanAi(hasil, null));
-      await balasTeks(kelompok, cek.pesan, "hasil-periksa");
+      await balasTeks(kelompok, tidakDiproses("Perubahan data", cek.pesan), "hasil-periksa");
       return;
     }
     const kartu = await simpanKartu(kueri, pesan, hasil, { ...cek, jenis: hasil.data.intent }, media[0]?.id, sekarang, kelompok);
@@ -379,10 +396,15 @@ async function buatDraf(
     const { data, pemeriksaan, pertanyaan, orderId } = cek;
     const jenis = data.intent;
     if (jenis === "bukan_pesanan" || jenis === "tanya_pesanan") return;
-    const penjelasan = cek.tanpaPerubahan ? TEKS_TANPA_PERUBAHAN : teksSasaranDraf(cek);
+    let penjelasan = cek.tanpaPerubahan ? penjelasanTanpaPerubahan : penjelasanSasaran(cek);
+    if (penjelasan && "kode" in penjelasan && penjelasan.kode === "tidak_ada" && (jenis === "ubah" || jenis === "batal")) {
+      // Pesanan yang cocok bisa sudah selesai: dijawab apa adanya, bukan "tidak ada".
+      const selesai = await cariPesananSelesai(kueri, cek.data, teks, sekarang, transaction);
+      if (selesai) penjelasan = penjelasanSudahSelesai(selesai);
+    }
     if (penjelasan && (kelompok || (!orderId && !cek.pilihanSasaran.length && jenis !== "pesanan_baru"))) {
       await kueri.panggilanAi.create(catatanAi(hasil, null), { transaction });
-      return { status: "tanpa_sasaran", pesan: penjelasan } as const;
+      return { status: "tanpa_sasaran", pesan: kelompok ? penjelasan.wa : penjelasan.web } as const;
     }
     const kartu = await simpanKartu(
       kueri, pesan, hasil, { jenis, data, pemeriksaan, pertanyaan, orderId }, media[0]?.id, sekarang, kelompok, transaction,

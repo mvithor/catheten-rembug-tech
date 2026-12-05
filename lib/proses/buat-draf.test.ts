@@ -1,3 +1,4 @@
+import { TEKS_JUDUL_TANYA } from "@/lib/wa/teks";
 import { Op } from "sequelize";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ekstraksi, item, kirim, MENU, pesanan, SEKARANG } from "@/lib/periksa/contoh";
@@ -85,7 +86,7 @@ describe("buat draf WhatsApp", () => {
     expect(kueri.pembayaran.findAll).toHaveBeenCalledTimes(1);
     expect(kueri.draf.create).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ jenis: "ubah", orderId: "sasaran",
       data: expect.objectContaining({ bayar: expect.objectContaining({ nominal: 500000, kumulatif: true }) }) }), { transaction });
-    expect(kirimKartu).toHaveBeenCalledExactlyOnceWith(milikUji.nomorWa, expect.stringContaining("Paket A: 20 → 25"), "draf-1", "kartu:p0");
+    expect(kirimKartu).toHaveBeenCalledExactlyOnceWith(milikUji.nomorWa, expect.stringContaining("Paket A: ~20~ → *25 box*"), "draf-1", "kartu:p0");
     expect(kirimKartu.mock.calls[0][1]).toContain("DP sudah tercatat.");
   });
 
@@ -102,7 +103,8 @@ describe("buat draf WhatsApp", () => {
       await buatDrafDariWhatsApp({ ...milikUji, pesan: [{ ...milikUji.pesan[0], id: intent, isi: `${intent} Pak Zulkifli` }] }, SEKARANG);
     }
     expect(kirimTeks.mock.calls.map(([, pesan]) => pesan)).toEqual([
-      "Tidak ada yang berubah pada pesanan.", ...Array(3).fill("Tidak ada pesanan aktif atas nama Pak Zulkifli."),
+      "*TIDAK ADA YANG BERUBAH*\nTidak ada yang berubah pada pesanan.",
+      ...Array(3).fill("*TIDAK DIPROSES · Pesanan tidak ditemukan*\nTidak ada pesanan aktif atas nama *Pak Zulkifli*."),
     ]);
     expect(kueri.draf.create).not.toHaveBeenCalled();
     expect(kirimKartu).not.toHaveBeenCalled();
@@ -158,7 +160,7 @@ describe("buat draf WhatsApp", () => {
     expect(kueri.draf.update).not.toHaveBeenCalled();
     expect(kirimKartu).not.toHaveBeenCalled();
     expect(kirimTeks).toHaveBeenCalledExactlyOnceWith(milikUji.nomorWa,
-      expect.stringContaining("Pesanan Bu Uji sudah tersimpan"), "koreksi-kartu-lama:p0");
+      expect.stringContaining("*SUDAH TERSIMPAN · Pesanan Bu Uji*"), "koreksi-kartu-lama:p0");
   });
 
   it("memeriksa bukti dari semua pesan, menautkan pesan, dan menyimpan ID kartu", async () => {
@@ -177,7 +179,7 @@ describe("buat draf WhatsApp", () => {
       draftId: "draf-1", berhasil: true, tokenMasuk: 10,
     }), { transaction });
     expect(kirimKartu).toHaveBeenCalledExactlyOnceWith(milikUji.nomorWa,
-      expect.stringContaining("Snack Box x 25"), "draf-1", expect.any(String));
+      expect.stringContaining("Snack Box × *25 box*"), "draf-1", expect.any(String));
     // Postgres menyimpan mikrodetik; syarat versi harus rentang satu milidetik, bukan kesamaan persis.
     expect(kueri.draf.update).toHaveBeenCalledExactlyOnceWith({ kartuWaId: "wamid.kartu" }, {
       where: {
@@ -217,10 +219,10 @@ describe("buat draf WhatsApp", () => {
     await balas("Bukan 150 box, jadinya 30 box", ekstraksi({ menjawab_draf: true,
       item: [item({ jumlah: 30, bukti: "jadinya 30 box" })] }));
     expect(pesanAngkaBelumDipakai(aktif.pemeriksaan)).toBeUndefined();
-    expect(kirimKartu.mock.lastCall?.[1]).toContain("Snack Box x 30");
+    expect(kirimKartu.mock.lastCall?.[1]).toContain("Snack Box × *30 box*");
     await balas("Revisi jadi 35 box", ekstraksi({ menjawab_draf: true, item: [item({ jumlah: 35, bukti: "35 box" })] }));
     expect(pesanAngkaBelumDipakai(aktif.pemeriksaan)).toBeUndefined();
-    expect(kirimKartu.mock.lastCall?.[1]).toContain("Snack Box x 35");
+    expect(kirimKartu.mock.lastCall?.[1]).toContain("Snack Box × *35 box*");
     expect(kueri.draf.create).toHaveBeenCalledOnce();
   });
 
@@ -309,7 +311,7 @@ describe("buat draf WhatsApp", () => {
       data: expect.objectContaining({ kirim: expect.objectContaining({ jam: "15:30", tanggal: "2026-12-08" }) }),
       kartuWaId: null,
     }), expect.objectContaining({ transaction }));
-    expect(kirimKartu).toHaveBeenCalledWith(milikUji.nomorWa, expect.stringContaining("jam 15.30"), aktif.id, "kartu:jawaban");
+    expect(kirimKartu).toHaveBeenCalledWith(milikUji.nomorWa, expect.stringContaining("jam *15.30*"), aktif.id, "kartu:jawaban");
   });
 
   it.each([
@@ -358,7 +360,7 @@ describe("buat draf WhatsApp", () => {
       teks: "", berkas: [{ data: dataAudio, mimeType: "audio/ogg; codecs=opus" }],
     }, expect.any(Object));
     expect(kueri.pesanMasuk.update).toHaveBeenCalledWith({ transkrip }, { where: { id: "p0" }, transaction });
-    expect(kirimKartu).toHaveBeenCalledWith(milikUji.nomorWa, expect.stringContaining("Snack Box x 25"), "draf-1", "kartu:p0");
+    expect(kirimKartu).toHaveBeenCalledWith(milikUji.nomorWa, expect.stringContaining("Snack Box × *25 box*"), "draf-1", "kartu:p0");
   });
 
   it("mengirim judul lalu teks tanya ke nomor pemilik setelah kartu draf baru", async () => {
@@ -366,9 +368,9 @@ describe("buat draf WhatsApp", () => {
     await buatDrafDariWhatsApp(milikUji, SEKARANG);
     expect(kirimKartu.mock.invocationCallOrder[0]).toBeLessThan(kirimTeks.mock.invocationCallOrder[0]);
     expect(kirimTeks.mock.calls).toEqual([
-      [milikUji.nomorWa, "Teruskan pesan berikut ke pelanggan:", "tanya-judul:p0"],
+      [milikUji.nomorWa, TEKS_JUDUL_TANYA, "tanya-judul:p0"],
       [milikUji.nomorWa, "Bu Uji, terima kasih pesanannya: Snack Box 25 box untuk Selasa, 8 Des.\n"
-        + "Boleh minta alamat lengkap pengirimannya dan jam berapa paling pas diantar? 🙏", "tanya:p0"],
+        + "Boleh minta alamat lengkap pengirimannya dan jam berapa paling pas diantar?", "tanya:p0"],
     ]);
   });
 
@@ -387,7 +389,7 @@ describe("buat draf WhatsApp", () => {
     await buatDrafDariWhatsApp(milikUji, SEKARANG);
     expect(kueri.draf.findAll).toHaveBeenCalledTimes(1);
     expect(kirimKartu).toHaveBeenCalledWith(milikUji.nomorWa,
-      expect.stringMatching(/^Mungkin ganda\. Mirip pesanan Bu Uji, Selasa, 8 Des, Snack Box 25 \(menunggu dicek\)\.\nPesanan baru/),
+      expect.stringContaining("*Cek dulu*\n• *Mungkin ganda*. Mirip pesanan Bu Uji, Selasa, 8 Des, Snack Box 25 (menunggu dicek)."),
       "draf-1", "kartu:p0");
   });
 
@@ -460,7 +462,7 @@ describe("buat draf WhatsApp", () => {
     await buatDrafDariWhatsApp({ ...milikUji, pesan: [{ ...awal, id: "jawaban", isi: "Minggu" }] }, SEKARANG, aktif.id);
     expect(aktif.orderId).toBe(lama.id);
     expect(aktif.data.kirim.tanggal).toBe("2026-12-06");
-    expect(kirimKartu.mock.lastCall?.[1]).toContain("Sabtu, 12 Des → Minggu, 6 Des");
+    expect(kirimKartu.mock.lastCall?.[1]).toContain("~Sabtu, 12 Des~ → *Minggu, 6 Des*");
     expect(ekstrak).toHaveBeenCalledOnce();
   });
 
@@ -516,7 +518,7 @@ describe("tanya ke bot", () => {
     expect(kirimKartu).not.toHaveBeenCalled();
     expect(kirimTeks).toHaveBeenCalledExactlyOnceWith(
       milikUji.nomorWa,
-      `Dicari: Bu Rina; Jumat, 4 Des.\n${TEKS_TANYA_KOSONG}\nLihat daftar pesanan: https://contoh.invalid/masuk?t=uji`,
+      `*PESANAN*\n_Dicari: Bu Rina; Jumat, 4 Des._\n${TEKS_TANYA_KOSONG}\n\nLihat daftar pesanan: https://contoh.invalid/masuk?t=uji`,
       "tanya-pesanan:p0",
     );
     expect(buatTautanMasuk).toHaveBeenCalledExactlyOnceWith("akun-a", { tujuan: "/pesanan" });
@@ -572,7 +574,7 @@ describe("tanya ke bot", () => {
     expect(buatTautanMasuk).toHaveBeenCalledExactlyOnceWith("akun-a");
     expect(kirimTeks).toHaveBeenCalledExactlyOnceWith(
       milikUji.nomorWa,
-      "Maaf, belum bisa dijawab sekarang. Buka dasbor: https://contoh.invalid/masuk?t=uji",
+      "*TIDAK DIPROSES · Belum bisa dijawab*\nMaaf, belum bisa dijawab sekarang.\n\nBuka dasbor: https://contoh.invalid/masuk?t=uji",
       "tanya-gagal:p0",
     );
   });
@@ -582,7 +584,7 @@ describe("tanya ke bot", () => {
     buatTautanMasuk.mockRejectedValue(new Error("database putus"));
     await buatDrafDariWhatsApp(percobaanTerakhir, SEKARANG).catch((galat) => penanganWhatsApp.gagal_terakhir!(percobaanTerakhir, galat));
     expect(kirimTeks).toHaveBeenCalledExactlyOnceWith(
-      milikUji.nomorWa, "Maaf, belum bisa dijawab sekarang. Buka dasbor: https://contoh.invalid", "tanya-gagal:p0",
+      milikUji.nomorWa, "*TIDAK DIPROSES · Belum bisa dijawab*\nMaaf, belum bisa dijawab sekarang.\n\nBuka dasbor: https://contoh.invalid", "tanya-gagal:p0",
     );
     vi.unstubAllEnvs();
   });
