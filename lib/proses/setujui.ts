@@ -3,6 +3,7 @@ import type { Draft, Order } from "@/db/models";
 import type { EkstraksiV1, JenisDraf } from "@/lib/kontrak";
 import { getDb, kueriAkun } from "@/lib/db";
 import { ambilMenuDraf, ambilPesanDraf, sumberDraf, teksPesanDraf } from "@/lib/layanan/konteks-draf";
+import { teksTotalKurang } from "@/lib/layanan/pesanan";
 import { hitungBayar } from "@/lib/layanan/pesanan-ringkas";
 import { cariMenu, samakan, saranJam, syaratSetujui, tanggalJakarta, terapkanPerubahan, totalItem, type MenuAktif } from "@/lib/periksa";
 
@@ -35,6 +36,7 @@ const KETERANGAN: Record<JenisDraf, string> = {
   info_bayar: "Pembayaran dicatat.",
 };
 
+const TEKS_ITEM_KOSONG = "Perubahan ini menghapus semua menu, jadi tidak disimpan. Bila pesanan batal, kirim pesan batal.";
 const belumLengkap = (pesan: string): HasilPutusan => ({ status: "belum_lengkap", pesan });
 
 /** Lunas berarti bayar penuh sebesar sisa; nominal diabaikan. */
@@ -136,6 +138,12 @@ async function ubahPesanan(konteks: Konteks, pesanan: Attributes<Order>): Promis
   const ubah: Partial<Attributes<Order>> = {};
   let item: ItemSimpan[] | undefined;
   const { kirim } = draf.data;
+  let dibayarLama: number | undefined;
+  const ambilDibayar = async () => {
+    dibayarLama ??= (await kueri.pembayaran.findAll({ attributes: ["jumlah"], where, transaction }))
+      .reduce((total, masuk) => total + masuk.getDataValue("jumlah"), 0);
+    return dibayarLama;
+  };
 
   function ganti<K extends keyof Attributes<Order>>(kolom: K, nilai: Attributes<Order>[K] | null) {
     if (nilai === null || nilai === pesanan[kolom]) return;
@@ -161,7 +169,9 @@ async function ubahPesanan(konteks: Konteks, pesanan: Attributes<Order>): Promis
         menuItemId: idMenu.get(samakan(satu.namaMenu)) ?? cariMenu(satu.namaMenu, menu)?.id ?? null,
       }));
       const total = totalItem(item);
+      if (!item.length) return belumLengkap(TEKS_ITEM_KOSONG);
       if (!jumlahSah(item, total)) return belumLengkap("Periksa jumlah dan total pesanan.");
+      if (total < await ambilDibayar()) return belumLengkap(teksTotalKurang(total, await ambilDibayar()));
       if (JSON.stringify(item) === JSON.stringify(lama.map(({ namaMenu, jumlah, hargaSatuan, menuItemId }) =>
         ({ namaMenu, jumlah, hargaSatuan, menuItemId })))) {
         item = undefined;
@@ -177,8 +187,7 @@ async function ubahPesanan(konteks: Konteks, pesanan: Attributes<Order>): Promis
 
   let jumlah = 0;
   if (draf.jenis === "info_bayar" || (draf.jenis === "ubah" && (draf.data.bayar.status || draf.data.bayar.nominal !== null))) {
-    const bayar = await kueri.pembayaran.findAll({ attributes: ["jumlah"], where, transaction });
-    const dibayar = bayar.reduce((total, masuk) => total + masuk.getDataValue("jumlah"), 0);
+    const dibayar = await ambilDibayar();
     const { sisa } = hitungBayar(ubah.total ?? pesanan.total, dibayar);
     jumlah = jumlahPembayaran(draf.data, sisa);
     if (jumlah > sisa || jumlah < 0 || (draf.jenis === "info_bayar" && jumlah === 0)) {
