@@ -6,11 +6,13 @@ import { getDb, kueriAkun } from "@/lib/db";
 import {
   ambilDrafMenunggu, ambilMenuDraf, ambilPesanDraf, ambilSasaranDraf, teksPesanDraf,
 } from "@/lib/layanan/konteks-draf";
+import { buatTautanMasuk } from "@/lib/layanan/masuk";
+import { cariPesananTanya } from "@/lib/layanan/tanya-pesanan";
 import { teksTanyaPelanggan } from "@/lib/layanan/teks-tanya";
 import { MAKS_PERCOBAAN_PESAN, type KelompokPesan, type PesanDiklaim } from "@/lib/layanan/pesan-masuk";
 import { gabungJawaban, periksa, type MenuAktif, type PesananAktif } from "@/lib/periksa";
 import {
-  buatKlienWa, TEKS_BUKAN_PESANAN, TEKS_GAGAL_BACA, TEKS_JUDUL_TANYA, teksKartu,
+  buatKlienWa, TEKS_BUKAN_PESANAN, TEKS_GAGAL_BACA, TEKS_JUDUL_TANYA, teksJawabanTanya, teksKartu,
 } from "@/lib/wa";
 
 type Kueri = ReturnType<typeof kueriAkun>;
@@ -150,6 +152,16 @@ async function buatDraf(
     if (pertama.percobaan >= MAKS_PERCOBAAN_PESAN) await balasTeks(kelompok, TEKS_GAGAL_BACA, "gagal-baca");
     throw new Error("Pesan belum berhasil dibaca.");
   }
+  if (hasil.data.intent === "tanya_pesanan") {
+    // Tanpa draf. AI hanya mengisi formulir; pencarian dan kalimat jawaban dari program.
+    await kueri.panggilanAi.create(catatanAi(hasil, null));
+    if (!kelompok) return { status: "tanya_pesanan" } as const;
+    const { accountId } = kelompok;
+    const cari = await cariPesananTanya(accountId, hasil.data.tanya, sekarang);
+    await balasTeks(kelompok, teksJawabanTanya({ ...cari, tautan: await buatTautanMasuk(accountId) }), "tanya-pesanan");
+    return;
+  }
+
   const jenis = hasil.data.intent;
   if (kelompok && aktif && drafAktif && hasil.data.menjawab_draf && jenis === aktif.jenis) {
     const jawaban = hasil.data;

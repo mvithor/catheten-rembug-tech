@@ -1,8 +1,10 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { MENU, SEKARANG, ekstraksi, pesanan } from "@/lib/periksa/contoh";
+import { EkstraksiV1Schema, TanyaPesananSchema } from "@/lib/kontrak";
 import { CONTOH_PROMPT } from "./contoh";
-import { susunPrompt, type KonteksAI } from "./prompt";
+import { CONTOH_TANYA, susunPrompt, type KonteksAI } from "./prompt";
+import { SKEMA_KELUARAN } from "./skema";
 
 const konteks: KonteksAI = { sekarang: SEKARANG, menu: MENU, pesananAktif: [] };
 const gabung = (p: ReturnType<typeof susunPrompt>) => p.bagian.map((b) => b.text ?? "").join("\n");
@@ -77,5 +79,55 @@ describe("susunPrompt", () => {
       konteks,
     );
     expect(bagian.find((b) => b.inlineData)?.inlineData).toEqual({ mimeType: "audio/ogg", data: "AQID" });
+  });
+
+  it("memuat aturan dan contoh tanya_pesanan tanpa menjawab", () => {
+    const { instruksi } = susunPrompt({ teks: "x" }, konteks);
+    expect(instruksi).toContain('intent "tanya_pesanan"');
+    expect(instruksi).toContain("jangan menjawab");
+    expect(instruksi).toContain('tetap "bukan_pesanan"');
+    for (const c of CONTOH_TANYA) {
+      expect(instruksi).toContain(c.isi);
+      expect(TanyaPesananSchema.parse(c.tanya)).toEqual(c.tanya);
+    }
+    expect(CONTOH_TANYA.map((c) => c.isi)).toContain("siapa yang belum bayar minggu ini?");
+  });
+
+  it("memuat tujuh hari lampau untuk pertanyaan kemarin dan minggu ini", () => {
+    const teks = gabung(susunPrompt({ teks: "x" }, konteks));
+    expect(teks).toContain("Kalender lalu: 2026-11-28 Sabtu;");
+    expect(teks).toContain("2026-12-04 Jumat\n");
+  });
+});
+
+describe("kontrak tanya_pesanan", () => {
+  const dasar = EkstraksiV1Schema.parse({
+    versi: "1", transkrip: null, intent: "bukan_pesanan", menjawab_draf: false,
+    pelanggan: { nama: null, bukti: null }, item: [],
+    kirim: { tanggal: null, frasa_tanggal: null, jam: null, bagian_hari: null, cara: null, alamat: null, bukti: null },
+    bayar: { status: null, nominal: null, bukti: null }, ragu: [], pertanyaan: [],
+  });
+  const tanya = { nama: null, tanggal_dari: "2026-11-30", tanggal_sampai: "2026-12-06", status_bayar: "belum_lunas", topik: "bayar" };
+
+  it("menerima formulir tanya dan data lama tanpa tanya", () => {
+    expect(EkstraksiV1Schema.parse({ ...dasar, intent: "tanya_pesanan", tanya }).tanya).toEqual(tanya);
+    expect(EkstraksiV1Schema.safeParse({ ...dasar, tanya: null }).success).toBe(true);
+    expect(dasar).not.toHaveProperty("tanya");
+  });
+
+  it("menolak kolom tambahan, status, dan tanggal yang tidak sah", () => {
+    expect(EkstraksiV1Schema.safeParse({ ...dasar, intent: "tanya_pesanan", tanya: { ...tanya, jawaban: "Bu Rina belum bayar" } }).success).toBe(false);
+    expect(EkstraksiV1Schema.safeParse({ ...dasar, intent: "tanya_pesanan", tanya: { ...tanya, status_bayar: "nyicil" } }).success).toBe(false);
+    expect(EkstraksiV1Schema.safeParse({ ...dasar, intent: "tanya_pesanan", tanya: { ...tanya, tanggal_dari: "kemarin" } }).success).toBe(false);
+    expect(EkstraksiV1Schema.safeParse({ ...dasar, intent: "tanya" }).success).toBe(false);
+  });
+
+  it("skema Gemini memuat intent baru dan objek tanya yang ketat", () => {
+    const skema = SKEMA_KELUARAN as { properties: Record<string, unknown>; required: string[] };
+    expect(JSON.stringify(skema.properties.intent)).toContain("tanya_pesanan");
+    expect(skema.properties.tanya).toMatchObject({
+      anyOf: [{ type: "object", additionalProperties: false, required: ["nama", "tanggal_dari", "tanggal_sampai", "status_bayar", "topik"] }, { type: "null" }],
+    });
+    expect(skema.required).not.toContain("tanya");
   });
 });

@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ekstraksi, item, kirim, MENU, pesanan, SEKARANG } from "@/lib/periksa/contoh";
 import type { KelompokPesan } from "@/lib/layanan/pesan-masuk";
-import { TEKS_BUKAN_PESANAN } from "@/lib/wa/teks";
-import { buatDrafDariWhatsApp } from "./buat-draf";
+import { TEKS_BUKAN_PESANAN, TEKS_TANYA_KOSONG } from "@/lib/wa/teks";
+import { buatDrafDariWeb, buatDrafDariWhatsApp } from "./buat-draf";
 
 const { kueri, ekstrak, transaksi, transaction, kirimKartu, kirimTeks, unduhMedia } = vi.hoisted(() => ({
   kueri: {
@@ -15,6 +15,9 @@ const { kueri, ekstrak, transaksi, transaction, kirimKartu, kirimTeks, unduhMedi
   ekstrak: vi.fn(), transaksi: vi.fn(), transaction: { LOCK: { UPDATE: "UPDATE" } },
   kirimKartu: vi.fn(), kirimTeks: vi.fn(), unduhMedia: vi.fn(),
 }));
+const { cariPesananTanya, buatTautanMasuk } = vi.hoisted(() => ({ cariPesananTanya: vi.fn(), buatTautanMasuk: vi.fn() }));
+vi.mock("@/lib/layanan/tanya-pesanan", () => ({ cariPesananTanya }));
+vi.mock("@/lib/layanan/masuk", () => ({ buatTautanMasuk }));
 
 vi.mock("@/lib/db", () => ({ getDb: () => ({ sequelize: { transaction: transaksi } }), kueriAkun: () => kueri }));
 vi.mock("@/lib/ai", () => ({ ekstrak }));
@@ -282,5 +285,64 @@ describe("buat draf WhatsApp", () => {
     await buatDrafDariWhatsApp({ ...milikUji, nomorWa: nomorTim, pesan }, SEKARANG).catch(() => {});
     expect(kirimTeks).toHaveBeenCalledOnce();
     expect(kirimTeks.mock.calls[0][0]).toBe(nomorTim);
+  });
+});
+
+describe("tanya ke bot", () => {
+  const formulir = { nama: "Bu Rina", tanggal_dari: "2026-12-04", tanggal_sampai: "2026-12-04", status_bayar: null, topik: "isi" as const };
+  const pertanyaan: KelompokPesan = {
+    ...milikUji,
+    pesan: [{ ...milikUji.pesan[0], isi: "Bu Rina kemarin pesan apa? sudah DP belum?" }],
+  };
+  const saring = { nama: "Bu Rina", dari: "2026-12-04", sampai: "2026-12-04", statusBayar: null, topik: "isi" };
+
+  beforeEach(() => {
+    ekstrak.mockResolvedValue({ ...catatan, berhasil: true, galat: null, data: ekstraksi({ intent: "tanya_pesanan", tanya: formulir }) });
+    buatTautanMasuk.mockResolvedValue("https://contoh.invalid/masuk?t=uji");
+    cariPesananTanya.mockResolvedValue({ saring, pesanan: [], total: 0 });
+  });
+
+  it("menjawab dengan templat dari hasil pencarian akun pengirim, tanpa draf", async () => {
+    await buatDrafDariWhatsApp(pertanyaan, SEKARANG);
+    expect(cariPesananTanya).toHaveBeenCalledExactlyOnceWith("akun-a", formulir, SEKARANG);
+    expect(kueri.draf.create).not.toHaveBeenCalled();
+    expect(kueri.pesanMasuk.update).not.toHaveBeenCalled();
+    expect(kueri.panggilanAi.create).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      draftId: null, berhasil: true, tujuan: "ekstraksi",
+    }));
+    expect(kirimKartu).not.toHaveBeenCalled();
+    expect(kirimTeks).toHaveBeenCalledExactlyOnceWith(
+      milikUji.nomorWa,
+      `Dicari: Bu Rina; Jumat, 4 Des.\n${TEKS_TANYA_KOSONG}\nBuka dasbor: https://contoh.invalid/masuk?t=uji`,
+      "tanya-pesanan:p0",
+    );
+  });
+
+  it("pertanyaan saat ada draf aktif tidak mengubah draf itu", async () => {
+    kueri.draf.findOne.mockResolvedValue(model({ id: "draf-aktif", jenis: "pesanan_baru", data, pertanyaan: ["Jam berapa?"] }));
+    await buatDrafDariWhatsApp(pertanyaan, SEKARANG, "draf-aktif");
+    expect(kueri.draf.update).not.toHaveBeenCalled();
+    expect(kueri.draf.create).not.toHaveBeenCalled();
+    expect(kirimTeks).toHaveBeenCalledOnce();
+  });
+
+  it("gagal kirim jawaban dilempar agar penyapu mencoba ulang", async () => {
+    kirimTeks.mockResolvedValue({ ok: false });
+    await expect(buatDrafDariWhatsApp(pertanyaan, SEKARANG)).rejects.toThrow();
+  });
+
+  it("pertanyaan umum tetap ditolak sebagai bukan pesanan, tanpa pencarian", async () => {
+    ekstrak.mockResolvedValue({ ...catatan, berhasil: true, galat: null, data: ekstraksi({ intent: "bukan_pesanan" }) });
+    await buatDrafDariWhatsApp({ ...milikUji, pesan: [{ ...milikUji.pesan[0], isi: "siapa presiden" }] }, SEKARANG);
+    expect(cariPesananTanya).not.toHaveBeenCalled();
+    expect(kirimTeks).toHaveBeenCalledExactlyOnceWith(milikUji.nomorWa, TEKS_BUKAN_PESANAN, expect.any(String));
+  });
+
+  it("jalur web: tidak mencari dan tidak membuat draf", async () => {
+    const hasil = await buatDrafDariWeb(kueri as never, { ...milikUji.pesan[0], sumber: "web" } as never);
+    expect(hasil).toEqual({ status: "tanya_pesanan" });
+    expect(cariPesananTanya).not.toHaveBeenCalled();
+    expect(kueri.draf.create).not.toHaveBeenCalled();
+    expect(kueri.panggilanAi.create).toHaveBeenCalledOnce();
   });
 });
