@@ -45,6 +45,8 @@ export const GalatApiSchema = z.strictObject({
 export const StatusGalatApiSchema = z.literal([400, 401, 403, 404, 409, 413, 415, 429, 500]);
 
 const ItemPesananSchema = z.strictObject({
+  // Dipakai mencocokkan revisi walau nama menu sudah diganti.
+  menuItemId: IdSchema.nullable().optional(),
   namaMenu: z.string(),
   jumlah: JumlahPositifSchema,
   hargaSatuan: RupiahSchema,
@@ -169,7 +171,7 @@ const PembayaranSchema = z.strictObject({
 });
 
 export const PesananDetailSchema = PesananRingkasSchema.extend({
-  item: z.array(ItemPesananSchema.extend({ menuItemId: IdSchema.nullable().optional() })),
+  item: z.array(ItemPesananSchema),
   kutipan: z.strictObject({
     teksAsli: z.string(),
     bukti: z.array(z.string()),

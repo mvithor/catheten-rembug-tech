@@ -306,6 +306,44 @@ describe("putusan draf", () => {
       expect.objectContaining({ namaTampil: "Tanpa nama", customerId: null }), { transaction });
   });
 
+  it("jadi 20 tanpa nama menu diterima pada dua baris menu sama seharga sama", async () => {
+    draf = { jenis: "ubah", status: "menunggu", orderId: "pesanan-1", data: ekstraksi({ intent: "ubah",
+      item: [item({ jumlah: 20 })] }) };
+    kueri.pesanan.findOne.mockResolvedValue(model({ id: "pesanan-1", tanggalKirim: "2026-12-06", jamKirim: null, total: 525000 }));
+    kueri.itemPesanan.findAll.mockResolvedValue([10, 5].map((jumlah) =>
+      model({ menuItemId: "m1", namaMenu: "Paket A", jumlah, hargaSatuan: 35000 })));
+    kueri.pembayaran.findAll.mockResolvedValue([]);
+    await expect(putuskanDraf(setujui)).resolves.toMatchObject({ status: "disetujui" });
+    expect(kueri.itemPesanan.bulkCreate).toHaveBeenCalledExactlyOnceWith([
+      { orderId: "pesanan-1", menuItemId: "m1", namaMenu: "Paket A", jumlah: 20, hargaSatuan: 35000 },
+    ], { transaction });
+  });
+
+  it("sesudah menu berganti nama, revisi mengenai baris ber-ID sama dan bentrok harga tetap terlihat", async () => {
+    const menu = [{ ...MENU[0], nama: "Paket Ayam", alias: [] }, MENU[1]];
+    const lama = [{ menuItemId: "m1", namaMenu: "Paket A", jumlah: 10, hargaSatuan: 35000 }];
+    kueri.menu.findAll.mockResolvedValue(menu.map(model));
+    kueri.pesanan.findOne.mockResolvedValue(model({ id: "pesanan-1", tanggalKirim: "2026-12-06", jamKirim: null, total: 350000 }));
+    kueri.itemPesanan.findAll.mockResolvedValue(lama.map(model));
+    kueri.pembayaran.findAll.mockResolvedValue([]);
+    const sasaran = { id: "pesanan-1", namaTampil: "Bu Uji", tanggalKirim: "2026-12-06", jamKirim: null, total: 350000, item: lama };
+
+    draf = { jenis: "ubah", status: "menunggu", orderId: "pesanan-1", data: ekstraksi({ intent: "ubah", item: [
+      item({ menu: "Paket Ayam", jumlah: 12, harga_satuan: 40000, bukti_harga: "harga 40rb" }),
+      item({ teks: "paket a", jumlah: 12, harga_satuan: 45000, bukti_harga: "harga 45rb" }),
+    ] }) };
+    await expect(putuskanDraf(setujui)).resolves.toMatchObject({ status: "belum_lengkap",
+      pesan: expect.stringContaining("dua harga") });
+    expect(kueri.itemPesanan.destroy).not.toHaveBeenCalled();
+
+    draf.data = ekstraksi({ intent: "ubah", item: [item({ menu: "Paket Ayam", jumlah: 20 })] });
+    expect(ringkasPerubahanDraf(draf.data, sasaran as never, menu).total).toBe(700000);
+    await expect(putuskanDraf(setujui)).resolves.toMatchObject({ status: "disetujui" });
+    expect(kueri.itemPesanan.bulkCreate).toHaveBeenCalledExactlyOnceWith([
+      { orderId: "pesanan-1", menuItemId: "m1", namaMenu: "Paket A", jumlah: 20, hargaSatuan: 35000 },
+    ], { transaction });
+  });
+
   it("pratinjau dan simpan sama pada pesanan lama berbaris ganda", async () => {
     const lama = [10, 5].map((jumlah) => ({ menuItemId: "m1", namaMenu: "Paket A", jumlah, hargaSatuan: 35000 }));
     draf = { jenis: "ubah", status: "menunggu", orderId: "pesanan-1", data: ekstraksi({ intent: "ubah",

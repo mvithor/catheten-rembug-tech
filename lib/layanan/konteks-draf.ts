@@ -24,7 +24,7 @@ export async function ambilSasaranDraf(kueri: Kueri, sekarang: Date, transaction
   const baris = await kueri.pesanan.findAll({
     where: { status: "aktif", tanggalKirim: { [Op.gte]: tanggalJakarta(sekarang) } },
     include: [
-      { association: "item", attributes: ["id", "namaMenu", "jumlah", "hargaSatuan"] },
+      { association: "item", attributes: ["id", "menuItemId", "namaMenu", "jumlah", "hargaSatuan"] },
       { association: "pelanggan", attributes: ["id", "nama", "namaLain"] },
     ],
     transaction,
@@ -41,7 +41,8 @@ export async function ambilSasaranDraf(kueri: Kueri, sekarang: Date, transaction
     return {
       id, namaTampil, tanggalKirim, jamKirim: jamKirim?.slice(0, 5) ?? null, total, cara, alamat,
       ...hitungBayar(total, dibayar.get(id) ?? 0),
-      item: (item ?? []).map(({ namaMenu, jumlah, hargaSatuan }) => ({ namaMenu, jumlah, hargaSatuan })),
+      item: (item ?? []).map(({ menuItemId, namaMenu, jumlah, hargaSatuan }) =>
+        ({ namaMenu, jumlah, hargaSatuan, ...(menuItemId ? { menuItemId } : {}) })),
       namaLain: pelanggan ? [pelanggan.nama, ...pelanggan.namaLain] : [],
     };
   });

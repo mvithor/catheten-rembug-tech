@@ -1,7 +1,7 @@
 import type { EkstraksiV1 } from "@/lib/kontrak";
 import { formatJam, formatTanggal, formatUang } from "@/lib/format";
 import {
-  gabungItem, hargaBentrok, menuDuaHarga, samakan, teksHargaBentrok, terapkanPerubahan, totalItem, type MenuAktif,
+  gabungItem, hargaBentrok, kunciMenu, menuDuaHarga, teksHargaBentrok, terapkanPerubahan, totalItem, type MenuAktif,
 } from "@/lib/periksa/perubahan";
 import type { PesananAktif } from "@/lib/periksa/sasaran";
 import { rencanaBayarDraf } from "@/lib/periksa/rencana-bayar";
@@ -37,7 +37,7 @@ export function ringkasPerubahanDraf(data: EkstraksiV1, sasaran: PesananAktif, m
     .filter(Boolean).join(" ");
 
   const daftarMenu = lamaGabung.flatMap((lama) => {
-    const indeks = sisaItem.findIndex((baru) => samakan(lama.namaMenu) === samakan(baru.namaMenu));
+    const indeks = sisaItem.findIndex((baru) => kunciMenu(lama) === kunciMenu(baru));
     const baru = indeks < 0 ? null : sisaItem.splice(indeks, 1)[0];
     return barisMenu(lama, baru);
   });
