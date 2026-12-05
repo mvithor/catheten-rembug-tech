@@ -48,6 +48,10 @@ export function FormProfil({ awal }: { awal: Pengaturan }) {
         <KolomIsian id="pengaturan-nama-pemilik" label="Nama pemilik" galat={galatKolom.namaPemilik}>
           <Input {...atributIsian("pengaturan-nama-pemilik", galatKolom.namaPemilik)} {...ketik("namaPemilik")} autoComplete="name" />
         </KolomIsian>
+        {/* GET pengaturan tidak memuat nomor: tempat isian dari desain, tidak bisa diubah. */}
+        <KolomIsian id="pengaturan-nomor-pemilik" label="Nomor WhatsApp pemilik" keterangan="Juga identitas akun, tidak diubah di sini.">
+          <Input id="pengaturan-nomor-pemilik" value="[NOMOR PEMILIK]" readOnly className={`${gayaIsian} bg-muted`} />
+        </KolomIsian>
         <KolomIsian id="pengaturan-kota" label="Kota">
           <Input id="pengaturan-kota" {...ketik("kota")} placeholder="Belum diisi" />
         </KolomIsian>

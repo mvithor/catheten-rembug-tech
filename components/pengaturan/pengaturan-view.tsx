@@ -55,6 +55,11 @@ export function PengaturanView() {
                 </span>
               </div>
 
+              <div>
+                <p className="text-caption text-tinta-700">Kontak CATHETEN</p>
+                <p className="mt-0.5 text-lg font-bold text-foreground">[NOMOR CATHETEN]</p>
+              </div>
+
               <p className="text-tinta-700">
                 {data.sambungan.whatsapp
                   ? "Teruskan chat pesanan ke kontak CATHETEN."
