@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { klaimPesanMasuk, denganKunciPenyapu, simpanHasilSapuan, simpanPesanWhatsApp } from "./pesan-masuk";
+import { klaimPesanMasuk, denganKunciPenyapu, konteksTombol, simpanHasilSapuan, simpanPesanWhatsApp } from "./pesan-masuk";
 
 const { kueri, transaksi, buatPesan } = vi.hoisted(() => ({ kueri: vi.fn(), transaksi: vi.fn(), buatPesan: vi.fn() }));
 vi.mock("@/lib/db", () => ({
@@ -56,6 +56,22 @@ describe("akses antrean penyapu", () => {
     expect(buatPesan).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ nomorPengirim: "628000000002" }));
   });
 
+  it("menyimpan wamid kartu yang dibalas tombol, dan membacanya kembali", async () => {
+    buatPesan.mockResolvedValue({});
+    const dasar = {
+      from: "628000000002", wamid: "w1", timestamp: 1, mediaId: null, mediaUrl: null, mimeType: null,
+      diteruskan: false, phoneNumberId: null,
+    };
+    await simpanPesanWhatsApp("a", "e1", { ...dasar, tipe: "tombol", isi: "setujui:d1", konteksWamid: "wamid.kartu" }, waktu);
+    await simpanPesanWhatsApp("a", "e2", { ...dasar, tipe: "tombol", isi: "setujui:d1" }, waktu);
+    const [[satu], [dua]] = buatPesan.mock.calls as [{ tipe: "tombol"; mediaUrl: string | null }][];
+    expect(satu.mediaUrl).toBe("konteks-wa:wamid.kartu");
+    expect(dua.mediaUrl).toBeNull();
+    expect(konteksTombol(satu)).toBe("wamid.kartu");
+    expect(konteksTombol(dua)).toBeNull();
+    expect(konteksTombol({ tipe: "foto", mediaUrl: "konteks-wa:x" })).toBeNull();
+  });
+
   it("mengelompokkan per akun dan nomor pengirim, dengan draf aktif milik nomor itu saja", async () => {
     const isi = { tipe: "teks", isi: "pesanan", mediaUrl: null, waMessageId: null, diterimaPada: waktu };
     kueri.mockResolvedValue([
@@ -75,8 +91,9 @@ describe("akses antrean penyapu", () => {
     // Balasan ke pengirim; pesan lama tanpa nomor dianggap dari nomor utama.
     expect(sql).toContain("COALESCE(pesan.nomor_pengirim, siap.nomor_wa) AS nomor_balas");
     expect(sql).toContain("akun.nomor_balas AS \"nomorWa\"");
-    // Draf aktif dicari per nomor penerima kartu; draf lama tanpa nomor milik nomor utama.
-    expect(sql).toContain("nomor_wa = pengirim.nomor_balas OR (nomor_wa IS NULL AND pengirim.nomor_balas = pengirim.nomor_utama)");
+    // Draf aktif hanya draf yang kartunya dikirim ke nomor pengirim; draf web (nomor_wa null) tidak.
+    expect(sql).toContain("AND nomor_wa = pengirim.nomor_balas\n");
+    expect(sql).not.toContain("nomor_wa IS NULL");
     expect(sql).toContain("akun.nomor_balas = pesan.nomor_balas");
   });
 

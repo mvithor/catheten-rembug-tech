@@ -9,6 +9,7 @@ const ASAL_GRAPH = "https://graph.facebook.com";
 const AWALAN_RUJUKAN = "meta-media:";
 // Token hanya dikirim ke host media Meta.
 const HOST_MEDIA = /(^|\.)(fbsbx|facebook|whatsapp)\.(com|net)$/;
+const MAKS_LOMPATAN = 2;
 
 export type KonfigurasiMeta = {
   token: string;
@@ -117,8 +118,27 @@ export function buatKlienMeta(konfig: KonfigurasiMeta & { ingatan?: ReturnType<t
   const tandaiDibaca = (wamid: string) =>
     kirim({ status: "read", message_id: wamid, typing_indicator: { type: "text" } }, null);
 
-  async function ambilDenganBatas(url: string) {
-    return ambil(url, { headers: otorisasi, signal: AbortSignal.timeout(batasWaktuMs) });
+  async function ambilDenganBatas(url: string, redirect?: RequestRedirect) {
+    return ambil(url, { headers: otorisasi, signal: AbortSignal.timeout(batasWaktuMs), ...(redirect && { redirect }) });
+  }
+
+  const alamatMeta = (alamat: URL) => alamat.protocol === "https:" && HOST_MEDIA.test(alamat.hostname);
+
+  /** Redirect diikuti manual (maks 2 lompatan) dan hanya ke host Meta, supaya token tidak bocor. */
+  async function ambilMedia(alamat: URL): Promise<Response | null> {
+    for (let lompatan = 0; lompatan <= MAKS_LOMPATAN; lompatan++) {
+      const respons = await ambilDenganBatas(alamat.href, "manual");
+      if (respons.status < 300 || respons.status >= 400) return respons;
+      const lokasi = respons.headers.get("location");
+      if (lompatan === MAKS_LOMPATAN || !lokasi) return null;
+      try {
+        alamat = new URL(lokasi, alamat);
+      } catch {
+        return null;
+      }
+      if (!alamatMeta(alamat)) return null;
+    }
+    return null;
   }
 
   async function unduhMedia(media: { mediaUrl?: string | null; mediaId?: string | null; wamid: string }): Promise<HasilMedia> {
@@ -134,10 +154,11 @@ export function buatKlienMeta(konfig: KonfigurasiMeta & { ingatan?: ReturnType<t
       } catch {
         return { ok: false, status: null, galat: "Alamat media tidak sah." };
       }
-      if (alamat.protocol !== "https:" || !HOST_MEDIA.test(alamat.hostname)) {
+      if (!alamatMeta(alamat)) {
         return { ok: false, status: null, galat: "Alamat media bukan milik Meta." };
       }
-      const respons = await ambilDenganBatas(alamat.href);
+      const respons = await ambilMedia(alamat);
+      if (!respons) return { ok: false, status: null, galat: "Pengalihan media tidak sah." };
       if (!respons.ok) return { ok: false, status: respons.status, galat: "Media gagal diunduh." };
       return {
         ok: true,

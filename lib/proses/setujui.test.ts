@@ -41,7 +41,10 @@ const data = ekstraksi({
   bayar: { status: "dp", nominal: 50000, bukti: "DP 50000" },
 });
 
-let draf: { jenis: EkstraksiV1["intent"]; status: string; orderId: string | null; data: EkstraksiV1 };
+let draf: {
+  jenis: EkstraksiV1["intent"]; status: string; orderId: string | null; data: EkstraksiV1;
+  pemeriksaan?: { kolom: string; lulus: boolean; pesan: string }[];
+};
 const setujui = { accountId: "akun-a", draftId: "draf-1", aksi: "setujui", sekarang: SEKARANG } as const;
 
 beforeEach(() => {
@@ -93,6 +96,27 @@ describe("putusan draf", () => {
     await expect(putuskanDraf(setujui)).resolves.toMatchObject({ status: "belum_lengkap" });
     expect(kueri.pesanan.create).not.toHaveBeenCalled();
     expect(kueri.draf.update).not.toHaveBeenCalled();
+  });
+
+  it("Setujui lewat WhatsApp menahan nama yang gagal diperiksa, web tetap menyimpan", async () => {
+    draf.pemeriksaan = [{ kolom: "pelanggan.nama", lulus: false, pesan: "Isian ini tidak tampak seperti nama." }];
+    await expect(putuskanDraf({ ...setujui, pesanId: "pesan-1" }))
+      .resolves.toEqual({ status: "belum_lengkap", pesan: "Atas nama siapa?" });
+    expect(kueri.pesanan.create).not.toHaveBeenCalled();
+    expect(kueri.draf.update).not.toHaveBeenCalled();
+    expect(kueri.pesanMasuk.update).not.toHaveBeenCalled();
+    await expect(putuskanDraf(setujui)).resolves.toMatchObject({ status: "disetujui" });
+  });
+
+  it("Setujui lewat WhatsApp menahan alamat yang gagal batas, tidak untuk menu di luar daftar", async () => {
+    draf.pemeriksaan = [
+      { kolom: "kirim.alamat", lulus: false, pesan: "Isian ini tidak tampak seperti alamat." },
+      { kolom: "item.0.menu", lulus: false, pesan: "Menu tidak ada di daftar." },
+    ];
+    await expect(putuskanDraf({ ...setujui, pesanId: "pesan-1" }))
+      .resolves.toEqual({ status: "belum_lengkap", pesan: "Diantar ke alamat mana?" });
+    draf.pemeriksaan = [{ kolom: "item.0.menu", lulus: false, pesan: "Menu tidak ada di daftar." }];
+    await expect(putuskanDraf({ ...setujui, pesanId: "pesan-1" })).resolves.toMatchObject({ status: "disetujui" });
   });
 
   it("memeriksa kembali pesanan sasaran saat dikunci", async () => {

@@ -41,7 +41,11 @@ describe("uraiPayload", () => {
     ).toMatchObject({ tipe: "teks", isi: "halo", diteruskan: true, timestamp: 1796439600, phoneNumberId: "pn" });
     expect(
       uraiPayload(payload({ ...dasar, type: "interactive", interactive: { button_reply: { id: "setujui:d1" } } })),
-    ).toMatchObject({ tipe: "tombol", isi: "setujui:d1" });
+    ).toMatchObject({ tipe: "tombol", isi: "setujui:d1", konteksWamid: null });
+    expect(uraiPayload(payload({
+      ...dasar, type: "interactive", context: { from: "628000000001", id: "wamid.kartu" },
+      interactive: { type: "button_reply", button_reply: { id: "setujui:d1", title: "Setujui" } },
+    }))).toMatchObject({ tipe: "tombol", isi: "setujui:d1", konteksWamid: "wamid.kartu" });
     expect(
       uraiPayload(payload({ ...dasar, type: "audio", audio: { id: "med", mime_type: "audio/ogg" }, kirim: { media_url: "https://x.test/a" } })),
     ).toMatchObject({ tipe: "suara", mediaId: "med", mediaUrl: "https://x.test/a", diteruskan: false });

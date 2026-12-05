@@ -12,6 +12,11 @@ export type TemuanBatas = {
   tanya: { jenis: "nama" | "kirim" | "item"; teks: string };
 };
 
+// Pesan dan pertanyaan kegagalan batas; dipakai ulang untuk menahan Setujui lewat WhatsApp.
+const NAMA = { pesan: "Isian ini tidak tampak seperti nama.", tanya: "Atas nama siapa?" };
+const ALAMAT = { pesan: "Isian ini tidak tampak seperti alamat.", tanya: "Diantar ke alamat mana?" };
+const MENU = { pesan: "Isian ini tidak tampak seperti menu.", tanya: "Menu yang mana?" };
+
 const potong = (teks: string, batas: number) => (teks.length > batas ? teks.slice(0, batas).trimEnd() : teks);
 const banyakKata = (teks: string) => teks.split(/\s+/).filter(Boolean).length;
 
@@ -27,8 +32,8 @@ export function periksaBatas(ekstraksi: EkstraksiV1): { data: EkstraksiV1; temua
     data.pelanggan.nama = potong(nama, BATAS_ISIAN.nama);
     temuan.push({
       kolom: "pelanggan.nama",
-      pesan: "Isian ini tidak tampak seperti nama.",
-      tanya: { jenis: "nama", teks: "Atas nama siapa?" },
+      pesan: NAMA.pesan,
+      tanya: { jenis: "nama", teks: NAMA.tanya },
     });
   }
 
@@ -37,8 +42,8 @@ export function periksaBatas(ekstraksi: EkstraksiV1): { data: EkstraksiV1; temua
     data.kirim.alamat = potong(alamat, BATAS_ISIAN.alamat);
     temuan.push({
       kolom: "kirim.alamat",
-      pesan: "Isian ini tidak tampak seperti alamat.",
-      tanya: { jenis: "kirim", teks: "Diantar ke alamat mana?" },
+      pesan: ALAMAT.pesan,
+      tanya: { jenis: "kirim", teks: ALAMAT.tanya },
     });
   }
 
@@ -49,10 +54,25 @@ export function periksaBatas(ekstraksi: EkstraksiV1): { data: EkstraksiV1; temua
     if (item.menu) item.menu = potong(item.menu, BATAS_ISIAN.item);
     temuan.push({
       kolom: `item.${i}.menu`,
-      pesan: "Isian ini tidak tampak seperti menu.",
-      tanya: { jenis: "item", teks: "Menu yang mana?" },
+      pesan: MENU.pesan,
+      tanya: { jenis: "item", teks: MENU.tanya },
     });
   });
 
   return { data, temuan };
+}
+
+/**
+ * Pertanyaan yang harus dijawab sebelum draf boleh disetujui lewat WhatsApp: nama pelanggan
+ * yang gagal diperiksa, atau alamat/menu yang gagal batas. Null bila tidak ada.
+ */
+export function tanyaSebelumSetujui(pemeriksaan: { kolom: string; lulus: boolean; pesan: string }[]): string | null {
+  const tanya = new Set<string>();
+  for (const { kolom, lulus, pesan } of pemeriksaan) {
+    if (lulus) continue;
+    if (kolom === "pelanggan.nama") tanya.add(NAMA.tanya);
+    else if (kolom === "kirim.alamat" && pesan === ALAMAT.pesan) tanya.add(ALAMAT.tanya);
+    else if (/^item\.\d+\.menu$/.test(kolom) && pesan === MENU.pesan) tanya.add(MENU.tanya);
+  }
+  return tanya.size ? [...tanya].join("\n") : null;
 }

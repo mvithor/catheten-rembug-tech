@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { teksKartu } from "@/lib/wa/teks";
-import { periksaBatas } from "./batas";
+import { periksaBatas, tanyaSebelumSetujui } from "./batas";
 import { ekstraksi, item, kirim, MENU, SEKARANG } from "./contoh";
 import { periksa } from "./periksa";
 
@@ -99,5 +99,20 @@ describe("batas panjang isian", () => {
     const masukan = lengkap({ pelanggan: { nama: PUISI, bukti: PUISI } });
     periksaBatas(masukan);
     expect(masukan.pelanggan.nama).toBe(PUISI);
+  });
+});
+
+describe("tanyaSebelumSetujui", () => {
+  it("menanyakan nama, alamat, dan menu yang gagal batas, sekali per jenis", () => {
+    const hasil = jalankan(lengkap({
+      pelanggan: { nama: PUISI, bukti: "atas nama" },
+      kirim: kirim({ tanggal: "2026-12-07", alamat: "x".repeat(250), cara: "diantar", bukti: "kirim" }),
+    }));
+    expect(tanyaSebelumSetujui(hasil.pemeriksaan)).toBe("Atas nama siapa?\nDiantar ke alamat mana?");
+  });
+
+  it("tidak menahan draf yang semua isiannya lulus", () => {
+    expect(tanyaSebelumSetujui(jalankan(lengkap()).pemeriksaan)).toBeNull();
+    expect(tanyaSebelumSetujui([{ kolom: "item.0.menu", lulus: false, pesan: "Menu tidak ada di daftar." }])).toBeNull();
   });
 });
