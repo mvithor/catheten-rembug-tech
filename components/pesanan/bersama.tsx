@@ -1,6 +1,6 @@
 "use client";
 
-import { Ban, X } from "lucide-react";
+import { Ban, Contrast, X } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
 import { cn } from "cn";
 import { StatusChip } from "@/components/dashboard/status-chip";
@@ -52,11 +52,12 @@ export function TombolSegera({ children, className, ...props }: ComponentProps<t
 
 export function ChipBayar({ pesanan, className }: { pesanan: PesananRingkas; className?: string }) {
   return (
-    <span className={cn("inline-flex flex-wrap items-center gap-x-1.5 gap-y-0.5", className)}>
-      <StatusChip status={pesanan.statusBayar} />
-      {pesanan.statusBayar === "dp" && (
-        <span className="text-xs font-semibold text-dp md:text-caption">{formatUang(pesanan.dibayar)}</span>
-      )}
+    <span className={cn("inline-flex", className)}>
+      {pesanan.statusBayar === "dp" ? (
+        <Badge className="h-auto rounded-sm border-0 bg-dp-bg px-2 py-0.5 font-semibold text-dp md:text-caption">
+          <Contrast aria-hidden="true" strokeWidth={1.75} /> DP {formatUang(pesanan.dibayar)}
+        </Badge>
+      ) : <StatusChip status={pesanan.statusBayar} />}
     </span>
   );
 }
@@ -89,7 +90,7 @@ export function JendelaKerja({ open, onOpenChange, pemicu, judul, keterangan, ch
   samping?: boolean;
 }) {
   const mobile = useIsMobile();
-  const kakiBaris = <div className="flex shrink-0 justify-end gap-2 border-t px-5 py-4">{kaki}</div>;
+  const kakiBaris = <div className="flex shrink-0 flex-wrap justify-end gap-2 border-t px-5 py-4">{kaki}</div>;
   const isi = <div className="min-h-0 overflow-y-auto overscroll-contain px-5 py-4">{children}</div>;
 
   if (mobile) {

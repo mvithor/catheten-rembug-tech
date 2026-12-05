@@ -21,8 +21,8 @@ const cara = "h-auto min-h-16 flex-col gap-1 rounded-tab px-1 py-2 whitespace-no
 
 function CaraMasuk({ onTempel }: { onTempel: () => void }) {
   return (
-    <div role="group" aria-label="Cara memasukkan pesanan" className="grid grid-cols-3 gap-1 rounded-xl bg-card p-1 md:bg-muted">
-      <Button type="button" variant="ghost" onClick={onTempel} aria-pressed="true" disabled={HARIAN_MEMAKAI_CONTOH} className={`${cara} bg-accent font-bold shadow-current md:bg-card`}>
+    <div role="group" aria-label="Cara memasukkan pesanan" className="grid grid-cols-3 gap-1 rounded-xl bg-muted p-1">
+      <Button type="button" variant="ghost" onClick={onTempel} aria-pressed="true" disabled={HARIAN_MEMAKAI_CONTOH} className={`${cara} bg-card font-bold shadow-current disabled:opacity-100`}>
         <MessageCircle aria-hidden="true" strokeWidth={1.75} />
         Tempel teks
       </Button>
@@ -92,8 +92,8 @@ export function TambahPesanan() {
       <p className="mb-5 text-muted-foreground md:-mt-3">
         Cadangan bila WhatsApp bermasalah. Hasilnya tetap lewat Perlu dicek.
       </p>
-      <div className="grid gap-7 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] lg:items-start lg:gap-10">
-        <form onSubmit={baca} noValidate aria-busy={membaca}>
+      <div className="grid min-w-0 gap-7 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] lg:items-start lg:gap-6">
+        <form onSubmit={baca} noValidate aria-busy={membaca} className="min-w-0">
           <CaraMasuk onTempel={() => kolom.current?.focus()} />
           <label htmlFor="isi-chat" className="mt-5 mb-2 block font-bold">Isi chat pesanan</label>
           <Textarea
@@ -117,7 +117,7 @@ export function TambahPesanan() {
             </p>
           )}
           <p id="bantuan-chat" className="mt-2 text-caption text-muted-foreground">
-            Salin isi chat dari WhatsApp lalu tempel di sini.
+            {HARIAN_MEMAKAI_CONTOH ? "Buka draf contoh untuk mencoba pemeriksaan pesanan." : "Salin isi chat dari WhatsApp lalu tempel di sini."}
           </p>
           <div className="mt-4 md:flex md:justify-end">
             {HARIAN_MEMAKAI_CONTOH ? (
@@ -132,21 +132,19 @@ export function TambahPesanan() {
           </div>
         </form>
 
-        <section aria-live="polite" className="rounded-2xl bg-card p-5 md:rounded-xl md:bg-muted">
-          <h2 className="text-section font-bold">{membaca ? "Sedang membaca pesanan…" : "Setelah dibaca"}</h2>
-          <p className="mt-1 text-muted-foreground">
-            {membaca
-              ? "Kartunya lalu dibuka di Perlu dicek."
-              : "Periksa kartu hasil baca di Perlu dicek sebelum menyetujui pesanan."}
-          </p>
+        <div aria-live="polite">
           {membaca && (
-            <div aria-hidden="true" className="mt-4 grid gap-3">
-              <Skeleton className="h-10 w-full animate-none bg-background" />
-              <Skeleton className="h-10 w-full animate-none bg-background" />
-              <Skeleton className="h-10 w-2/3 animate-none bg-background" />
-            </div>
+            <section className="rounded-2xl bg-card p-5 md:rounded-xl md:bg-muted">
+              <h2 className="text-section font-bold">Sedang membaca pesanan…</h2>
+              <p className="mt-1 text-muted-foreground">Kartunya akan dibuka di Perlu dicek.</p>
+              <div aria-hidden="true" className="mt-4 grid gap-3">
+                <Skeleton className="h-10 w-full animate-none bg-background" />
+                <Skeleton className="h-10 w-full animate-none bg-background" />
+                <Skeleton className="h-10 w-2/3 animate-none bg-background" />
+              </div>
+            </section>
           )}
-        </section>
+        </div>
       </div>
     </>
   );
