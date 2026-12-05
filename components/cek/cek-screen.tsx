@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { useData } from "@/hooks/use-data";
 import { usePerubahanHarian } from "@/hooks/use-harian";
 import type { Draf } from "@/lib/kontrak";
-import { AKSI_DRAF_TERSEDIA, ambilDraf, ambilMenuCek, labelSumber } from "@/lib/ui/data/harian";
+import { HARIAN_MEMAKAI_CONTOH, ambilDraf, ambilMenuCek, labelSumber } from "@/lib/ui/data/harian";
 import { formatJam, formatTanggal, formatUang } from "@/lib/ui/format";
 import { KutipanDraf, PemeriksaanDraf } from "./bukti-cek";
 import { KartuKeputusan } from "./kartu-keputusan";
@@ -145,7 +145,7 @@ export function CekScreen({ id }: { id?: string }) {
           {pilihan?.status === "menunggu" ? (
             <div className="grid items-start gap-5 md:gap-6 lg:grid-cols-[minmax(10rem,15rem)_minmax(0,1fr)]">
               <Antrean antrean={antrean} terpilih={pilihan.id} />
-              {AKSI_DRAF_TERSEDIA ? (
+              {HARIAN_MEMAKAI_CONTOH ? (
                 <KartuKeputusan key={pilihan.id} draf={pilihan} menu={data.menu} posisi={(indeks + 1) + " dari " + antrean.length} selesai={selesai} />
               ) : (
                 <RingkasanKeputusan draf={pilihan} posisi={(indeks + 1) + " dari " + antrean.length} />

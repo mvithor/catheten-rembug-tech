@@ -1,5 +1,6 @@
 import {
-  DaftarDrafSchema, DaftarMenuSchema, DaftarPesananSchema, HariIniSchema, RingkasSchema, UbahDrafSchema,
+  DaftarDrafSchema, DaftarMenuSchema, DaftarPesananSchema, DrafDisetujuiSchema, DrafDitolakSchema,
+  HariIniSchema, RingkasSchema, UbahDrafSchema,
   type DaftarDraf, type Draf, type DrafDisetujui, type DrafDitolak, type HariIni,
   type Menu, type PesananRingkas, type Ringkas, type TolakDraf, type UbahDraf,
 } from "@/lib/kontrak";
@@ -22,7 +23,6 @@ const pendengar = new Set<() => void>();
 
 export const tanggalDemo = hariAwal.tanggal;
 export const HARIAN_MEMAKAI_CONTOH = process.env.NEXT_PUBLIC_HARIAN_CONTOH === "1";
-export const AKSI_DRAF_TERSEDIA = HARIAN_MEMAKAI_CONTOH;
 export const labelSumber = { chat: "Chat", suara: "Voice note", foto: "Foto nota", web: "Web" } as const;
 
 export function langgananHarian(callback: () => void) {
@@ -71,8 +71,8 @@ function pastikanMenunggu(draf: Draf) {
   if (draf.status !== "menunggu") throw new ApiWebError("Pesanan ini sudah diputuskan.", 409);
 }
 
-function pastikanAksiTersedia() {
-  if (!AKSI_DRAF_TERSEDIA) throw new ApiWebError("Aksi ini akan tersedia setelah server tersambung.", 503);
+function pastikanModeContoh() {
+  if (!HARIAN_MEMAKAI_CONTOH) throw new ApiWebError("Aksi ini belum tersedia.", 503);
 }
 
 function cekNominal(status: PesananRingkas["statusBayar"] | null, nominal: number | null, nilai: number) {
@@ -82,7 +82,7 @@ function cekNominal(status: PesananRingkas["statusBayar"] | null, nominal: numbe
 }
 
 export async function ubahDraf(id: string, perubahan: UbahDraf): Promise<Draf> {
-  pastikanAksiTersedia();
+  pastikanModeContoh();
   const asal = cariDraf(id);
   pastikanMenunggu(asal);
   const draf = structuredClone(asal);
@@ -174,7 +174,11 @@ function pesananDariDraf(draf: Draf, id: string, tanggalKirim: string): PesananR
 }
 
 export async function setujuiDraf(id: string): Promise<DrafDisetujui> {
-  pastikanAksiTersedia();
+  if (!HARIAN_MEMAKAI_CONTOH) {
+    const hasil = DrafDisetujuiSchema.parse(await apiWeb(`draf/${encodeURIComponent(id)}/setujui`, { metode: "POST" }));
+    kabariPerubahan();
+    return hasil;
+  }
   const draf = cariDraf(id);
   const tersimpan = keputusan.get(id)?.orderId;
   if (tersimpan) return { orderId: tersimpan };
@@ -195,7 +199,7 @@ export async function setujuiDraf(id: string): Promise<DrafDisetujui> {
 }
 
 export async function urungkanPersetujuan(id: string) {
-  pastikanAksiTersedia();
+  pastikanModeContoh();
   const hasil = keputusan.get(id);
   if (!hasil?.orderId || !hasil.berlakuSampai || Date.now() > hasil.berlakuSampai) {
     throw new ApiWebError("Persetujuan sudah lewat batas waktu untuk diurungkan.", 409);
@@ -213,7 +217,11 @@ export async function urungkanPersetujuan(id: string) {
 }
 
 export async function tolakDraf(id: string, { alasan }: TolakDraf): Promise<DrafDitolak> {
-  pastikanAksiTersedia();
+  if (!HARIAN_MEMAKAI_CONTOH) {
+    const hasil = DrafDitolakSchema.parse(await apiWeb(`draf/${encodeURIComponent(id)}/tolak`, { metode: "POST", isi: { alasan } }));
+    kabariPerubahan();
+    return hasil;
+  }
   const draf = cariDraf(id);
   if (draf.status === "ditolak") return { ok: true };
   pastikanMenunggu(draf);
