@@ -180,6 +180,10 @@ async function utama() {
     const kartu = kartuDari(kor.balasan)[0];
     cek("koreksi pada kartu tersimpan menjadi kartu perubahan pesanan itu (atau penjelasan jelas)", (Boolean(kartu) && /Salma/.test(kartu.teks) && /14[.:]00/.test(kartu.teks)) || adaTeks(kor.balasan, /sudah tersimpan|Salma/i), ringkas(kor.balasan));
     cek("pesanan tidak berubah sebelum Setujui", (await pesanan(akun, "Salma"))[0]?.jam_kirim?.startsWith("10:00") === true);
+    const [nama] = await kueri<{ nama: string | null }>("SELECT data->'pelanggan'->>'nama' nama FROM public.drafts WHERE id=$1", [idDraf(kartu)]);
+    cek("kartu perubahan membawa nama pesanan (bukan tanpa nama)", /Salma/.test(nama?.nama ?? ""), `nama=${nama?.nama}`);
+    await setujui(kartu);
+    cek("setelah Setujui, jam jadi 14:00", (await pesanan(akun, "Salma"))[0]?.jam_kirim?.startsWith("14:00") === true, JSON.stringify((await pesanan(akun, "Salma"))[0]));
   }
 
   await tutup();

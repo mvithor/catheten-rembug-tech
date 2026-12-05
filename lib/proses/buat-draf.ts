@@ -22,7 +22,7 @@ import { cariSasaran, cariSasaranSelesai, namaCocok, namaDalamBukti } from "@/li
 import { jawabTanggalKirim, masalahTanggalKirim, tanggalJakarta, tanyaTanggalKirim } from "@/lib/periksa/tanggal";
 import { buatKlienWa, TEKS_BUKAN_PESANAN, TEKS_JUDUL_TANYA, teksKartu } from "@/lib/wa";
 import {
-  penjelasanSasaran, penjelasanSudahSelesai, penjelasanTanpaPerubahan, TEKS_KARTU_TANPA_PERUBAHAN,
+  penjelasanSasaran, penjelasanSudahLunas, penjelasanSudahSelesai, penjelasanTanpaPerubahan, TEKS_KARTU_TANPA_PERUBAHAN,
 } from "@/lib/wa/teks";
 import { judulPesan, miring, susunBlok } from "@/lib/wa/format-wa";
 import { tidakDiproses } from "@/lib/wa/teks-hasil";
@@ -453,7 +453,11 @@ async function buatDraf(
       ekstraksi: hasil.data, teks, menu: katalog, pesananAktif: sasaranBayar ?? pesananAktif, drafMenunggu, sekarang,
       sumberMedia: sumberMediaDraf(pesan), pelanggan, kapasitas, ...(sasaranTerpilih ? { sasaranTerpilih } : {}),
     });
-    const { data, pemeriksaan, pertanyaan, orderId } = cek;
+    const { pemeriksaan, pertanyaan, orderId } = cek;
+    // Kartu dari balasan pada kartu tersimpan tidak menyebut nama: pakai nama pesanan yang dituju,
+    // supaya Perlu dicek dan Hari ini tidak menampilkan "tanpa nama".
+    const data = sasaranTerpilih && orderId === sasaranTerpilih.id && !cek.data.pelanggan.nama
+      ? { ...cek.data, pelanggan: { ...cek.data.pelanggan, nama: sasaranTerpilih.namaTampil } } : cek.data;
     const jenis = data.intent;
     if (jenis === "bukan_pesanan" || jenis === "tanya_pesanan") return;
     let penjelasan = cek.tanpaPerubahan ? penjelasanTanpaPerubahan : penjelasanSasaran(cek);
@@ -462,6 +466,11 @@ async function buatDraf(
       const selesai = await cariPesananSelesai(kueri, cek.data, teks, sekarang, transaction);
       if (selesai) penjelasan = penjelasanSudahSelesai(selesai);
     }
+    // Kabar bayar untuk pesanan yang sudah lunas: dijawab apa adanya, tanpa kartu yang tidak bisa disetujui.
+    const dibayarPenuh = jenis === "info_bayar" && orderId
+      ? (sasaranBayar ?? pesananAktif).find((p) => p.id === orderId && p.dibayar != null && p.total > 0 && p.dibayar >= p.total)
+      : undefined;
+    if (!penjelasan && dibayarPenuh) penjelasan = penjelasanSudahLunas(dibayarPenuh);
     if (penjelasan && (kelompok || (!orderId && !cek.pilihanSasaran.length && jenis !== "pesanan_baru"))) {
       await kueri.panggilanAi.create(catatanAi(hasil, null), { transaction });
       return { status: "tanpa_sasaran", pesan: kelompok ? penjelasan.wa : penjelasan.web } as const;

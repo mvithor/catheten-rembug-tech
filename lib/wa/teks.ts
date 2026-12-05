@@ -101,6 +101,17 @@ export function penjelasanSasaran(hasil: HasilPeriksa): Penjelasan | null {
 /** Bentuk teks polos, untuk web. */
 export const teksSasaranDraf = (hasil: HasilPeriksa): string | null => penjelasanSasaran(hasil)?.web ?? null;
 
+/** Kabar bayar untuk pesanan yang sudah lunas: tidak ada yang dicatat, tanpa kartu. */
+export function penjelasanSudahLunas(lunas: Pick<PesananAktif, "namaTampil" | "tanggalKirim">) {
+  return {
+    web: `Pesanan ${lunas.namaTampil} (${formatTanggal(lunas.tanggalKirim)}) sudah lunas. Tidak ada yang dicatat.`,
+    wa: susunBaris(
+      judulPesan("TIDAK DIPROSES", "Sudah lunas"),
+      `Pesanan ${tebal(lunas.namaTampil)} (${tebal(formatTanggal(lunas.tanggalKirim))}) sudah lunas. Tidak ada yang dicatat.`,
+    ),
+  };
+}
+
 /** Butir 8: pesanan yang cocok sudah selesai, jadi revisi dan batal ditolak dengan penjelasan yang jujur. */
 export function penjelasanSudahSelesai(selesai: Pick<PesananAktif, "namaTampil" | "tanggalKirim">) {
   const sebut = `Pesanan ${selesai.namaTampil} (${formatTanggal(selesai.tanggalKirim)}) sudah selesai, jadi tidak bisa diubah.`;
