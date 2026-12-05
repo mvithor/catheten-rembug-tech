@@ -622,9 +622,9 @@ describe("balasan satu kata dan jawaban tanpa perubahan", () => {
   it.each([["Satujui", "setujui"], ["Tolak.", "tolak"]])("suara %j atas kartu aktif menjadi aksi %s tanpa mengubah draf", async (teks, aksi) => {
     kueri.draf.findOne.mockResolvedValue(model(aktif()));
     transkrip(teks);
-    await expect(buatDrafDariWhatsApp(suara, SEKARANG, "draf-1")).resolves.toEqual({ status: "aksi", aksi, draftId: "draf-1" });
-    expect(kueri.pesanMasuk.update).toHaveBeenCalledExactlyOnceWith({ transkrip: teks }, { where: { id: "p0" } });
-    expect(kueri.panggilanAi.create).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ draftId: "draf-1" }));
+    await expect(buatDrafDariWhatsApp(suara, SEKARANG, "draf-1")).resolves.toEqual({ status: "aksi", aksi, draftId: "draf-1", ditunda: false });
+    expect(kueri.pesanMasuk.update).toHaveBeenCalledExactlyOnceWith({ transkrip: teks }, { where: { id: "p0" }, transaction });
+    expect(kueri.panggilanAi.create).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ draftId: "draf-1" }), { transaction });
     expect(kueri.draf.update).not.toHaveBeenCalled();
     expect(kirimKartu).not.toHaveBeenCalled();
     expect(kirimTeks).not.toHaveBeenCalled();
@@ -641,8 +641,71 @@ describe("balasan satu kata dan jawaban tanpa perubahan", () => {
   it("percobaan ulang suara yang sudah memutus draf mengulang aksi tanpa AI", async () => {
     kueri.pesanMasuk.findOne.mockResolvedValue(model({ transkrip: "Satujui" }));
     const ulang = { ...suara, pesan: [{ ...suara.pesan[0], draftId: "draf-1" }] };
-    await expect(buatDrafDariWhatsApp(ulang, SEKARANG)).resolves.toEqual({ status: "aksi", aksi: "setujui", draftId: "draf-1" });
+    await expect(buatDrafDariWhatsApp(ulang, SEKARANG)).resolves.toEqual({ status: "aksi", aksi: "setujui", draftId: "draf-1", ditunda: false });
     expect(ekstrak).not.toHaveBeenCalled();
+  });
+
+  it("percobaan ulang suara yang aksinya gagal sebelum memutus memakai transkrip tersimpan: tanpa unduh, AI, atau catatan ganda", async () => {
+    kueri.draf.findOne.mockResolvedValue(model(aktif()));
+    transkrip("Satujui");
+    await buatDrafDariWhatsApp(suara, SEKARANG, "draf-1");
+    expect(ekstrak).toHaveBeenCalledOnce();
+    expect(kueri.panggilanAi.create).toHaveBeenCalledOnce();
+    // Pemutusan gagal, lalu penyapu mengulang pesan yang sama: transkrip sudah tersimpan.
+    kueri.pesanMasuk.findOne.mockResolvedValue(model({ transkrip: "Satujui" }));
+    await expect(buatDrafDariWhatsApp(suara, SEKARANG, "draf-1")).resolves.toEqual({ status: "aksi", aksi: "setujui", draftId: "draf-1", ditunda: false });
+    expect(ekstrak).toHaveBeenCalledOnce();
+    expect(unduhMedia).toHaveBeenCalledOnce();
+    expect(kueri.panggilanAi.create).toHaveBeenCalledOnce();
+  });
+
+  it("suara aksi disimpan transkrip dan catatan AI-nya dalam satu transaksi, jadi tidak ada catatan tanpa transkrip", async () => {
+    kueri.draf.findOne.mockResolvedValue(model(aktif()));
+    transkrip("Tolak");
+    kueri.pesanMasuk.update.mockRejectedValue(new Error("database putus"));
+    await expect(buatDrafDariWhatsApp(suara, SEKARANG, "draf-1")).rejects.toThrow("database putus");
+    expect(transaksi).toHaveBeenCalledOnce();
+    expect(kueri.panggilanAi.create).toHaveBeenCalledWith(expect.anything(), { transaction });
+  });
+
+  it("suara terusan atau yang ditunda: terusan bukan aksi, ditunda membawa tanda tanpa memutus", async () => {
+    kueri.draf.findOne.mockResolvedValue(model(aktif()));
+    transkrip("Satujui");
+    const bawa = (mediaUrl: string) => ({ ...suara, pesan: [{ ...suara.pesan[0], mediaUrl }] });
+    await expect(buatDrafDariWhatsApp(bawa("~diteruskan~meta-media:m1"), SEKARANG, "draf-1")).resolves.toBeUndefined();
+    expect(unduhMedia).toHaveBeenLastCalledWith({ wamid: "wamid0", mediaUrl: "meta-media:m1" });
+    transkrip("Satujui");
+    await expect(buatDrafDariWhatsApp(bawa("~ditunda~meta-media:m1"), SEKARANG, "draf-1"))
+      .resolves.toEqual({ status: "aksi", aksi: "setujui", draftId: "draf-1", ditunda: true });
+    expect(unduhMedia).toHaveBeenLastCalledWith({ wamid: "wamid0", mediaUrl: "meta-media:m1" });
+  });
+
+  it("percobaan ulang pesan tertaut yang drafnya sudah diputus di web dibalas penjelasan, bukan diam", async () => {
+    kueri.draf.findOne.mockImplementation(async ({ where }) => where.status === "menunggu" ? null
+      : model({ jenis: "pesanan_baru", status: "ditolak", orderId: null, ditolakPada: SEKARANG, updatedAt: SEKARANG }));
+    const tertaut = { ...milikUji, pesan: [{ ...milikUji.pesan[0], draftId: "draf-web" }] };
+    await expect(buatDrafDariWhatsApp(tertaut, SEKARANG)).resolves.toBeUndefined();
+    expect(kirimKartu).not.toHaveBeenCalled();
+    expect(kirimTeks).toHaveBeenCalledExactlyOnceWith(milikUji.nomorWa, expect.stringContaining("sudah ditolak"), "kartu-lama:p0");
+  });
+
+  it("suara \"Oke\" atas kartu teks tidak menambah peringatan media dan tidak mengirim ulang kartu", async () => {
+    const draf = aktif({ data: { ...dataLengkap, kirim: { ...dataLengkap.kirim, jam: null } } });
+    kueri.draf.findOne.mockImplementation(() => model(draf));
+    kueri.draf.update.mockImplementation((patch) => Object.assign(draf, patch));
+    kueri.pesanMasuk.findAll.mockResolvedValue(["Bu Uji 25 Snack Box, ambil 8 Des, DP Rp50.000", "jam 5 sore"]
+      .map((isi, i) => model({ ...milikUji.pesan[0], id: `lama-${i}`, isi })));
+    ekstrak.mockResolvedValueOnce({ ...catatan, berhasil: true, galat: null,
+      data: ekstraksi({ menjawab_draf: true, kirim: kirim({ jam: "17:00", bukti: "jam 5 sore" }) }) });
+    await buatDrafDariWhatsApp({ ...milikUji, pesan: [{ ...milikUji.pesan[0], id: "p-jam", isi: "jam 5 sore" }] }, SEKARANG, "draf-1");
+    expect(kirimKartu).toHaveBeenCalledOnce();
+    expect(draf.pemeriksaan.some(({ kolom }: { kolom: string }) => kolom === "media")).toBe(false);
+    const versi = kueri.draf.update.mock.calls.length;
+    transkrip("Oke");
+    await buatDrafDariWhatsApp({ ...suara, pesan: [{ ...suara.pesan[0], id: "p-oke" }] }, SEKARANG, "draf-1");
+    expect(kirimKartu).toHaveBeenCalledOnce();
+    expect(kueri.draf.update).toHaveBeenCalledTimes(versi);
+    expect(kirimTeks).toHaveBeenCalledExactlyOnceWith(milikUji.nomorWa, TEKS_KARTU_TANPA_PERUBAHAN, "kartu-tetap:p-oke");
   });
 
   it("jawaban yang tidak mengubah kartu dibalas penjelasan, kartu tidak dikirim ulang", async () => {

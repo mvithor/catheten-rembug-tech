@@ -2,13 +2,17 @@ import {
   klaimPesanMasuk,
   MAKS_PERCOBAAN_PESAN,
   denganKunciPenyapu,
+  aksiSudahAmbigu,
   putusanSudahDitunda,
   simpanHasilSapuan,
+  tandaiAksiAmbigu,
   tandaiPutusanDitunda,
+  tandaiSuaraDitunda,
   type HasilPesan,
   type KelompokPesan,
   type PesanDiklaim,
 } from "@/lib/layanan/pesan-masuk";
+import { PENANDA_SUARA_DITUNDA, suaraDitunda, tambahPenanda } from "@/lib/layanan/penanda-pesan";
 import { pilahPesan, type JenisRute, type RutePesan } from "./pemilah";
 
 type PenanganRute = {
@@ -26,13 +30,22 @@ function rencanaKelompok(kelompok: KelompokPesan, sekarang: Date): Pekerjaan[] {
   let kunciLama: string | null = null;
   let adaPesanBaru = false;
 
-  for (const pesan of kelompok.pesan) {
+  for (const asli of kelompok.pesan) {
+    let pesan = asli;
     let rute = pilahPesan(pesan, kelompok.drafAktif, sekarang);
+    // Suara satu kata ("setujui") baru terbaca setelah AI. Bila didahului pesan baru, tandai dulu
+    // agar kata aksinya tidak memutus draf lama, juga pada percobaan ulang.
+    if (pesan.tipe === "suara" && !pesan.draftId && adaPesanBaru && rute.jenis === "jawaban_draf" && !suaraDitunda(pesan)) {
+      pesan = { ...pesan, mediaUrl: tambahPenanda(pesan.mediaUrl, PENANDA_SUARA_DITUNDA) };
+    }
     // Teks "ya"/"tolak" tidak menunjuk kartu. Setelah pesan baru, yang dimaksud pemilik belum tentu
     // draf lama. Pesan yang sudah tertaut draf (percobaan ulang keputusan) tetap diproses.
     if (putusanSudahDitunda(pesan) || (rute.jenis === "aksi_draf" && pesan.tipe === "teks" && !pesan.draftId && adaPesanBaru)) {
       rute = { jenis: "putusan_ditunda" };
     }
+    // Teks yang sudah dijawab "ada N kartu" tetap dijawab sama pada percobaan ulang.
+    const jumlahAmbigu = aksiSudahAmbigu(pesan);
+    if (jumlahAmbigu && rute.jenis !== "putusan_ditunda") rute = { jenis: "aksi_ambigu", jumlah: jumlahAmbigu };
     adaPesanBaru ||= rute.jenis === "jawaban_draf" || rute.jenis === "draf_baru";
     if (rute.jenis === "jawaban_draf" || rute.jenis === "draf_baru") {
       // Kelompok yang pernah disimpan hanya mengulang pengiriman kartunya.
@@ -83,6 +96,16 @@ export async function sapuPesanMasuk(penangan: PenanganPesan) {
       const ditunda = rencana.flatMap(({ rute, pesan }) => rute.jenis === "putusan_ditunda"
         ? pesan.filter((satu) => !putusanSudahDitunda(satu)).map(({ id }) => id) : []);
       if (ditunda.length) await tandaiPutusanDitunda(accountId, ditunda);
+      for (const jumlah of new Set(rencana.flatMap(({ rute }) => rute.jenis === "aksi_ambigu" ? [rute.jumlah] : []))) {
+        const baru = rencana.flatMap(({ rute, pesan }) => rute.jenis === "aksi_ambigu" && rute.jumlah === jumlah
+          ? pesan.filter((satu) => !aksiSudahAmbigu(satu)).map(({ id }) => id) : []);
+        if (baru.length) await tandaiAksiAmbigu(accountId, baru, jumlah);
+      }
+      const lama = new Map(kelompok.pesan.map((satu) => [satu.id, satu.mediaUrl]));
+      const suara = rencana.flatMap(({ pesan }) => pesan.filter((satu) => suaraDitunda(satu) && !suaraDitunda({
+        tipe: "suara", mediaUrl: lama.get(satu.id) ?? null,
+      })).map(({ id }) => id));
+      if (suara.length) await tandaiSuaraDitunda(accountId, suara);
       for (const { rute, pesan } of rencana) {
         const status = await jalankanPenangan(penangan, { ...kelompok, pesan }, rute);
         for (const { id, percobaan } of pesan) hasil.push({ accountId, id, percobaan, hasil: status });

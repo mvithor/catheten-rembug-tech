@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { Op } from "sequelize";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const token = { create: vi.fn() };
+const token = { create: vi.fn(), findOne: vi.fn(), update: vi.fn() };
 const model = { LoginToken: { findOne: vi.fn() }, Account: { findOne: vi.fn() } };
 const kueriAkun = vi.fn(() => ({ token }));
 vi.mock("@/lib/db", () => ({ getDb: () => ({ model }), kueriAkun }));
@@ -19,6 +19,53 @@ beforeEach(() => {
   vi.stubEnv("DEMO_ACCESS_CODE", "kode-uji");
 });
 afterEach(() => vi.unstubAllEnvs());
+
+describe("tautan masuk dengan kunci (percobaan ulang)", () => {
+  const tujuan = "/pesanan/30000000-0000-4000-8000-000000000000";
+
+  beforeEach(() => vi.stubEnv("SESSION_SECRET", "rahasia-uji"));
+
+  it("kunci yang sama menghasilkan tautan yang sama dan tidak menambah baris selama masih berlaku", async () => {
+    token.findOne.mockResolvedValueOnce(null);
+    const pertama = await buatTautanMasuk("akun-a", { tujuan, kunci: "setujui:p1", sekarang });
+    token.findOne.mockResolvedValueOnce({ getDataValue: () => new Date(sekarang.getTime() + 30 * 60_000) });
+    const ulang = await buatTautanMasuk("akun-a", { tujuan, kunci: "setujui:p1", sekarang: new Date(sekarang.getTime() + 5_000) });
+    expect(ulang).toBe(pertama);
+    expect(token.create).toHaveBeenCalledExactlyOnceWith({
+      tokenHash: hex(`${new URL(pertama).searchParams.get("t")}\n${tujuan}`),
+      berlakuSampai: new Date(sekarang.getTime() + 30 * 60_000),
+    });
+    expect(token.update).toHaveBeenCalledOnce();
+  });
+
+  it("kunci, akun, atau tujuan berbeda menghasilkan token berbeda; token bukan hash polos dari kunci", async () => {
+    token.findOne.mockResolvedValue(null);
+    const ambil = async (akun: string, kunci: string, ke = tujuan) =>
+      new URL(await buatTautanMasuk(akun, { tujuan: ke, kunci, sekarang })).searchParams.get("t");
+    const token1 = await ambil("akun-a", "setujui:p1");
+    expect(new Set([token1, await ambil("akun-a", "setujui:p2"), await ambil("akun-b", "setujui:p1"),
+      await ambil("akun-a", "setujui:p1", "/pesanan")]).size).toBe(4);
+    expect(token1).not.toContain("setujui");
+  });
+
+  it("baris kedaluwarsa diperpanjang pada percobaan ulang; token tanpa kunci tetap acak", async () => {
+    token.findOne.mockResolvedValue({ getDataValue: () => new Date(sekarang.getTime() - 1) });
+    await buatTautanMasuk("akun-a", { tujuan, kunci: "setujui:p1", sekarang });
+    expect(token.update).toHaveBeenCalledExactlyOnceWith(
+      { berlakuSampai: new Date(sekarang.getTime() + 30 * 60_000) }, { where: { tokenHash: expect.any(String) } },
+    );
+    expect(token.create).not.toHaveBeenCalled();
+    const a = await buatTautanMasuk("akun-a", { tujuan, sekarang });
+    const b = await buatTautanMasuk("akun-a", { tujuan, sekarang });
+    expect(a).not.toBe(b);
+    expect(token.findOne).toHaveBeenCalledTimes(1);
+  });
+
+  it("tanpa SESSION_SECRET token berkunci ditolak, bukan ditebak", async () => {
+    vi.stubEnv("SESSION_SECRET", "");
+    await expect(buatTautanMasuk("akun-a", { tujuan, kunci: "k", sekarang })).rejects.toThrow("SESSION_SECRET");
+  });
+});
 
 describe("tautan masuk", () => {
   it("menyimpan hanya hash, berlaku 30 menit, dan menaut ke /masuk", async () => {

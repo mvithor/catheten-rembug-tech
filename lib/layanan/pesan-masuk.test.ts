@@ -1,10 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { klaimPesanMasuk, denganKunciPenyapu, konteksTombol, simpanHasilSapuan, simpanPesanWhatsApp } from "./pesan-masuk";
+import {
+  aksiSudahAmbigu, klaimPesanMasuk, denganKunciPenyapu, konteksTombol, simpanHasilSapuan, simpanPesanWhatsApp, tandaiAksiAmbigu,
+} from "./pesan-masuk";
 
 const { kueri, transaksi, buatPesan } = vi.hoisted(() => ({ kueri: vi.fn(), transaksi: vi.fn(), buatPesan: vi.fn() }));
+const { ubahPesan } = vi.hoisted(() => ({ ubahPesan: vi.fn() }));
 vi.mock("@/lib/db", () => ({
   getDb: () => ({ sequelize: { query: kueri, transaction: transaksi } }),
-  kueriAkun: () => ({ pesanMasuk: { create: buatPesan } }),
+  kueriAkun: () => ({ pesanMasuk: { create: buatPesan, update: ubahPesan } }),
 }));
 
 describe("akses antrean penyapu", () => {
@@ -70,6 +73,39 @@ describe("akses antrean penyapu", () => {
     expect(konteksTombol(satu)).toBe("wamid.kartu");
     expect(konteksTombol(dua)).toBeNull();
     expect(konteksTombol({ tipe: "foto", mediaUrl: "konteks-wa:x" })).toBeNull();
+  });
+
+  it("menyimpan penanda diteruskan di media_url tanpa menghilangkan rujukan media", async () => {
+    buatPesan.mockResolvedValue({});
+    const dasar = {
+      from: "628000000002", wamid: "w1", timestamp: 1, mimeType: null, phoneNumberId: null, mediaId: null,
+    };
+    await simpanPesanWhatsApp("a", "e1", { ...dasar, tipe: "teks", isi: "Ya", mediaUrl: null, diteruskan: true }, waktu);
+    await simpanPesanWhatsApp("a", "e2", { ...dasar, tipe: "suara", isi: null, mediaUrl: "meta-media:m1", diteruskan: true }, waktu);
+    await simpanPesanWhatsApp("a", "e3", { ...dasar, tipe: "teks", isi: "Ya", mediaUrl: null, diteruskan: false }, waktu);
+    expect(buatPesan.mock.calls.map(([isi]) => isi.mediaUrl)).toEqual(["~diteruskan~", "~diteruskan~meta-media:m1", null]);
+  });
+
+  it("menandai teks ambigu bersama jumlah kartu dan membacanya kembali", async () => {
+    ubahPesan.mockResolvedValue([1]);
+    await tandaiAksiAmbigu("a", ["p1"], 3);
+    expect(ubahPesan).toHaveBeenCalledExactlyOnceWith({ mediaUrl: "putusan-ambigu:3" }, expect.anything());
+    expect(aksiSudahAmbigu({ tipe: "teks", mediaUrl: "putusan-ambigu:3" })).toBe(3);
+    expect(aksiSudahAmbigu({ tipe: "teks", mediaUrl: "putusan-ambigu:1" })).toBeNull();
+    expect(aksiSudahAmbigu({ tipe: "teks", mediaUrl: "putusan-ditunda" })).toBeNull();
+    expect(aksiSudahAmbigu({ tipe: "suara", mediaUrl: "putusan-ambigu:3" })).toBeNull();
+  });
+
+  it("menghitung semua kartu menunggu nomor pengirim, bukan hanya yang terbaru", async () => {
+    const isi = { tipe: "teks", isi: "ya", mediaUrl: null, waMessageId: null, diterimaPada: waktu };
+    kueri.mockResolvedValue([
+      { ...isi, id: "p1", eventId: "e1", accountId: "a", nomorWa: "628000000001", percobaan: 1,
+        draftId: "draf-b", drafDibuatPada: waktu, pertanyaan: [], jumlahMenunggu: 2 },
+    ]);
+    expect(await klaimPesanMasuk()).toMatchObject([{ drafAktif: { id: "draf-b", jumlahMenunggu: 2 } }]);
+    const [sql] = kueri.mock.calls[0] as [string];
+    expect(sql).toContain("COUNT(*) OVER () AS jumlah");
+    expect(sql).toContain("status = 'menunggu'");
   });
 
   it("mengelompokkan per akun dan nomor pengirim, dengan draf aktif milik nomor itu saja", async () => {

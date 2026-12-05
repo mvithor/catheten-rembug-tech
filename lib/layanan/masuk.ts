@@ -1,5 +1,5 @@
 // Masuk (Spek 05, K5): tautan dari bot dan kode akun demo.
-import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { isIP } from "node:net";
 import { Op } from "sequelize";
 import { getDb, kueriAkun } from "@/lib/db";
@@ -47,24 +47,38 @@ export function tujuanMasuk(nilai: string | null | undefined): string {
 const hashToken = (token: string, tujuan: string) =>
   sha256(tujuan === "/" ? token : `${token}\n${tujuan}`).toString("hex");
 
-/** Kembalikan tautan masuk untuk dikirim bot. Yang disimpan hanya hash token. */
+// Token yang diturunkan dari kunci (mis. ID pesan WhatsApp) sama pada percobaan ulang, jadi isi
+// balasan tetap sama dan kunci idempoten penyedia WhatsApp tidak bentrok. Hanya hash yang disimpan,
+// jadi token lama tidak bisa dibaca kembali dari tabel; tanpa SESSION_SECRET token ini tidak bisa ditebak.
+function tokenDariKunci(accountId: string, tujuan: string, kunci: string) {
+  const rahasia = process.env.SESSION_SECRET;
+  if (!rahasia) throw new Error("SESSION_SECRET wajib diisi.");
+  return createHmac("sha256", rahasia).update(`masuk\n${accountId}\n${tujuan}\n${kunci}`).digest("base64url");
+}
+
+/**
+ * Kembalikan tautan masuk untuk dikirim bot. Yang disimpan hanya hash token. Dengan `kunci`, token
+ * diturunkan dari kunci itu dan dipakai ulang bila barisnya masih berlaku, tanpa baris baru.
+ */
 export async function buatTautanMasuk(
   accountId: string,
-  opsi: { tujuan?: string; sekarang?: Date } = {},
+  opsi: { tujuan?: string; sekarang?: Date; kunci?: string } = {},
 ): Promise<string> {
   const asal = process.env.APP_URL;
   if (!asal) throw new Error("APP_URL wajib diisi.");
   const { sekarang = new Date() } = opsi;
   const tujuan = tujuanMasuk(opsi.tujuan);
 
-  const token = randomBytes(32).toString("base64url");
+  const token = opsi.kunci ? tokenDariKunci(accountId, tujuan, opsi.kunci) : randomBytes(32).toString("base64url");
   const tautan = new URL("/masuk", asal);
   tautan.searchParams.set("t", token);
   if (tujuan !== "/") tautan.searchParams.set("ke", tujuan);
-  await kueriAkun(accountId).token.create({
-    tokenHash: hashToken(token, tujuan),
-    berlakuSampai: new Date(sekarang.getTime() + UMUR_TAUTAN_MENIT * 60_000),
-  });
+  const tokenHash = hashToken(token, tujuan);
+  const berlakuSampai = new Date(sekarang.getTime() + UMUR_TAUTAN_MENIT * 60_000);
+  const kueri = kueriAkun(accountId);
+  const ada = opsi.kunci ? await kueri.token.findOne({ where: { tokenHash }, attributes: ["berlakuSampai"] }) : null;
+  if (!ada) await kueri.token.create({ tokenHash, berlakuSampai });
+  else if (ada.getDataValue("berlakuSampai") < berlakuSampai) await kueri.token.update({ berlakuSampai }, { where: { tokenHash } });
   return tautan.toString();
 }
 

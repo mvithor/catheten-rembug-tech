@@ -6,7 +6,7 @@ const PERSIS = new Map<string, KataAksi>([["ya", "setujui"], ["setujui", "setuju
 // menyetujui: tolak membuang draf, jadi harus persis. Awalan menyaring kata seperti "ketujuh".
 const MIRIP_SETUJUI = ["setujui", "setuju"];
 const PANJANG_MIN_MIRIP = 6;
-const JARAK_MAKS = 2;
+const JARAK_MAKS = 1;
 
 function jarakEdit(a: string, b: string): number {
   let sebelumnya = Array.from({ length: b.length + 1 }, (_, j) => j);
@@ -20,9 +20,13 @@ function jarakEdit(a: string, b: string): number {
   return sebelumnya[b.length];
 }
 
-/** "setujui" atau "tolak" bila seluruh pesan hanya satu kata aksi; kalimat yang lebih panjang mengembalikan null. */
+/**
+ * "setujui" atau "tolak" bila seluruh pesan hanya satu kata aksi. Kalimat lebih panjang, pertanyaan
+ * ("Setuju?"), dan kata berangka tidak pernah menjadi aksi. Pesan terusan disaring pemanggil.
+ */
 export function kenaliKataAksi(teks: string | null | undefined): KataAksi | null {
-  const kata = (teks ?? "").toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, " ").trim().split(/\s+/);
+  if (!teks || /[?？]/.test(teks) || /\p{N}/u.test(teks)) return null;
+  const kata = teks.toLowerCase().replace(/[^\p{L}\s]/gu, " ").trim().split(/\s+/);
   if (kata.length !== 1 || !kata[0]) return null;
   const [satu] = kata;
   const persis = PERSIS.get(satu);

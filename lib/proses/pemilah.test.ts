@@ -73,4 +73,36 @@ describe("pilahPesan", () => {
     expect(pilahPesan({ tipe: "teks", isi: "Alamatnya Jl. Contoh 12 ya" }, drafAlamat, sekarang))
       .toEqual({ jenis: "jawaban_draf", draftId: "draf-alamat" });
   });
+
+  describe("aksi satu kata tanpa niat", () => {
+    const baru = { ...draf, dibuatPada: new Date(sekarang.getTime() - 60_000) };
+
+    it.each(["Ya", "setujui", "tolak"])("%j yang diteruskan dari chat lain bukan putusan", (isi) => {
+      expect(pilahPesan({ tipe: "teks", isi, mediaUrl: "~diteruskan~" }, baru, sekarang)).toEqual({ jenis: "jawaban_draf", draftId: baru.id });
+      expect(pilahPesan({ tipe: "teks", isi, mediaUrl: "~diteruskan~" }, null, sekarang)).toEqual({ jenis: "draf_baru" });
+    });
+
+    it.each(["Setuju?", "Ya?", "Tolak?", "setujuan", "setuju 2", "ya1"])("%j bukan putusan", (isi) => {
+      expect(pilahPesan({ tipe: "teks", isi }, baru, sekarang)).toEqual({ jenis: "jawaban_draf", draftId: baru.id });
+    });
+
+    it("kartu yang sudah lewat 30 menit tidak diputus oleh teks baru, tetapi percobaan ulang tertaut tetap", () => {
+      const lama = { ...draf, dibuatPada: new Date(sekarang.getTime() - 31 * 60_000) };
+      expect(pilahPesan({ tipe: "teks", isi: "ya" }, lama, sekarang)).toEqual({ jenis: "draf_baru" });
+      expect(pilahPesan({ tipe: "teks", isi: "ya", draftId: lama.id }, lama, sekarang))
+        .toEqual({ jenis: "aksi_draf", aksi: "setujui", draftId: lama.id });
+    });
+
+    it("lebih dari satu kartu menunggu: tidak memutus, minta ketuk tombol", () => {
+      expect(pilahPesan({ tipe: "teks", isi: "ya" }, { ...baru, jumlahMenunggu: 2 }, sekarang)).toEqual({ jenis: "aksi_ambigu", jumlah: 2 });
+      expect(pilahPesan({ tipe: "teks", isi: "tolak" }, { ...baru, jumlahMenunggu: 3 }, sekarang)).toEqual({ jenis: "aksi_ambigu", jumlah: 3 });
+      expect(pilahPesan({ tipe: "teks", isi: "ya" }, { ...baru, jumlahMenunggu: 1 }, sekarang))
+        .toEqual({ jenis: "aksi_draf", aksi: "setujui", draftId: baru.id });
+    });
+
+    it("tombol tetap memutus kartunya sendiri walau banyak kartu menunggu", () => {
+      expect(pilahPesan({ tipe: "tombol", isi: "setujui:draf-x" }, { ...baru, jumlahMenunggu: 4 }, sekarang))
+        .toEqual({ jenis: "aksi_draf", aksi: "setujui", draftId: "draf-x" });
+    });
+  });
 });

@@ -31,6 +31,8 @@ export const TEKS_KARTU_DIPERBARUI = "Kartu ini sudah diperbarui. Gunakan kartu 
 export const TEKS_PERIKSA_KARTU_TERBARU = "Kartu ini sudah diperbarui. Periksa kartu terbaru lalu setujui.";
 export const TEKS_PUTUSAN_DITUNDA =
   "Ada pesan baru sebelum balasan ini, jadi belum ada yang diputuskan. Periksa kartu terbaru lalu setujui atau tolak.";
+/** Teks "ya"/"tolak" tanpa tombol saat beberapa kartu menunggu: tidak ada yang diputus. */
+export const teksKartuAmbigu = (jumlah: number) => `Ada ${jumlah} kartu menunggu. Ketuk tombol pada kartu yang dimaksud.`;
 export const teksDrafSudahDitolak = (jam: string) =>
   `Draf ini sudah ditolak pukul ${formatJam(jam)}. Tidak ada yang disimpan. Teruskan ulang chat-nya bila ingin mencatat lagi.`;
 export const teksPesananSudahTersimpan = (masukan: { nama: string | null; jam: string; tautan: string }) =>
@@ -275,33 +277,33 @@ export function teksTersimpan(masukan: {
     "",
     `Total ${tanggal}: ${jumlahPesanan} pesanan, ${tulisJumlahSatuan(itemHarian)}`,
     `Lihat pesanan: ${tautan}`,
-    ...(pelanggan ? ["Pesan berikut bisa diteruskan ke pelanggan."] : []),
+    ...(pelanggan ? ["Pesan di atas bisa diteruskan ke pelanggan."] : []),
   ].join("\n");
   return { pemilik, pelanggan };
 }
 
-export type PesananHariIni = Pick<
-  PesananRingkas,
-  "namaTampil" | "jamKirim" | "item" | "sisa" | "statusBayar"
-> & { status?: PesananRingkas["status"] };
+export type PesananHariIni = Pick<PesananRingkas, "namaTampil" | "jamKirim" | "sisa" | "statusBayar"> & {
+  status?: PesananRingkas["status"];
+  item: (PesananRingkas["item"][number] & { satuan?: string })[];
+};
 
-/** Balasan perintah "hari ini". Pesanan berstatus batal dilewati. */
+/** Balasan perintah "hari ini". Pesanan berstatus batal dilewati. Item tanpa satuan dihitung box. */
 export function teksHariIni(tanggal: string, pesanan: PesananHariIni[]): string {
   const jalan = pesanan
     .filter((p) => p.status !== "batal")
     .sort((a, b) => (a.jamKirim ?? "99").localeCompare(b.jamKirim ?? "99"));
   if (jalan.length === 0) return TEKS_HARI_INI_KOSONG;
 
-  const box = jalan.reduce((t, p) => t + p.item.reduce((n, i) => n + i.jumlah, 0), 0);
+  const total = tulisJumlahSatuan(jalan.flatMap((p) => p.item));
   const baris = jalan.map((p) => {
-    const item = p.item.map((i) => `${i.namaMenu} ${i.jumlah}`).join(" + ");
+    const item = p.item.map((i) => `${i.namaMenu} ${i.jumlah}${i.satuan && i.satuan !== "box" ? ` ${i.satuan}` : ""}`).join(" + ");
     const bayar =
       p.statusBayar === "lunas"
         ? "lunas"
         : `${p.statusBayar === "dp" ? "sisa" : "belum bayar"} ${formatUang(p.sisa)}`;
     return `${p.jamKirim ? formatJam(p.jamKirim) : "jam ?"} ${p.namaTampil}, ${item}, ${bayar}`;
   });
-  return [`${formatTanggal(tanggal)}: ${jalan.length} pesanan, ${box} box`, ...baris].join("\n");
+  return [`${formatTanggal(tanggal)}: ${jalan.length} pesanan, ${total}`, ...baris].join("\n");
 }
 
 // Jawaban "Tanya ke bot" ada di teks-jawab.ts. Yang ini untuk halaman Tambah, yang menolak pertanyaan.

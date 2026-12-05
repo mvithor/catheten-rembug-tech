@@ -18,6 +18,7 @@ import {
 import { kapasitasUntuk } from "./kapasitas";
 import { ambilPesananRingkas } from "./pesanan-ringkas";
 import { teksTanyaPelanggan } from "./teks-tanya";
+import { rujukanMedia } from "./penanda-pesan";
 
 const BUKTI_TIDAK_ADA = "Isian ini tidak ditemukan di pesan.";
 
@@ -43,7 +44,8 @@ function bentukDraf(baris: BarisDraf, sasaran: Draf["sasaran"], menu: MenuAktif[
     dibuatPada: baris.createdAt.toISOString(),
     sumber: sumberDraf(pesan),
     teksAsli: teksPesanDraf(pesan) || null,
-    mediaUrl: pesan.find(({ mediaUrl }) => mediaUrl)?.mediaUrl ?? null,
+    // Penanda di media_url (diteruskan, ditunda) bukan rujukan media; teks tidak punya media.
+    mediaUrl: pesan.filter(({ tipe }) => tipe === "suara" || tipe === "foto").map(rujukanMedia).find(Boolean) ?? null,
     data: baris.data,
     pemeriksaan: baris.pemeriksaan,
     pertanyaan: baris.pertanyaan.slice(0, 3),
