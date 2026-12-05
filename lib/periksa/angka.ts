@@ -1,6 +1,13 @@
 // Pembaca angka dan uang Jawa/Indonesia. Kata dasar diambil dari kamus tim,
 // ditambah kata Indonesia dan kata pengali yang tidak tercantum sebagai entri tunggal.
 import kamus from "@/docs/data/kamus.json";
+import type { EkstraksiV1 } from "@/lib/kontrak";
+
+export function hargaPesanSah(item: Pick<EkstraksiV1["item"][number], "harga_satuan" | "bukti_harga">) {
+  const { harga_satuan: harga, bukti_harga: bukti } = item;
+  return harga != null && harga >= 1000 && Boolean(bukti && /@|\bharga\b|\brp(?=\.?\s*\d)|(?<![a-z])(?:rb|ribu|k)\b|[.,]000\b/i.test(bukti)
+    && bacaAngka(bukti).some((satu) => satu.nilai === harga));
+}
 
 export type AngkaTerbaca = {
   nilai: number;
@@ -37,7 +44,7 @@ function pecah(teks: string): string[] {
       .toLowerCase()
       .replace(/sèket/g, "seket")
       .replace(/\brp\.?\s*/g, " ")
-      .match(/\d{1,3}(?:\.\d{3})+|\d+(?:,\d+)?|[a-z]+/g) ?? []
+      .match(/\d{1,3}(?:\.\d{3})+|\d{1,3}(?:,\d{3})+(?!\d)|\d+(?:,\d+)?|[a-z]+/g) ?? []
   );
 }
 
@@ -62,7 +69,7 @@ export function bacaAngka(teks: string): AngkaTerbaca[] {
 
     if (/^\d/.test(t)) {
       if (sisa) tutup();
-      const nilai = /^\d{1,3}(\.\d{3})+$/.test(t) ? Number(t.replace(/\./g, "")) : Number(t.replace(",", "."));
+      const nilai = /^\d{1,3}(?:(?:\.\d{3})+|(?:,\d{3})+)$/.test(t) ? Number(t.replace(/[.,]/g, "")) : Number(t.replace(",", "."));
       sisa = nilai;
       satuan = Number.isInteger(nilai) && nilai < 10 ? nilai : 0;
       isi = true;

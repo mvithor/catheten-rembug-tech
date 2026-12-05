@@ -1,7 +1,8 @@
 // Menggabungkan jawaban pemilik (menjawab_draf) ke data draf. Hanya kolom terisi yang menimpa.
 import type { EkstraksiV1 } from "@/lib/kontrak";
 import { cariMenu, samakan, sebutanMenu, type MenuAktif } from "./perubahan";
-import { namaCocok } from "./sasaran";
+import { cariSasaran, namaCocok, namaDalamBukti, type PesananAktif } from "./sasaran";
+import { hariDari, hariDisebut, tanggalAngkaDisebut, tanggalCocok, tanggalJakarta } from "./tanggal";
 
 type Item = EkstraksiV1["item"][number];
 
@@ -57,6 +58,7 @@ export function gabungJawaban(lama: EkstraksiV1, jawaban: EkstraksiV1, menu: Men
 
   const { status, nominal, bukti } = jawaban.bayar;
   const bayar = timpa(lama.bayar, { status, nominal, bukti });
+  if (nominal !== null || status !== null) delete bayar.tambahan;
   if (jawaban.bayar.status === "belum_bayar") bayar.nominal = null;
 
   const terjawab = new Set<string>();
@@ -86,15 +88,42 @@ export function gabungJawaban(lama: EkstraksiV1, jawaban: EkstraksiV1, menu: Men
 }
 
 /** Tolak penggabungan pesanan baru meskipun AI mengisi menjawab_draf. */
-export function jawabanUntukDraf(lama: EkstraksiV1, jawaban: EkstraksiV1, teks: string) {
+export function jawabanUntukDraf(lama: EkstraksiV1, jawaban: EkstraksiV1, teks: string, konteks: {
+  pesananAktif: PesananAktif[]; orderId: string | null; sekarang: Date;
+}) {
+  const isi = [teks, jawaban.transkrip].filter(Boolean).join("\n");
   const nama = jawaban.pelanggan.nama;
-  const namaLama = lama.pelanggan.nama;
-  if (nama && namaLama && !namaCocok(nama, [namaLama])) return false;
+  const namaLama = lama.pelanggan.nama && (namaDalamBukti(lama.pelanggan.nama, lama.pelanggan.bukti ?? "") ?? lama.pelanggan.nama);
+  const namaJawaban = nama && (namaDalamBukti(nama, jawaban.pelanggan.bukti ?? "", isi) ?? nama);
+  if (namaJawaban && (!namaLama || !namaCocok(namaJawaban, [namaLama]))) return false;
+  const namaDiPesan = konteks.pesananAktif.flatMap((p) => [p.namaTampil, ...(p.namaLain ?? [])])
+    .map((n) => namaDalamBukti(n, isi)).filter((n): n is string => Boolean(n));
+  if (jawaban.intent === "ubah" && !namaJawaban && namaDiPesan.some((n) => !namaLama || !namaCocok(n, [namaLama]))) return false;
+  const tanggal = lama.kirim.tanggal ?? konteks.pesananAktif.find((p) => p.id === konteks.orderId)?.tanggalKirim;
+  if (!tanggal && tanggalAngkaDisebut(isi, true).length) return false;
+  if (tanggal) {
+    if (jawaban.kirim.tanggal && jawaban.kirim.tanggal !== tanggal) return false;
+    if (tanggalAngkaDisebut(isi).some((rujukan) => !tanggalCocok(tanggal, rujukan))) return false;
+    if (hariDisebut(isi).some((hari) => hari !== hariDari(tanggal))) return false;
+    const acuan = new Date(`${tanggalJakarta(konteks.sekarang)}T00:00:00Z`);
+    const selisihHari = (Date.parse(`${tanggal}T00:00:00Z`) - acuan.getTime()) / 86_400_000;
+    if ([/\b(?:hari ini|dina iki)\b/i, /\b(?:besok|sesuk|sesok)\b/i, /\b(?:lusa|sesuke)\b/i]
+      .some((pola, jarak) => pola.test(isi) && jarak !== selisihHari)) return false;
+  }
+  if (jawaban.intent === "ubah" && (namaJawaban || namaDiPesan.length || /\b(?:ubah|revisi|koreksi)\s+pesanan\b/i.test(isi))) {
+    const namaSasaran = namaJawaban ?? namaDiPesan[0];
+    if (!namaSasaran) return false;
+    const calon = cariSasaran({ ekstraksi: { ...jawaban, pelanggan: { ...jawaban.pelanggan, nama: namaSasaran } },
+      teks, pesananAktif: konteks.pesananAktif, sekarang: konteks.sekarang });
+    if (calon.some(({ id }) => id !== konteks.orderId)) return false;
+  }
+  const tandaKoreksi = /\b(?:bukan|ganti|ubah|revisi|koreksi|ralat|seharusnya|harusnya|maksudnya|jadi)\b/i.test(isi);
   const berisiPesanan = jawaban.item.some((i) => sebutanMenu(i) && i.jumlah !== null);
-  const pesanLengkap = berisiPesanan && (Boolean(jawaban.kirim.tanggal && (nama || jawaban.kirim.jam || jawaban.kirim.cara || jawaban.bayar.status))
-    || /\b(?:pesan|pesanan baru|order)\b/i.test(teks));
+  const pesanLengkap = berisiPesanan && (!tandaKoreksi && Boolean(nama || jawaban.kirim.tanggal
+    || (jawaban.bayar.status && (jawaban.kirim.cara || jawaban.kirim.jam)))
+    || /\b(?:pesan|pesanan baru|order)\b/i.test(isi));
   if (pesanLengkap) return false;
-  const koreksi = lama.intent === "pesanan_baru" && /\b(?:bukan|ganti|ubah|revisi|koreksi|ralat|seharusnya|harusnya|maksudnya|jadi)\b/i.test(teks)
+  const koreksi = lama.intent === "pesanan_baru" && tandaKoreksi
     && (jawaban.item.length > 0 || Boolean(jawaban.kirim.jam || jawaban.kirim.tanggal));
   return (jawaban.intent === lama.intent && jawaban.menjawab_draf)
     || (koreksi && (jawaban.intent === "ubah" || jawaban.intent === "pesanan_baru"));

@@ -9,6 +9,7 @@ const { ambilKlaim, simpanHasil, denganKunci } = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/layanan/pesan-masuk", () => ({
+  MAKS_PERCOBAAN_PESAN: 3,
   klaimPesanMasuk: ambilKlaim,
   simpanHasilSapuan: simpanHasil,
   denganKunciPenyapu: denganKunci,
@@ -47,19 +48,47 @@ describe("sapuPesanMasuk", () => {
     await sapuPesanMasuk({ draf_baru: drafBaru, hari_ini: hariIni });
 
     expect(drafBaru.mock.calls.map(([konteks]) => [konteks.accountId, konteks.pesan.map(({ id }: PesanDiklaim) => id)]))
-      .toEqual([["akun-a", ["1", "3"]], ["akun-b", ["4"]]]);
+      .toEqual([["akun-a", ["1"]], ["akun-a", ["3"]], ["akun-b", ["4"]]]);
     expect(hariIni).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({ accountId: "akun-a", pesan: [pesan("2", "hari ini")] }),
       { jenis: "hari_ini" },
     );
     expect(simpanHasil).toHaveBeenCalledExactlyOnceWith([
       { accountId: "akun-a", id: "1", percobaan: 1, hasil: "selesai" },
-      { accountId: "akun-a", id: "3", percobaan: 1, hasil: "selesai" },
       { accountId: "akun-a", id: "2", percobaan: 1, hasil: "galat" },
+      { accountId: "akun-a", id: "3", percobaan: 1, hasil: "selesai" },
       { accountId: "akun-b", id: "4", percobaan: 1, hasil: "selesai" },
       { accountId: "akun-b", id: "5", percobaan: 1, hasil: "tunda" },
     ]);
     expect(ambilKlaim).toHaveBeenCalledTimes(1);
+  });
+
+  it("S2 menjaga urutan koreksi, Setujui, lalu koreksi yang datang sesudahnya", async () => {
+    denganKunci.mockImplementation((jalan) => jalan());
+    ambilKlaim.mockResolvedValue([{ ...kelompok("akun-a", pesan("1", "revisi 25"), pesan("2", "ya"), pesan("3", "jadi 30")),
+      drafAktif: { id: "draf-sama", dibuatPada: sekarang, pertanyaan: [] },
+    }]);
+    const urutan: string[] = [];
+    const koreksi = async (satu: KelompokPesan) => { urutan.push(satu.pesan.map((p) => p.id).join(",")); };
+    vi.useFakeTimers({ now: sekarang });
+    try {
+      await sapuPesanMasuk({ jawaban_draf: koreksi, aksi_draf: async ({ pesan: [satu] }) => { urutan.push(satu.id); } });
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(urutan).toEqual(["1", "2", "3"]);
+  });
+
+  it("S2 hanya mencoba balasan cadangan pada percobaan terakhir, termasuk jalur galat non-AI", async () => {
+    denganKunci.mockImplementation((jalan) => jalan());
+    ambilKlaim.mockResolvedValue([kelompok("akun-a", { ...pesan("1", "hari ini"), percobaan: 2 },
+      { ...pesan("2", "hari ini"), percobaan: 3 }, { ...pesan("3", "web"), percobaan: 3 })]);
+    const gagal = new Error("gagal layanan tiruan");
+    const cadangan = vi.fn().mockResolvedValue(undefined);
+    await sapuPesanMasuk({ hari_ini: vi.fn().mockRejectedValue(gagal), tautan_masuk: vi.fn().mockResolvedValue(undefined), gagal_terakhir: cadangan });
+    expect(cadangan).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ nomorWa: "628000000000",
+      pesan: [expect.objectContaining({ id: "2", percobaan: 3 })] }), gagal);
+    expect(simpanHasil.mock.calls[0][0].map(({ hasil }: { hasil: string }) => hasil)).toEqual(["galat", "galat", "selesai"]);
   });
 
   it("draf aktif per nomor: A menjawab drafnya, B membuat draf baru dan teks ya dari B tidak menyetujui draf A", async () => {

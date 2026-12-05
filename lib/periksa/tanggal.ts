@@ -16,6 +16,25 @@ export function hariDari(tanggal: string): number {
   return new Date(`${tanggal}T00:00:00Z`).getUTCDay();
 }
 
+const BULAN = ["januari", "februari", "maret", "april", "mei", "juni", "juli", "agustus", "september", "oktober", "november", "desember"];
+const BULAN_ANGKA = new Map(BULAN.flatMap((bulan, i) => [[bulan, i + 1], [bulan.slice(0, 3), i + 1]] as const));
+const TANGGAL_ANGKA = /\b(?:(\d{4})-(\d{2})-(\d{2})|(\d{1,2})\s+(januari|jan|februari|feb|maret|mar|april|apr|mei|juni|jun|juli|jul|agustus|agu|agust|september|sept|sep|oktober|okt|november|nov|desember|des)(?:\s+(\d{4}))?)\b/gi;
+type TanggalDisebut = { hari: number; bulan: number; tahun: number | null };
+
+export function tanggalAngkaDisebut(teks: string, khususSasaran = false): TanggalDisebut[] {
+  return [...teks.matchAll(TANGGAL_ANGKA)].flatMap((cocok) => {
+    const [, tahunIso, bulanIso, hariIso, hari, bulan, tahun] = cocok;
+    if (khususSasaran && !/\b(?:yang|sing)\s+(?:(?:tanggal|tgl)\s+)?$/i.test(teks.slice(0, cocok.index))) return [];
+    return [{ hari: Number(hariIso ?? hari), bulan: bulanIso ? Number(bulanIso) : BULAN_ANGKA.get(bulan.toLowerCase().slice(0, 3))!,
+      tahun: tahunIso || tahun ? Number(tahunIso ?? tahun) : null }];
+  });
+}
+
+export function tanggalCocok(tanggal: string, rujukan: TanggalDisebut) {
+  const [tahun, bulan, hari] = tanggal.split("-").map(Number);
+  return bulan === rujukan.bulan && hari === rujukan.hari && (rujukan.tahun === null || tahun === rujukan.tahun);
+}
+
 const NAMA_HARI: Record<string, number> = {
   minggu: 0, ahad: 0, ngahad: 0, mgg: 0, mgu: 0,
   senin: 1, senen: 1, senik: 1, sen: 1,

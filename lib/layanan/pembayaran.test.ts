@@ -86,7 +86,8 @@ describe("catat pembayaran", () => {
     const hasil = await catatPembayaran(akun, id, { jumlah: 200000, tanggal: "2026-12-06", cara: "tunai" }, db);
     PesananRingkasSchema.parse(hasil);
     expect(panggilan[0].sql).toContain("FOR UPDATE");
-    expect(tulisan()).toHaveLength(2);
+    expect(tulisan()).toHaveLength(3);
+    expect(tulisan().find(({ sql }) => sql.startsWith('UPDATE "public"."orders"'))?.sql).toContain('"updated_at"');
     expect(JSON.stringify(riwayat()?.nilai)).toContain("Pembayaran Rp200.000 dicatat.");
     periksaTransaksi(panggilan);
   });

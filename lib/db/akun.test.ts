@@ -46,6 +46,24 @@ describe("pembantu kueri per akun", () => {
     });
   });
 
+  it("T2 dan T3 memetakan versi kartu dan pesanan ke update Sequelize selain nilai bisnis", async () => {
+    const sequelize = new Sequelize(opsiKoneksi("postgresql://fixture@invalid.example/contoh"));
+    try {
+      const { Draft, Order } = siapkanModel(sequelize);
+      const update = vi.spyOn(sequelize.getQueryInterface(), "bulkUpdate").mockResolvedValue({});
+      const id = "20000000-0000-4000-8000-000000000001";
+      const akun = "10000000-0000-4000-8000-000000000001";
+      const versi = new Date("2026-12-05T04:00:00.012Z");
+      await tabelAkun(Draft, akun).update({ kartuWaId: null, updatedAt: versi }, { where: { id }, silent: true });
+      await tabelAkun(Order, akun).update({ total: 700000, updatedAt: versi }, { where: { id }, silent: true });
+      expect(update.mock.calls[0][1]).toEqual({ kartu_wa_id: null, updated_at: versi });
+      expect(update.mock.calls[1][1]).toEqual({ total: 700000, updated_at: versi });
+      for (const [, , where] of update.mock.calls) expect(where).toEqual({ [Op.and]: [{ account_id: akun }, { id }] });
+    } finally {
+      await sequelize.close();
+    }
+  });
+
   it("memakai id untuk accounts dan menolak akun kosong", () => {
     const { model, modelUji, tabel } = tabelUji("id");
     tabel.findOne();

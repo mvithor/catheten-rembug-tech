@@ -3,7 +3,11 @@ import { formatTanggal } from "@/lib/format";
 import type { Draf, EkstraksiV1 } from "@/lib/kontrak";
 import { namaCocok, namaDalamBukti, rapikan, tanpaSapaan, type PesananAktif } from "./sasaran";
 
-export type DrafMenunggu = { id: string; data: EkstraksiV1; pemeriksaan?: Draf["pemeriksaan"] };
+export type DrafMenunggu = { id: string; data: EkstraksiV1; orderId?: string | null; pemeriksaan?: Draf["pemeriksaan"] };
+export const PERINGATAN_SASARAN_GANDA = {
+  kolom: "sasaran.ganda", lulus: false,
+  pesan: "Ada kartu perubahan atau pembayaran lain untuk pesanan ini. Cek keduanya sebelum menyetujui.",
+};
 
 type Calon = { nama: string[]; tanggal: string | null; item: { menu: string | null; jumlah: number | null }[] };
 

@@ -36,7 +36,7 @@ const JUDUL: Record<JenisDraf, string> = {
 
 function labelKolom(kolom: string): string | null {
   // Baris "Bayar:" sudah menulis "belum disebut".
-  if (kolom === "bayar.status") return null;
+  if (kolom === "bayar.status" || kolom === "bayar.rencana") return null;
   if (kolom === "sasaran") return "pesanan yang mana";
   if (kolom === "perubahan") return "yang diubah";
   if (kolom.startsWith("pelanggan")) return "nama";
@@ -128,11 +128,14 @@ export function teksKartu(masukan: {
   // Peringatan ganda menjadi baris paling atas; pemotongan hanya memangkas bagian bawah.
   const ganda = pemeriksaan.find((p) => p.kolom === "ganda" && !p.lulus);
   const judul = jenis === "ubah" && sasaran ? `${JUDUL.ubah} ${sasaran.namaTampil}` : JUDUL[jenis];
-  const peringatan = pemeriksaan.filter((p) => !p.lulus && (p.kolom === "media" || p.kolom === "saran.nama" || p.kolom.startsWith("harga.")));
+  const peringatan = pemeriksaan.filter((p) => !p.lulus && (p.kolom === "media" || p.kolom === "saran.nama"
+    || p.kolom === "sasaran.ganda" || p.kolom.startsWith("harga.")));
+  const ringkasan = jenis === "ubah" && sasaran ? ringkasPerubahanDraf(data, sasaran, menu ?? [], saranJam(kirim) ?? undefined) : null;
   const baris: Baris[] = [
     ...(ganda ? [polos(ganda.pesan)] : []),
     polos(judul),
     ...peringatan.map(({ pesan }) => polos(pesan)),
+    ...(ringkasan?.catatanBayar ? [polos(ringkasan.catatanBayar)] : []),
   ];
   if (jenis !== "ubah" || !sasaran) {
     baris.push(jenis === "pesanan_baru" && !namaGagal ? dengan(namaTampil, data.pelanggan.bukti) : polos(namaTampil));
@@ -158,8 +161,7 @@ export function teksKartu(masukan: {
     const total = data.item.some((i) => i.harga_satuan != null) ? totalItemDraf(data.item, menu ?? []) : null;
     if (total !== null) baris.push(polos(`Total: ${formatUang(total)}`));
     baris.push(barisBayar());
-  } else if (jenis === "ubah" && sasaran) {
-    const ringkasan = ringkasPerubahanDraf(data, sasaran, menu ?? [], saranJam(kirim) ?? undefined);
+  } else if (ringkasan) {
     const bukti = data.item.map((i) => [i.menu ?? i.teks, i.bukti] as const);
     baris.push(...ringkasan.baris.map((b) => dengan(`${b.label}: ${tulisanPerubahan(b)}`, b.lama === b.baru ? null
       : bukti.find(([nama]) => nama === b.label)?.[1] ?? (b.label === "Pembayaran" ? bayar.bukti : b.label === "Jam kirim" ? kirim.bukti : null))));

@@ -130,7 +130,7 @@ it("U8 menandai tanggal, jumlah, dan nominal dari foto dan suara tanpa memblokir
 });
 
 it("U9 harga satuan dari pesan dipakai untuk pesanan dan diberi peringatan", () => {
-  const data = ekstraksi({ item: [item({ ...jumlah(10), harga_satuan: 40000, bukti: "Paket A 10 box harga 40rb" })],
+  const data = ekstraksi({ item: [item({ ...jumlah(10), harga_satuan: 40000, bukti: "Paket A 10 box harga 40rb", bukti_harga: "harga 40rb" })],
     bayar: { status: "dp", nominal: 375000, bukti: "DP 375rb" } });
   const hasil = periksaUji("Paket A 10 box harga 40rb, DP 375rb", data);
   expect(hasil.pemeriksaan).toContainEqual(expect.objectContaining({ kolom: "bayar.nominal", lulus: true }));

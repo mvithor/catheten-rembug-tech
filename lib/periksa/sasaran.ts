@@ -1,7 +1,7 @@
 // Mencari pesanan sasaran untuk ubah, batal, dan info bayar (Spek 02). Program, bukan AI.
 import type { EkstraksiV1, PesananRingkas } from "@/lib/kontrak";
 import { formatJam, formatTanggal } from "@/lib/format";
-import { hariDari, hariDisebut, tanggalJakarta } from "./tanggal";
+import { hariDari, hariDisebut, tanggalAngkaDisebut, tanggalCocok, tanggalJakarta } from "./tanggal";
 
 export type PesananAktif = Pick<
   PesananRingkas,
@@ -40,9 +40,11 @@ export function namaDalamBukti(nama: string, bukti: string, pesan = "") {
   const inti = tanpaSapaan(nama);
   if (!inti) return null;
   const cari = (teks: string) => {
-    const kata = rapikan(teks).split(" ");
     const panjang = inti.split(" ").length;
-    return kata.flatMap((_, indeks) => kata.slice(indeks, indeks + panjang).join(" ") === inti ? [kata[indeks - 1]] : []);
+    return teks.split(/[,.!?;:\r\n]+/).flatMap((potongan) => {
+      const kata = rapikan(potongan).split(" ");
+      return kata.flatMap((_, indeks) => kata.slice(indeks, indeks + panjang).join(" ") === inti ? [kata[indeks - 1] ?? ""] : []);
+    });
   };
   const kutipan = cari(bukti);
   if (!kutipan.length) return null;
@@ -120,6 +122,9 @@ export function cariSasaran(masukan: {
     calon = calon.filter((p) => p.jamKirim === waktu);
   }
   if (ekstraksi.intent !== "ubah" && tanggal) return calon.filter((p) => p.tanggalKirim === tanggal);
+
+  const rujukan = tanggalAngkaDisebut(isi, ekstraksi.intent === "ubah");
+  if (rujukan.length) return calon.filter((p) => rujukan.some((satu) => tanggalCocok(p.tanggalKirim, satu)));
 
   let hari = hariDisebut(isi);
   if (ekstraksi.intent === "ubah") {

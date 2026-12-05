@@ -17,6 +17,11 @@ export type RutePesan<Jenis extends JenisRute = JenisRute> = {
   [Kunci in Jenis]: { jenis: Kunci } & DataRute[Kunci];
 }[Jenis];
 
+export function drafMasihBaru(dibuatPada: Date, sekarang: Date) {
+  const umur = sekarang.getTime() - new Date(dibuatPada).getTime();
+  return umur >= 0 && umur <= 30 * 60_000;
+}
+
 export function pilahPesan(
   pesan: { tipe: TipePesanMasuk; isi: string | null; draftId?: string | null },
   drafAktif: DrafAktif | null,
@@ -38,8 +43,7 @@ export function pilahPesan(
     }
   }
 
-  const umurDraf = drafAktif && sekarang.getTime() - drafAktif.dibuatPada.getTime();
-  if (drafAktif && umurDraf !== null && umurDraf >= 0 && umurDraf <= 30 * 60_000) {
+  if (drafAktif && drafMasihBaru(drafAktif.dibuatPada, sekarang)) {
     return { jenis: "jawaban_draf", draftId: drafAktif.id };
   }
   return { jenis: "draf_baru" };

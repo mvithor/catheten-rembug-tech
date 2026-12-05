@@ -239,7 +239,7 @@ describe("teks bot", () => {
     });
     const kartu = teksKartu({ jenis: "ubah", data: ubah, pemeriksaan: [], sasaran });
     expect(kartu).toContain('Snack Box: 20 → 23\n_dari: "tambah tiga"_');
-    expect(kartu).toContain('Pembayaran: Belum dicatat → Lunas\n_dari: "sudah lunas"_');
+    expect(kartu).toContain('Pembayaran: Belum dicatat → Tambah pembayaran Rp276.000 (total dibayar Rp276.000)\n_dari: "sudah lunas"_');
     const bayar = ekstraksi({ intent: "info_bayar", bayar: { status: "lunas", nominal: 240000, bukti: "udah tf ya" } });
     expect(teksKartu({ jenis: "info_bayar", data: bayar, pemeriksaan: [], sasaran })).toContain(
       'Bayar: Lunas, Rp240.000\n_dari: "udah tf ya"_',

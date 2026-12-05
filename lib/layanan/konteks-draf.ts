@@ -47,16 +47,16 @@ export async function ambilSasaranDraf(kueri: Kueri, sekarang: Date, transaction
   });
 }
 
-/** Draf pesanan baru yang menunggu, untuk peringatan ganda. Satu kueri. */
+/** Satu kueri untuk pembanding pesanan baru dan perubahan/pembayaran bersasaran sama. */
 export async function ambilDrafMenunggu(kueri: Kueri, transaction?: Transaction): Promise<DrafMenunggu[]> {
   const baris = await kueri.draf.findAll({
-    where: { status: "menunggu", jenis: "pesanan_baru" },
-    attributes: ["id", "data", "pemeriksaan"],
+    where: { status: "menunggu", jenis: { [Op.in]: ["pesanan_baru", "ubah", "info_bayar"] } },
+    attributes: ["id", "data", "pemeriksaan", "orderId"],
     transaction,
   });
   return baris.map((satu) => {
-    const { id, data, pemeriksaan } = satu.get({ plain: true });
-    return { id, data, pemeriksaan };
+    const { id, data, pemeriksaan, orderId } = satu.get({ plain: true });
+    return { id, data, pemeriksaan, orderId };
   });
 }
 

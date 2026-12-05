@@ -39,6 +39,8 @@ export const EkstraksiV1Schema = z.strictObject({
     bukti: z.string().nullable(),
     /** Disetel program saat pesan lengkap diubah menjadi revisi pesanan tercatat. */
     kumulatif: z.boolean().optional(),
+    /** Disetel program bila pesan perubahan menyebut pembayaran tambahan. */
+    tambahan: z.boolean().optional(),
   }),
   ragu: z.array(z.strictObject({
     kolom: z.string(),

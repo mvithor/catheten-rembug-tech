@@ -2,12 +2,13 @@ import type { EkstraksiV1 } from "@/lib/kontrak";
 import { formatJam, formatTanggal, formatUang } from "@/lib/format";
 import { samakan, terapkanPerubahan, totalItem, type MenuAktif } from "@/lib/periksa/perubahan";
 import type { PesananAktif } from "@/lib/periksa/sasaran";
+import { rencanaBayarDraf } from "@/lib/periksa/rencana-bayar";
 
 const KOSONG = "Belum dicatat";
 const tulisCara = (cara: PesananAktif["cara"]) => cara === "diambil" ? "Ambil sendiri" : cara === "diantar" ? "Kirim" : KOSONG;
 
 export function ringkasPerubahanDraf(data: EkstraksiV1, sasaran: PesananAktif, menu: MenuAktif[], jamSaran?: string) {
-  const { kirim, bayar } = data;
+  const { kirim } = data;
   const item = terapkanPerubahan(sasaran.item, data.item, menu);
   const total = totalItem(item);
   const sisaItem = [...item];
@@ -17,8 +18,10 @@ export function ringkasPerubahanDraf(data: EkstraksiV1, sasaran: PesananAktif, m
   const waktu = (nilai: string | null | undefined, format: (nilai: string) => string) => nilai ? format(nilai) : KOSONG;
   const lamaBayar = sasaran.statusBayar === "dp" && sasaran.dibayar !== undefined ? `DP ${harga(sasaran.dibayar)}`
     : sasaran.statusBayar === "lunas" ? "Lunas" : sasaran.statusBayar === "belum_bayar" ? "Belum bayar" : KOSONG;
-  const baruBayar = bayar.status === "lunas" ? "Lunas" : bayar.nominal && bayar.status === "dp"
-    ? bayar.kumulatif ? `DP ${harga(bayar.nominal)}` : `Tambah DP ${harga(bayar.nominal)}` : lamaBayar;
+  const sudahDibayar = sasaran.dibayar ?? 0;
+  const rencana = rencanaBayarDraf(data, total, sudahDibayar);
+  const baruBayar = rencana.jumlah > 0
+    ? `Tambah pembayaran ${harga(rencana.jumlah)} (total dibayar ${harga(sudahDibayar + rencana.jumlah)})` : lamaBayar;
 
   function barisMenu(lama: PesananAktif["item"][number] | null, baru: PesananAktif["item"][number] | null) {
     const label = lama?.namaMenu ?? baru!.namaMenu;
@@ -33,6 +36,7 @@ export function ringkasPerubahanDraf(data: EkstraksiV1, sasaran: PesananAktif, m
   });
   return {
     total,
+    catatanBayar: rencana.peringatan ?? rencana.catatan,
     baris: [
       baris("Pelanggan", sasaran.namaTampil),
       ...daftarMenu,

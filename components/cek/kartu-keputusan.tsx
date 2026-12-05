@@ -12,6 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { HARIAN_MEMAKAI_CONTOH, tanggalDemo, kekuranganDraf, ubahDraf } from "@/lib/ui/data/harian";
 import { ringkasPerubahanDraf } from "@/lib/ui/data/perubahan-draf";
 import { cariMenu, samakan, terapkanPerubahan } from "@/lib/periksa/perubahan";
+import { rencanaBayarDraf } from "@/lib/periksa/rencana-bayar";
 import { judulKartuDraf, namaDitandai, namaTampilDraf, namaUntukKalimat } from "@/lib/ui/data/nama-draf";
 import { tanggalAcuanPesanan } from "@/lib/ui/data/pesanan";
 import { usePutusanDraf, type PutusanDraf } from "@/hooks/use-putusan-draf";
@@ -134,7 +135,9 @@ export function KartuKeputusan({ draf, menu, judul, deskripsi, posisi, selesai, 
     return subtotal + (hargaKhusus ?? menuTerpilih?.harga ?? 0) * Number(jumlah);
   }, 0);
   const total = !itemDiubah && asal.sasaran ? ringkasan?.total ?? asal.sasaran.total : totalItem;
-  const dpValid = statusBayar !== "dp" || Boolean(nominal && nominal > 0 && (total === 0 || nominal < total));
+  const dibayar = jadwalLama?.dibayar ?? 0;
+  const jumlahBayar = ringkasan ? rencanaBayarDraf({ intent: data.intent, bayar: { ...data.bayar, status: statusBayar, nominal } }, total, dibayar).jumlah : nominal ?? 0;
+  const dpValid = statusBayar !== "dp" || Boolean(nominal && nominal > 0 && (ringkasan ? jumlahBayar + dibayar <= total : total === 0 || nominal < total));
   const kurangAsal = kekuranganDraf(asal);
   const isiKurang = (!itemsValid && (itemDiubah || kurangAsal.includes("item"))) || (asal.jenis === "pesanan_baru" && !tanggal);
   const namaValid = ubah.namaPelanggan === undefined || ubah.namaPelanggan.trim().length > 0;
@@ -249,6 +252,7 @@ export function KartuKeputusan({ draf, menu, judul, deskripsi, posisi, selesai, 
                   </div>
                 ))}
               </dl>
+              {ringkasan.catatanBayar && <p className="mt-2 text-sm wrap-anywhere">{ringkasan.catatanBayar}</p>}
               <Button type="button" variant="secondary" className="my-4 h-touch md:h-9" aria-expanded={suntingUsulan}
                 aria-controls="isian-keputusan" onClick={() => setSuntingUsulan(!suntingUsulan)}>
                 {suntingUsulan ? "Tutup isian" : "Ubah usulan"}
@@ -329,11 +333,12 @@ export function KartuKeputusan({ draf, menu, judul, deskripsi, posisi, selesai, 
             )}
             {!kirimDiubah && <KutipanIsian bukti={data.kirim.bukti} className="order-6 col-span-2 -mt-3" />}
             <Kolom id="bayar-cek" label={ringkasan ? "Usulan pembayaran" : "Pembayaran"} ragu={raguBayar} bukti={bayarDiubah ? null : data.bayar.bukti} className="order-7 col-span-2 md:col-span-1">
-              <PilihanBayar id="bayar-cek" bayar={statusBayar} nominal={nominal} total={total} ragu={Boolean(raguBayar)}
+              <PilihanBayar id="bayar-cek" bayar={statusBayar} nominal={nominal}
+                total={ringkasan && data.bayar.tambahan ? Math.max(total - dibayar, 0) : total} bolehSamaTotal={Boolean(ringkasan)} ragu={Boolean(raguBayar)}
                 tanpaStatus={ringkasan ? "Tidak berubah" : undefined} petunjuk={bayarPetunjuk}
                 onChange={(statusBayar, nominal) => kolomDiubah({ statusBayar, nominal })} />
             </Kolom>
-            {statusBayar === "dp" && nominal !== null && (
+            {!ringkasan && statusBayar === "dp" && nominal !== null && (
               <div className="order-7 col-span-2 self-center md:col-span-1">
                 <p className="font-semibold">Jumlah DP</p>
                 <p>{formatUang(nominal)} · sisa {formatUang(total - nominal)}</p>
@@ -354,7 +359,7 @@ export function KartuKeputusan({ draf, menu, judul, deskripsi, posisi, selesai, 
             </Button>
           )}
         </div>
-        <PemeriksaanDraf pemeriksaan={asal.pemeriksaan.filter(bukanGanda)} />
+        <PemeriksaanDraf pemeriksaan={asal.pemeriksaan.filter((cek) => bukanGanda(cek) && (!ringkasan || cek.kolom !== "bayar.rencana"))} />
       </div>
       <div className="fixed inset-x-0 bottom-(--bottom-bar-height) z-30 flex items-center gap-3 border-t bg-card px-5 py-3 md:static md:mt-5 md:px-0">
         <KonfirmasiTolak nama={namaKalimat} sibuk={memuat} onTolak={putuskan} />

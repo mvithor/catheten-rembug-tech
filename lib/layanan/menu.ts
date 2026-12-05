@@ -9,6 +9,7 @@ const keMenu = ({ id, nama, harga, satuan, alias, isi, aktif }: Attributes<MenuI
   ({ id, nama, harga, satuan, alias, isi, aktif });
 
 function isiSimpan({ nama, harga, satuan, alias, isi, aktif }: SimpanMenu) {
+  if (harga <= 0) throw new GalatLayanan(400, "harga_tidak_sah", "Harga menu harus lebih dari Rp0.");
   if (harga > MAKS_INTEGER) throw new GalatLayanan(400, "harga_terlalu_besar", "Periksa harga menu.");
   return {
     nama: periksaPanjang("Nama menu", nama),

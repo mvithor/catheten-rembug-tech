@@ -39,6 +39,17 @@ export async function kunciPesanan(
   return pesanan;
 }
 
+/** Sequelize melewati update updatedAt saja. Tulis total yang sama bila hanya item/pembayaran berubah. */
+export function tulisPerubahanPesanan(
+  kueri: ReturnType<typeof kueriAkun>, pesanan: Pick<Attributes<Order>, "id" | "total" | "updatedAt">,
+  ubah: Partial<Attributes<Order>>, transaction: Transaction,
+) {
+  const data = Object.keys(ubah).length ? ubah : { total: pesanan.total };
+  const waktuLama = new Date(pesanan.updatedAt ?? 0).getTime() || 0;
+  const updatedAt = new Date(Math.max(Date.now(), waktuLama + 1));
+  return kueri.pesanan.update({ ...data, updatedAt }, { where: { id: pesanan.id }, transaction, silent: true });
+}
+
 export async function ringkasSatu(accountId: string, id: string, db: DbTulis): Promise<PesananRingkas> {
   const [pesanan] = await ambilPesananRingkas(accountId, { id }, db.model);
   if (!pesanan) throw new GalatLayanan(404, "pesanan_tidak_ada", "Pesanan tidak ditemukan.");
@@ -71,6 +82,7 @@ export async function catatPembayaran(
       { orderId, jumlah, cara: cara ?? null, tanggal, catatan: catatanRapi, draftId: null },
       { transaction },
     );
+    await tulisPerubahanPesanan(kueri, pesanan, {}, transaction);
     await kueri.riwayatPesanan.create({
       orderId,
       draftId: null,

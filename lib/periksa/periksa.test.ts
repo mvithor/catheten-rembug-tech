@@ -169,7 +169,7 @@ describe("pesanan sasaran", () => {
       item: [item({ menu: "Snack Box", selisih: 3, bukti: "tambah 3" })],
       bayar: { status: "dp", nominal: 270000, bukti: "DP 270rb" },
     });
-    const hasil = jalankan(data, "Galih tambah 3, DP 270rb", daftar);
+    const hasil = jalankan({ ...data, bayar: { ...data.bayar, bukti: "tambah DP 270rb" } }, "Galih tambah 3, tambah DP 270rb", daftar);
     expect(hasil.orderId).toBe("lain");
     expect(gagal(hasil)).toEqual([]); // 23 x 12.000 = 276.000
   });

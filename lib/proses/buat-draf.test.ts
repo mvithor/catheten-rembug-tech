@@ -4,11 +4,12 @@ import type { KelompokPesan } from "@/lib/layanan/pesan-masuk";
 import { TEKS_BUKAN_PESANAN } from "@/lib/wa/teks";
 import { TEKS_TANYA_KOSONG } from "@/lib/wa/teks-jawab";
 import { buatDrafDariWeb, buatDrafDariWhatsApp } from "./buat-draf";
+import { penanganWhatsApp } from "./penangan-whatsapp";
 
 const { kueri, ekstrak, transaksi, transaction, kirimKartu, kirimTeks, unduhMedia } = vi.hoisted(() => ({
   kueri: {
     menu: { findAll: vi.fn() },
-    pesanan: { findAll: vi.fn() },
+    pesanan: { findAll: vi.fn(), findOne: vi.fn() },
     pembayaran: { findAll: vi.fn() },
     draf: { create: vi.fn(), update: vi.fn(), findOne: vi.fn(), findAll: vi.fn() },
     pesanMasuk: { update: vi.fn(), findAll: vi.fn() },
@@ -61,7 +62,9 @@ beforeEach(() => {
 });
 
 describe("buat draf WhatsApp", () => {
-  it("U1 menyimpan draf ubah terhadap pesanan lama dan memuat pembayaran sekali untuk semua sasaran", async () => {
+  it("K1 menerapkan U1 walau ada draf menunggu dan memuat pembayaran sekali untuk semua sasaran", async () => {
+    const aktif = ekstraksi({ pelanggan: { nama: "Bu Uji", bukti: "Bu Uji" } });
+    kueri.draf.findOne.mockResolvedValue(model({ id: "draf-selain-rina", status: "menunggu", jenis: "pesanan_baru", data: aktif, pertanyaan: [] }));
     const lama = { ...pesanan("sasaran", "Bu Rina", "2026-12-06"), jamKirim: "10:00",
       item: [{ namaMenu: "Paket A", jumlah: 20, hargaSatuan: 35000 }], total: 700000 };
     kueri.pesanan.findAll.mockResolvedValue([model(lama), model({ ...lama, id: "lain", namaTampil: "Desi" })]);
@@ -73,11 +76,12 @@ describe("buat draf WhatsApp", () => {
     });
     ekstrak.mockResolvedValue({ ...catatan, berhasil: true, data });
     await buatDrafDariWhatsApp({ ...milikUji, pesan: [{ ...milikUji.pesan[0],
-      isi: "Rina pesan Paket A 25 box Minggu jam 10, DP 500rb" }] }, SEKARANG);
+      isi: "Rina pesan Paket A 25 box Minggu jam 10, DP 500rb" }] }, SEKARANG, "draf-selain-rina");
     expect(kueri.pembayaran.findAll).toHaveBeenCalledTimes(1);
     expect(kueri.draf.create).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ jenis: "ubah", orderId: "sasaran",
-      data: expect.objectContaining({ bayar: expect.objectContaining({ nominal: null }) }) }), { transaction });
+      data: expect.objectContaining({ bayar: expect.objectContaining({ nominal: 500000, kumulatif: true }) }) }), { transaction });
     expect(kirimKartu).toHaveBeenCalledExactlyOnceWith(milikUji.nomorWa, expect.stringContaining("Paket A: 20 → 25"), "draf-1", "kartu:p0");
+    expect(kirimKartu.mock.calls[0][1]).toContain("DP sudah tercatat.");
   });
 
   it("U3 dan U5 membalas perubahan kosong dan sasaran fiktif tanpa menulis draf", async () => {
@@ -102,7 +106,7 @@ describe("buat draf WhatsApp", () => {
   it("U10 mengoreksi kartu tanpa pertanyaan, lalu membuka kartu baru untuk nama lain atau pesanan lengkap", async () => {
     const lama = { ...data, item: [{ ...data.item[0], jumlah: 20, bukti: "20 Snack Box" }],
       kirim: kirim({ tanggal: "2026-12-08", jam: "10:00", cara: "diambil", bukti: "8 Des jam 10 ambil sendiri" }) };
-    const aktif = { id: "lama", jenis: "pesanan_baru", data: lama, pertanyaan: [], orderId: null };
+    const aktif = { id: "lama", jenis: "pesanan_baru", status: "menunggu", data: lama, pertanyaan: [], orderId: null };
     kueri.draf.findOne.mockImplementation(() => model(aktif));
     kueri.draf.update.mockImplementation((patch) => Object.assign(aktif, patch));
     kueri.pesanMasuk.findAll.mockResolvedValue(milikUji.pesan.map((p, i) => model({ ...p, isi: i === 0
@@ -132,6 +136,24 @@ describe("buat draf WhatsApp", () => {
       ["pesanan_baru", "Desi"], ["pesanan_baru", "Bu Uji"],
     ]);
     expect(aktif.data.item[0].jumlah).toBe(35);
+  });
+
+  it("S2 koreksi yang kalah balapan dengan Setujui dibalas sebagai kartu yang sudah tersimpan", async () => {
+    const aktif = { id: "draf-rina", status: "menunggu", jenis: "pesanan_baru", data, pertanyaan: [], orderId: null };
+    kueri.draf.findOne.mockResolvedValueOnce(model(aktif)).mockResolvedValueOnce(model({
+      ...aktif, status: "disetujui", orderId: "pesanan-rina", disetujuiPada: SEKARANG, updatedAt: SEKARANG,
+    }));
+    kueri.pesanan.findOne.mockResolvedValue(model({ namaTampil: "Bu Uji" }));
+    buatTautanMasuk.mockResolvedValue("https://contoh.invalid/masuk?t=uji");
+    ekstrak.mockResolvedValueOnce({ ...catatan, berhasil: true,
+      data: ekstraksi({ intent: "ubah", item: [item({ jumlah: 30, bukti: "jadi 30" })] }) });
+    await buatDrafDariWhatsApp({ ...milikUji, pesan: [{ ...milikUji.pesan[0], isi: "jadi 30" }] }, SEKARANG, aktif.id);
+    expect(kueri.draf.findOne).toHaveBeenLastCalledWith(expect.objectContaining({ lock: transaction.LOCK.UPDATE }));
+    expect(kueri.draf.create).not.toHaveBeenCalled();
+    expect(kueri.draf.update).not.toHaveBeenCalled();
+    expect(kirimKartu).not.toHaveBeenCalled();
+    expect(kirimTeks).toHaveBeenCalledExactlyOnceWith(milikUji.nomorWa,
+      expect.stringContaining("Pesanan Bu Uji sudah tersimpan"), "koreksi-kartu-lama:p0");
   });
 
   it("memeriksa bukti dari semua pesan, menautkan pesan, dan menyimpan ID kartu", async () => {
@@ -171,14 +193,14 @@ describe("buat draf WhatsApp", () => {
     expect(kirimTeks).toHaveBeenCalledWith(milikUji.nomorWa, TEKS_BUKAN_PESANAN, expect.any(String));
   });
 
-  it("membalas gagal setelah batas percobaan dan meneruskan status gagal ke penyapu", async () => {
+  it("menyerahkan kegagalan ekstraksi ke penyapu termasuk pada percobaan terakhir", async () => {
     ekstrak.mockResolvedValue({ ...catatan, berhasil: false, galat: "api_gagal", data: null });
     await expect(buatDrafDariWhatsApp(milikUji, SEKARANG)).rejects.toThrow();
     expect(kirimTeks).not.toHaveBeenCalled();
     await expect(buatDrafDariWhatsApp({
       ...milikUji, pesan: milikUji.pesan.map((pesan) => ({ ...pesan, percobaan: 3 })),
     }, SEKARANG)).rejects.toThrow();
-    expect(kirimTeks).toHaveBeenCalledWith(milikUji.nomorWa, "Maaf, pesan belum berhasil dibaca. Coba kirim ulang.", expect.any(String));
+    expect(kirimTeks).not.toHaveBeenCalled();
     expect(kueri.draf.create).not.toHaveBeenCalled();
   });
 
@@ -222,7 +244,7 @@ describe("buat draf WhatsApp", () => {
 
   it("menggabungkan jawaban jam memakai bukti dari pesan lama dan mengganti kartu", async () => {
     const pertanyaan = ["Jam berapa?"];
-    const aktif = { id: "draf-1", jenis: "pesanan_baru", data, pertanyaan };
+    const aktif = { id: "draf-1", jenis: "pesanan_baru", status: "menunggu", data, pertanyaan };
     kueri.draf.findOne.mockResolvedValue(model(aktif));
     kueri.pesanMasuk.findAll.mockResolvedValue(milikUji.pesan.map(model));
     ekstrak.mockResolvedValue({ ...catatan, berhasil: true, galat: null, data: ekstraksi({
@@ -248,7 +270,7 @@ describe("buat draf WhatsApp", () => {
   ] as const)("memeriksa ulang draf setelah pemilik menjawab $cara", async ({ cara, pertanyaanBaru, kolomGagal }) => {
     const dataLama = { ...data, kirim: { ...data.kirim, jam: "15:30", bukti: "8 Des jam 15.30" } };
     const pertanyaan = ["Diantar atau diambil?"];
-    const aktif = { id: "draf-1", jenis: "pesanan_baru", data: dataLama, pertanyaan };
+    const aktif = { id: "draf-1", jenis: "pesanan_baru", status: "menunggu", data: dataLama, pertanyaan };
     kueri.draf.findOne.mockResolvedValue(model(aktif));
     kueri.pesanMasuk.findAll.mockResolvedValue([
       model(milikUji.pesan[0]),
@@ -324,7 +346,7 @@ describe("buat draf WhatsApp", () => {
   it("menggabungkan alamat dari jawaban pelanggan yang diteruskan ke draf yang sama, tanpa teks tanya", async () => {
     const dataLama = { ...data, kirim: { ...data.kirim, jam: "10:00", cara: "diantar" as const } };
     const pertanyaan = ["Diantar ke alamat mana?"];
-    const aktif = { id: "draf-1", jenis: "pesanan_baru", data: dataLama, pertanyaan };
+    const aktif = { id: "draf-1", jenis: "pesanan_baru", status: "menunggu", data: dataLama, pertanyaan };
     kueri.draf.findOne.mockResolvedValue(model(aktif));
     kueri.draf.findAll.mockResolvedValue([model({ id: "draf-1", data: dataLama })]);
     kueri.pesanMasuk.findAll.mockResolvedValue(milikUji.pesan.map(model));
@@ -358,7 +380,8 @@ describe("buat draf WhatsApp", () => {
     siapkan();
     const nomorTim = "628000000003";
     const pesan = milikUji.pesan.map((satu) => ({ ...satu, percobaan: 3 }));
-    await buatDrafDariWhatsApp({ ...milikUji, nomorWa: nomorTim, pesan }, SEKARANG).catch(() => {});
+    const kelompok = { ...milikUji, nomorWa: nomorTim, pesan };
+    await buatDrafDariWhatsApp(kelompok, SEKARANG).catch((galat) => penanganWhatsApp.gagal_terakhir!(kelompok, galat));
     expect(kirimTeks).toHaveBeenCalledOnce();
     expect(kirimTeks.mock.calls[0][0]).toBe(nomorTim);
   });
@@ -441,7 +464,11 @@ describe("tanya ke bot", () => {
 
   it("pada batas percobaan membalas sekali dengan tautan dasbor", async () => {
     cariJawaban.mockRejectedValue(new Error("database putus"));
-    await expect(buatDrafDariWhatsApp(percobaanTerakhir, SEKARANG)).rejects.toThrow("database putus");
+    await buatDrafDariWhatsApp(percobaanTerakhir, SEKARANG).catch(async (galat) => {
+      expect(galat).toMatchObject({ message: "database putus" });
+      expect(kirimTeks).not.toHaveBeenCalled();
+      await penanganWhatsApp.gagal_terakhir!(percobaanTerakhir, galat);
+    });
     expect(buatTautanMasuk).toHaveBeenCalledExactlyOnceWith("akun-a");
     expect(kirimTeks).toHaveBeenCalledExactlyOnceWith(
       milikUji.nomorWa,
@@ -453,7 +480,7 @@ describe("tanya ke bot", () => {
   it("tautan masuk ikut gagal: memakai alamat dasbor biasa", async () => {
     vi.stubEnv("APP_URL", "https://contoh.invalid");
     buatTautanMasuk.mockRejectedValue(new Error("database putus"));
-    await expect(buatDrafDariWhatsApp(percobaanTerakhir, SEKARANG)).rejects.toThrow("database putus");
+    await buatDrafDariWhatsApp(percobaanTerakhir, SEKARANG).catch((galat) => penanganWhatsApp.gagal_terakhir!(percobaanTerakhir, galat));
     expect(kirimTeks).toHaveBeenCalledExactlyOnceWith(
       milikUji.nomorWa, "Maaf, belum bisa dijawab sekarang. Buka dasbor: https://contoh.invalid", "tanya-gagal:p0",
     );

@@ -16,7 +16,7 @@ import { getDb, kueriAkun } from "@/lib/db";
 import { formatTanggal, formatUang } from "@/lib/format";
 import { tanggalJakarta } from "@/lib/periksa/tanggal";
 import { cariAtauBuatPelanggan } from "./pelanggan";
-import { GalatLayanan, kunciPesanan, MAKS_INTEGER, periksaPanjang, ringkasSatu, type DbTulis } from "./pembayaran";
+import { GalatLayanan, kunciPesanan, MAKS_INTEGER, periksaPanjang, ringkasSatu, tulisPerubahanPesanan, type DbTulis } from "./pembayaran";
 import { ambilPesananRingkas, ambilRingkasUntukDetail } from "./pesanan-ringkas";
 
 type Saring = Pick<QueryDaftarPesanan, "status" | "cari" | "hal" | "per">;
@@ -196,10 +196,11 @@ async function susunItem(
 
   return diminta.map(({ menuItemId, jumlah }) => {
     const ada = lama.find((item) => item.menuItemId === menuItemId);
-    if (ada) return { menuItemId, namaMenu: ada.namaMenu, jumlah, hargaSatuan: ada.hargaSatuan };
     const baru = menu.get(menuItemId);
-    if (!baru) throw new GalatLayanan(400, "menu_tidak_ada", "Menu tidak ditemukan.");
-    return { menuItemId, namaMenu: baru.nama, jumlah, hargaSatuan: baru.harga };
+    if (!ada && !baru) throw new GalatLayanan(400, "menu_tidak_ada", "Menu tidak ditemukan.");
+    const hargaSatuan = ada?.hargaSatuan ?? baru!.harga;
+    if (hargaSatuan <= 0) throw new GalatLayanan(400, "harga_tidak_sah", "Harga menu harus lebih dari Rp0.");
+    return { menuItemId, namaMenu: ada?.namaMenu ?? baru!.nama, jumlah, hargaSatuan };
   });
 }
 
@@ -262,7 +263,7 @@ export async function ubahPesanan(
     if (ubah.namaTampil !== undefined) {
       ubah.customerId = await cariAtauBuatPelanggan(kueri, ubah.namaTampil, transaction);
     }
-    if (Object.keys(ubah).length) await kueri.pesanan.update(ubah, { where: { id }, transaction });
+    await tulisPerubahanPesanan(kueri, pesanan, ubah, transaction);
     if (item) {
       await kueri.itemPesanan.destroy({ where: { orderId: id }, transaction });
       await kueri.itemPesanan.bulkCreate(item.map((satu) => ({ ...satu, orderId: id })), { transaction });
