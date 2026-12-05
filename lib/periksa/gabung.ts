@@ -1,7 +1,7 @@
 // Menggabungkan jawaban pemilik (menjawab_draf) ke data draf. Hanya kolom terisi yang menimpa.
 import type { EkstraksiV1 } from "@/lib/kontrak";
 import { cariMenu, samakan, sebutanMenu, type MenuAktif } from "./perubahan";
-import { cariSasaran, namaCocok, namaDalamBukti, type PesananAktif } from "./sasaran";
+import { cariSasaran, namaCocok, namaDalamBukti, tanpaSapaan, type PesananAktif } from "./sasaran";
 import { hariDari, hariDisebut, tanggalAngkaDisebut, tanggalCocok, tanggalJakarta } from "./tanggal";
 
 type Item = EkstraksiV1["item"][number];
@@ -36,6 +36,8 @@ function gabungItem(lama: Item[], jawaban: Item[], menu: MenuAktif[]): Item[] {
     else {
       const awal = hasil[posisi];
       const akhir = timpa(awal, nama.length ? j : { ...j, menu: null, teks: null });
+      // Jawaban tanpa angka jumlah tidak mengganti kutipan jumlah.
+      if (j.jumlah === null && j.selisih === null && awal.jumlah !== null) akhir.bukti = awal.bukti ?? j.bukti;
       if (j.jumlah !== null) akhir.selisih = null;
       else if (j.selisih !== null && awal.jumlah !== null) {
         akhir.jumlah = awal.jumlah + j.selisih;
@@ -60,6 +62,11 @@ export function gabungJawaban(lama: EkstraksiV1, jawaban: EkstraksiV1, menu: Men
   const bayar = timpa(lama.bayar, { status, nominal, bukti });
   if (nominal !== null || status !== null) delete bayar.tambahan;
   if (jawaban.bayar.status === "belum_bayar") bayar.nominal = null;
+  // Berubah jadi lunas: nominal dan arti kumulatif milik DP lama tidak berlaku lagi.
+  if (status === "lunas") {
+    bayar.nominal = nominal;
+    delete bayar.kumulatif;
+  }
 
   const terjawab = new Set<string>();
   if (jawaban.pelanggan.nama) terjawab.add("pelanggan.nama");
@@ -67,6 +74,7 @@ export function gabungJawaban(lama: EkstraksiV1, jawaban: EkstraksiV1, menu: Men
     if (jawaban.kirim[kunci] !== null) terjawab.add(`kirim.${kunci}`);
   }
   if (jawaban.bayar.status !== null) terjawab.add("bayar.status");
+  if (jawaban.bayar.status === "lunas") terjawab.add("bayar.nominal");
   if (jawaban.bayar.nominal !== null) terjawab.add("bayar.nominal");
   jawaban.item.forEach((_, i) => {
     terjawab.add(`item.${i}.menu`);
@@ -87,6 +95,25 @@ export function gabungJawaban(lama: EkstraksiV1, jawaban: EkstraksiV1, menu: Men
   };
 }
 
+const HARI_RELATIF = [/\b(?:hari ini|dina iki)\b/i, /\b(?:besok|sesuk|sesok)\b/i, /\b(?:lusa|sesuke)\b/i];
+
+const jarakHari = (tanggal: string, sekarang: Date) =>
+  (Date.parse(`${tanggal}T00:00:00Z`) - Date.parse(`${tanggalJakarta(sekarang)}T00:00:00Z`)) / 86_400_000;
+
+/** Koreksi tanggal: tanggal baru tertulis, dan semua rujukan waktu hanya menunjuk tanggal lama atau baru. */
+function gantiTanggal(isi: string, lama: string, baru: string, sekarang: Date) {
+  const keduanya = [lama, baru];
+  const angka = tanggalAngkaDisebut(isi);
+  const hari = hariDisebut(isi);
+  const relatif = HARI_RELATIF.flatMap((pola, jarak) => pola.test(isi) ? [jarak] : []);
+  const menyebutBaru = angka.some((r) => tanggalCocok(baru, r)) || hari.includes(hariDari(baru))
+    || relatif.includes(jarakHari(baru, sekarang))
+    || new RegExp(`\\b(?:tanggal|tgl)\\s*0?${Number(baru.slice(8))}\\b`, "i").test(isi);
+  return menyebutBaru && angka.every((r) => keduanya.some((t) => tanggalCocok(t, r)))
+    && hari.every((h) => keduanya.some((t) => hariDari(t) === h))
+    && relatif.every((jarak) => keduanya.some((t) => jarakHari(t, sekarang) === jarak));
+}
+
 /** Tolak penggabungan pesanan baru meskipun AI mengisi menjawab_draf. */
 export function jawabanUntukDraf(lama: EkstraksiV1, jawaban: EkstraksiV1, teks: string, konteks: {
   pesananAktif: PesananAktif[]; orderId: string | null; sekarang: Date;
@@ -95,20 +122,27 @@ export function jawabanUntukDraf(lama: EkstraksiV1, jawaban: EkstraksiV1, teks: 
   const nama = jawaban.pelanggan.nama;
   const namaLama = lama.pelanggan.nama && (namaDalamBukti(lama.pelanggan.nama, lama.pelanggan.bukti ?? "") ?? lama.pelanggan.nama);
   const namaJawaban = nama && (namaDalamBukti(nama, jawaban.pelanggan.bukti ?? "", isi) ?? nama);
-  if (namaJawaban && (!namaLama || !namaCocok(namaJawaban, [namaLama]))) return false;
+  const tandaKoreksi = /\b(?:bukan|ganti|ubah|revisi|koreksi|ralat|seharusnya|harusnya|maksudnya|jadi)\b/i.test(isi);
+  const berisiPesanan = jawaban.item.some((i) => sebutanMenu(i) && i.jumlah !== null);
+  // Nama berbeda hanya diterima sebagai koreksi nama yang terang. Draf tanpa nama boleh dijawab dengan nama.
+  const namaBeda = Boolean(namaJawaban && namaLama && !namaCocok(namaJawaban, [namaLama]));
+  const koreksiNama = namaBeda && !berisiPesanan && (/\bnamanya\b|\b(?:ganti|ubah|revisi|koreksi|ralat)\s+nama\b/i.test(isi)
+    || new RegExp(`\\bbukan\\s+(?:(?:bu|ibu|pak|mbak|mas|kak)\\s+)?${tanpaSapaan(namaLama!)}\\b`, "i").test(isi));
+  if (namaBeda && !koreksiNama) return false;
   const namaDiPesan = konteks.pesananAktif.flatMap((p) => [p.namaTampil, ...(p.namaLain ?? [])])
     .map((n) => namaDalamBukti(n, isi)).filter((n): n is string => Boolean(n));
   if (jawaban.intent === "ubah" && !namaJawaban && namaDiPesan.some((n) => !namaLama || !namaCocok(n, [namaLama]))) return false;
   const tanggal = lama.kirim.tanggal ?? konteks.pesananAktif.find((p) => p.id === konteks.orderId)?.tanggalKirim;
   if (!tanggal && tanggalAngkaDisebut(isi, true).length) return false;
-  if (tanggal) {
+  const tanggalBaru = jawaban.kirim.tanggal;
+  const koreksiTanggal = Boolean(tandaKoreksi && (lama.intent === "pesanan_baru" || lama.intent === "ubah")
+    && tanggal && tanggalBaru && tanggalBaru !== tanggal && gantiTanggal(isi, tanggal, tanggalBaru, konteks.sekarang));
+  if (tanggal && !koreksiTanggal) {
     if (jawaban.kirim.tanggal && jawaban.kirim.tanggal !== tanggal) return false;
     if (tanggalAngkaDisebut(isi).some((rujukan) => !tanggalCocok(tanggal, rujukan))) return false;
     if (hariDisebut(isi).some((hari) => hari !== hariDari(tanggal))) return false;
-    const acuan = new Date(`${tanggalJakarta(konteks.sekarang)}T00:00:00Z`);
-    const selisihHari = (Date.parse(`${tanggal}T00:00:00Z`) - acuan.getTime()) / 86_400_000;
-    if ([/\b(?:hari ini|dina iki)\b/i, /\b(?:besok|sesuk|sesok)\b/i, /\b(?:lusa|sesuke)\b/i]
-      .some((pola, jarak) => pola.test(isi) && jarak !== selisihHari)) return false;
+    const selisihHari = jarakHari(tanggal, konteks.sekarang);
+    if (HARI_RELATIF.some((pola, jarak) => pola.test(isi) && jarak !== selisihHari)) return false;
   }
   if (jawaban.intent === "ubah" && (namaJawaban || namaDiPesan.length || /\b(?:ubah|revisi|koreksi)\s+pesanan\b/i.test(isi))) {
     const namaSasaran = namaJawaban ?? namaDiPesan[0];
@@ -117,14 +151,12 @@ export function jawabanUntukDraf(lama: EkstraksiV1, jawaban: EkstraksiV1, teks: 
       teks, pesananAktif: konteks.pesananAktif, sekarang: konteks.sekarang });
     if (calon.some(({ id }) => id !== konteks.orderId)) return false;
   }
-  const tandaKoreksi = /\b(?:bukan|ganti|ubah|revisi|koreksi|ralat|seharusnya|harusnya|maksudnya|jadi)\b/i.test(isi);
-  const berisiPesanan = jawaban.item.some((i) => sebutanMenu(i) && i.jumlah !== null);
   const pesanLengkap = berisiPesanan && (!tandaKoreksi && Boolean(nama || jawaban.kirim.tanggal
     || (jawaban.bayar.status && (jawaban.kirim.cara || jawaban.kirim.jam)))
     || /\b(?:pesan|pesanan baru|order)\b/i.test(isi));
   if (pesanLengkap) return false;
-  const koreksi = lama.intent === "pesanan_baru" && tandaKoreksi
-    && (jawaban.item.length > 0 || Boolean(jawaban.kirim.jam || jawaban.kirim.tanggal));
+  const koreksi = lama.intent === "pesanan_baru" && (koreksiNama || (tandaKoreksi
+    && (jawaban.item.length > 0 || Boolean(jawaban.kirim.jam || jawaban.kirim.tanggal))));
   return (jawaban.intent === lama.intent && jawaban.menjawab_draf)
     || (koreksi && (jawaban.intent === "ubah" || jawaban.intent === "pesanan_baru"));
 }

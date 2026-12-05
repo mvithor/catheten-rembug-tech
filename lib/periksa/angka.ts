@@ -43,6 +43,9 @@ function pecah(teks: string): string[] {
     teks
       .toLowerCase()
       .replace(/sèket/g, "seket")
+      // "1.5jt" desimal bertitik, dan "2jt500" berarti 2 juta 500 ribu.
+      .replace(/(\d)\.(\d{1,2})(?=\s*(?:jt|juta|rb|ribu|k)\b)/g, "$1,$2")
+      .replace(/(\d\s*(?:jt|juta))\s*([1-9]00)(?!\d|[.,]\d|\s*(?:rb|ribu|k)\b)/g, "$1 $2 ribu")
       .replace(/\brp\.?\s*/g, " ")
       .match(/\d{1,3}(?:\.\d{3})+|\d{1,3}(?:,\d{3})+(?!\d)|\d+(?:,\d+)?|[a-z]+/g) ?? []
   );

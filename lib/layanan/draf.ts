@@ -6,7 +6,7 @@ import { getDb, kueriAkun } from "@/lib/db";
 import { cariMenu, periksa, terapkanPerubahan, totalItem, type MenuAktif, type PesananAktif } from "@/lib/periksa";
 import { hargaPesanSah } from "@/lib/periksa/angka";
 import { PERINGATAN_SASARAN_GANDA } from "@/lib/periksa/ganda";
-import { rencanaBayarDraf } from "@/lib/periksa/rencana-bayar";
+import { PESAN_LEBIH_SISA, PESAN_LUNAS_KURANG, rencanaBayarDraf } from "@/lib/periksa/rencana-bayar";
 import {
   ambilDrafMenunggu, ambilMenuDraf, ambilPesanDraf, ambilSasaranDraf, sumberDraf, sumberMediaDraf, teksPesanDraf,
 } from "./konteks-draf";
@@ -79,7 +79,7 @@ export async function daftarDraf(accountId: string, model?: ModelDb): Promise<Dr
   });
 }
 
-function ubahData(data: Draf["data"], isi: UbahDraf, menu: MenuAktif[]) {
+function ubahData(data: Draf["data"], isi: UbahDraf, menu: MenuAktif[], lunasKurang: boolean) {
   const baru = structuredClone(data);
   const kolomManual = new Set<string>();
   if (isi.namaPelanggan !== undefined) {
@@ -125,8 +125,16 @@ function ubahData(data: Draf["data"], isi: UbahDraf, menu: MenuAktif[]) {
     kolomManual.add("bayar.nominal");
   }
   if (baru.bayar.status === "belum_bayar" && isi.statusBayar !== undefined) baru.bayar.nominal = null;
-  // Lunas = bayar penuh sebesar total. Nominal lama tidak boleh menjadikannya DP atau melebihi total baru.
-  if (baru.intent === "pesanan_baru" && baru.bayar.status === "lunas") baru.bayar.nominal = null;
+  // Diubah jadi lunas: nominal dan arti kumulatif milik DP lama tidak berlaku lagi.
+  if (isi.statusBayar === "lunas") {
+    if (isi.nominal === undefined || baru.intent === "pesanan_baru") baru.bayar.nominal = null;
+    delete baru.bayar.kumulatif;
+    delete baru.bayar.tambahan;
+  }
+  // Item pesanan lunas berubah: nominal lama tidak boleh melebihi total baru. Nominal yang
+  // masih dipersoalkan tetap disimpan agar pemilik membetulkan pembayarannya.
+  if (baru.intent === "pesanan_baru" && baru.bayar.status === "lunas" && isi.item !== undefined
+    && isi.nominal === undefined && !lunasKurang) baru.bayar.nominal = null;
   if (isi.orderId !== undefined) kolomManual.add("sasaran");
   if ([...kolomManual].some((kolom) => kolom.startsWith("bayar."))) baru.bayar.bukti = null;
   if ([...kolomManual].some((kolom) => kolom.startsWith("kirim."))) baru.kirim.bukti = null;
@@ -166,7 +174,7 @@ export async function ubahDraf(accountId: string, draftId: string, isi: UbahDraf
     const idSasaran = isi.orderId === undefined ? lama.orderId : isi.orderId;
     const dipilih = calon.find(({ id }) => id === idSasaran);
     if (isi.orderId && !dipilih) return { status: "isian_salah", pesan: "Pilih pesanan aktif yang tersedia." };
-    const ubah = ubahData(lama.data, isi, menu);
+    const ubah = ubahData(lama.data, isi, menu, lama.pemeriksaan.some((satu) => satu.pesan === PESAN_LUNAS_KURANG));
     if (!ubah) return { status: "isian_salah", pesan: "Pilih menu yang masih aktif." };
     const pesan = await ambilPesanDraf(kueri, draftId, transaction);
     const cek = periksa({
@@ -192,7 +200,8 @@ export async function ubahDraf(accountId: string, draftId: string, isi: UbahDraf
         return { status: "isian_salah", pesan: "Jumlah DP harus lebih dari nol dan kurang dari total pesanan." };
       }
       const dibayar = sasaranBayar?.dibayar ?? 0;
-      if (baru ? (nominal ?? 0) > nilai : rencanaBayarDraf(cek.data, nilai, dibayar).jumlah + dibayar > nilai) {
+      const rencana = rencanaBayarDraf(cek.data, nilai, dibayar);
+      if (baru ? (nominal ?? 0) > nilai : rencana.peringatan === PESAN_LEBIH_SISA || rencana.jumlah + dibayar > nilai) {
         return { status: "isian_salah", pesan: "Nominal melebihi total pesanan." };
       }
     }
