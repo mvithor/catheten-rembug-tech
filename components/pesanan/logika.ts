@@ -41,7 +41,8 @@ export function kelompokPerTanggal(baris: PesananRingkas[]): KelompokTanggal[] {
       kelompok.push(akhir);
     }
     akhir.baris.push(pesanan);
-    akhir.totalBox += pesanan.totalBox;
+    // Pesanan batal tetap tampil di daftar, tetapi box-nya tidak dimasak.
+    if (pesanan.status !== "batal") akhir.totalBox += pesanan.totalBox;
   }
   return kelompok;
 }

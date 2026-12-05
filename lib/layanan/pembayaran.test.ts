@@ -5,7 +5,7 @@ import { siapkanModel } from "@/db/models";
 import { PesananDibatalkanSchema, PesananRingkasSchema } from "@/lib/kontrak";
 import { opsiKoneksi } from "@/lib/db/koneksi";
 import { catatPembayaran } from "./pembayaran";
-import { batalkanPesanan, ubahPesanan } from "./pesanan";
+import { ALASAN_TOLAK_PESANAN_BATAL, batalkanPesanan, ubahPesanan } from "./pesanan";
 
 const akun = "10000000-0000-4000-8000-000000000000";
 const id = "20000000-0000-4000-8000-000000000002";
@@ -22,10 +22,10 @@ afterEach(() => sequelize.close());
 
 type Panggilan = { sql: string; nilai: unknown[]; dalamTransaksi: boolean };
 
-function dbUji({ status = "aktif", dibayar = 500000, ada = true } = {}) {
+function dbUji({ status = "aktif", dibayar = 500000, ada = true, drafMenunggu = 0 } = {}) {
   sequelize = new Sequelize(opsiKoneksi("postgresql://fixture@invalid.example/contoh"));
   const model = siapkanModel(sequelize);
-  const { Order, OrderItem, Payment, MenuItem, Customer, Account, OrderEvent } = model;
+  const { Order, OrderItem, Payment, MenuItem, Customer, Account, OrderEvent, Draft } = model;
   const panggilan: Panggilan[] = [];
   const item = { accountId: akun, orderId: id, menuItemId: menuA, namaMenu: "Paket A", jumlah: 20, hargaSatuan: 35000 };
   const pesanan = {
@@ -61,6 +61,9 @@ function dbUji({ status = "aktif", dibayar = 500000, ada = true } = {}) {
     if (sql.includes('FROM "public"."menu_items"')) return [bangun(MenuItem, { id: menuB, nama: "Snack Box", harga: 12000 })];
     if (sql.includes('FROM "public"."customers"')) return [];
     if (sql.includes('FROM "public"."accounts"')) return bangun(Account, { id: akun });
+    if (sql.includes('FROM "public"."drafts"')) {
+      return Array.from({ length: drafMenunggu }, (_, n) => bangun(Draft, { id: `40000000-0000-4000-8000-00000000000${n}` }));
+    }
     return [bangun(OrderEvent, {})];
   }) as never);
 
@@ -164,6 +167,24 @@ describe("batalkan pesanan", () => {
     const hasil = await batalkanPesanan(akun, id, {}, db);
     expect(riwayat()?.nilai).toContain("Pesanan dibatalkan.");
     expect(hasil.perluDikembalikan).toBe(0);
+  });
+
+  it("mengunci draf sebelum pesanan dan menolak draf menunggu yang menunjuk pesanan ini", async () => {
+    const { db, panggilan, tulisan } = dbUji({ drafMenunggu: 2 });
+    await batalkanPesanan(akun, id, {}, db);
+    expect(panggilan[0].sql).toMatch(/FROM "public"."drafts"[^]*FOR UPDATE/);
+    expect(panggilan[1].sql).toMatch(/FROM "public"."orders"[^]*FOR UPDATE/);
+    const tolak = tulisan().find(({ sql }) => sql.startsWith('UPDATE "public"."drafts"'));
+    expect(tolak?.nilai).toEqual(expect.arrayContaining(["ditolak", ALASAN_TOLAK_PESANAN_BATAL, id, "menunggu"]));
+    expect(tolak?.sql).toContain("!= 'pesanan_baru'");
+    expect(tulisan()).toHaveLength(3);
+    periksaTransaksi(panggilan);
+  });
+
+  it("tanpa draf menunggu tidak menulis ke drafts", async () => {
+    const { db, tulisan } = dbUji();
+    await batalkanPesanan(akun, id, {}, db);
+    expect(tulisan().some(({ sql }) => sql.includes('"drafts"'))).toBe(false);
   });
 
   it("pesanan yang sudah batal: berhasil tanpa riwayat ganda", async () => {

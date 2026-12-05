@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Plus, TriangleAlert, X } from "lucide-react";
+import { Ban, Check, Plus, TriangleAlert, X } from "lucide-react";
 import Link from "next/link";
 import { useRef, useState, type ReactNode } from "react";
 import { cn } from "cn";
@@ -10,7 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { HARIAN_MEMAKAI_CONTOH, tanggalDemo, kekuranganDraf, ubahDraf } from "@/lib/ui/data/harian";
-import { judulKartuDraf, namaDitandai, namaTampilDraf } from "@/lib/ui/data/nama-draf";
+import { judulKartuDraf, namaDitandai, namaTampilDraf, namaUntukKalimat } from "@/lib/ui/data/nama-draf";
 import { tanggalAcuanPesanan } from "@/lib/ui/data/pesanan";
 import { usePutusanDraf, type PutusanDraf } from "@/hooks/use-putusan-draf";
 import { CaraKirimSchema, type Draf, type Menu, type UbahDraf } from "@/lib/kontrak";
@@ -100,6 +100,10 @@ export function KartuKeputusan({ draf, menu, judul, deskripsi, posisi, selesai, 
   const namaTampil = ubah.namaPelanggan === undefined
     ? namaTampilDraf(asal, "pelanggan")
     : nama.trim() || asal.sasaran?.namaTampil || "pelanggan";
+  // Nama untuk kalimat tanya (Tolak pesanan ...?); null bila belum jelas atau kosong.
+  const namaKalimat = namaBelumJelas ? null
+    : (ubah.namaPelanggan === undefined ? namaTampilDraf(asal, "") : nama.trim() || asal.sasaran?.namaTampil || "") || null;
+  const sasaranBatal = asal.sasaran?.status === "batal";
   const { sibuk, putuskan } = usePutusanDraf(draf.id, namaTampil, selesai, onUrungkan);
   const memuat = menyimpan || sibuk;
   const tanggal = ubah.tanggalKirim ?? data.kirim.tanggal;
@@ -182,7 +186,8 @@ export function KartuKeputusan({ draf, menu, judul, deskripsi, posisi, selesai, 
   const raguBayar = ubah.statusBayar === undefined ? raguPada(asal, "bayar.status") : undefined;
   const jamPetunjuk = raguJam ? "jam-cek-ragu" : undefined;
   const bayarPetunjuk = raguBayar ? "bayar-cek-ragu" : undefined;
-  const pesanTerkunci = kurangAsal.includes("sasaran") ? "Pesanan terkait belum ditemukan."
+  const pesanTerkunci = sasaranBatal ? "Pesanan terkait sudah dibatalkan."
+    : kurangAsal.includes("sasaran") ? "Pesanan terkait belum ditemukan."
     : isiKurang ? "Isi menu, jumlah, dan tanggal kirim sebelum menyetujui."
     : !namaValid ? "Isi nama pelanggan sebelum menyimpan."
     : !dpValid ? "Periksa jumlah DP sebelum menyetujui." : "";
@@ -194,6 +199,12 @@ export function KartuKeputusan({ draf, menu, judul, deskripsi, posisi, selesai, 
         <span className="hidden shrink-0 text-caption text-muted-foreground md:block">{posisi}</span>
       </div>
       <PeringatanGanda pemeriksaan={asal.pemeriksaan} />
+      {sasaranBatal && asal.sasaran && (
+        <p role="note" className="mb-4 flex items-start gap-2 rounded-lg bg-gagal-bg px-3 py-2 font-semibold text-gagal wrap-anywhere">
+          <Ban aria-hidden="true" strokeWidth={1.75} className="mt-0.5 size-4 shrink-0" />
+          <span>Pesanan {namaUntukKalimat(asal.sasaran.namaTampil) ?? "terkait"} sudah dibatalkan. Kartu ini tidak bisa disetujui. Tolak bila sudah tidak diperlukan.</span>
+        </p>
+      )}
       <div className="grid items-start gap-4 min-[1320px]:grid-cols-[minmax(0,1fr)_minmax(11.5rem,.4fr)]">
         <div className="min-w-0 rounded-2xl bg-card p-5 md:p-0">
           <KutipanDraf draf={asal} />
@@ -304,7 +315,7 @@ export function KartuKeputusan({ draf, menu, judul, deskripsi, posisi, selesai, 
         <PemeriksaanDraf pemeriksaan={asal.pemeriksaan.filter(bukanGanda)} />
       </div>
       <div className="fixed inset-x-0 bottom-(--bottom-bar-height) z-30 flex items-center gap-3 border-t bg-card px-5 py-3 md:static md:mt-5 md:px-0">
-        <KonfirmasiTolak nama={namaTampil} sibuk={memuat} onTolak={putuskan} />
+        <KonfirmasiTolak nama={namaKalimat} sibuk={memuat} onTolak={putuskan} />
         <div className="flex min-w-0 flex-1 flex-col items-stretch gap-1 md:flex-row md:items-center md:justify-end md:gap-3">
           {pesanTerkunci || pesan.length > 0 ? <p id="pesan-setujui" className={cn("text-caption", pesanTerkunci ? "text-perlu-cek" : "hidden text-muted-foreground md:block")}>
             {pesanTerkunci || pesan.length + " kolom belum dicek."}

@@ -26,3 +26,14 @@ export function namaTampilDraf(
 export function judulKartuDraf(judul: string, nama: string, namaBelumJelas: boolean): string {
   return namaBelumJelas ? `${judul} · nama belum jelas` : `${judul} dari ${nama}`;
 }
+
+/** Nama yang layak disebut di kalimat tanya; null bila kosong, belum jelas, atau "Tanpa nama". */
+export function namaUntukKalimat(nama: string | null | undefined): string | null {
+  const rapi = nama?.trim();
+  return !rapi || rapi === "Tanpa nama" || rapi === NAMA_BELUM_JELAS ? null : rapi;
+}
+
+/** "Tolak pesanan Bu Rina?" atau "Tolak pesanan ini?" bila nama tidak bisa disebut. */
+export function tanyaPesanan(kerja: string, nama: string | null | undefined): string {
+  return `${kerja} pesanan ${namaUntukKalimat(nama) ?? "ini"}?`;
+}

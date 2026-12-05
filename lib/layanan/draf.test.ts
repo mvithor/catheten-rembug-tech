@@ -75,6 +75,29 @@ describe("ubah draf dari web", () => {
     expect(kueri.draf.update).not.toHaveBeenCalled();
   });
 
+  it("tidak mengganti sasaran lama yang sudah tidak aktif dengan pesanan lain yang cocok namanya", async () => {
+    const lain = model({
+      id: "order-lain", namaTampil: "Bu Rina", tanggalKirim: "2026-12-08", jamKirim: null, total: 240000, item: [], pelanggan: null,
+    });
+    const drafBatal = (orderId: string | null) => model({
+      id: "draf-1", status: "menunggu", jenis: "batal", orderId, createdAt: SEKARANG, pemeriksaan: [],
+      data: ekstraksi({ intent: "batal", pelanggan: { nama: "Bu Rina", bukti: null } }),
+    });
+
+    // Pembanding: tanpa sasaran lama, program memilih pesanan yang cocok.
+    kueri.draf.findOne.mockResolvedValue(drafBatal(null));
+    kueri.pesanan.findAll.mockResolvedValueOnce([lain]).mockResolvedValue([]);
+    await ubahDraf("akun-a", "draf-1", {}, SEKARANG);
+    expect(kueri.draf.update).toHaveBeenLastCalledWith(expect.objectContaining({ orderId: "order-lain" }), expect.anything());
+
+    kueri.draf.findOne.mockResolvedValue(drafBatal("order-batal"));
+    kueri.pesanan.findAll.mockResolvedValueOnce([lain]).mockResolvedValue([]);
+    await expect(ubahDraf("akun-a", "draf-1", {}, SEKARANG)).resolves.toMatchObject({
+      status: "ok", draf: { sasaran: null, pertanyaan: ["Pesanan yang mana?"] },
+    });
+    expect(kueri.draf.update).toHaveBeenLastCalledWith(expect.objectContaining({ orderId: null }), expect.anything());
+  });
+
   it("mengosongkan kutipan kirim bila salah satu kolom kirim diubah", async () => {
     const data = ekstraksi({ kirim: kirim({ tanggal: "2026-12-08", jam: "10:00", bukti: "besok jam sepuluh" }) });
     for (const isi of [{ tanggalKirim: "2026-12-09" }, { jamKirim: "13:00" }, { cara: "diambil" as const }, { alamat: "Jl. Uji 1" }]) {

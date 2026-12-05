@@ -17,16 +17,21 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { formatJam, formatTanggal, formatUang } from "@/lib/format";
 import { MAKS_ALASAN_BATAL, type PesananRingkas } from "@/lib/kontrak";
+import { namaUntukKalimat, tanyaPesanan } from "@/lib/ui/data/nama-draf";
 import { batalkanPesanan } from "@/lib/ui/data/pesanan";
 import { isiPesanan } from "./logika";
 
 // Pola konfirmasi DESIGN.md: 350px di HP dengan tombol bertumpuk (utama di atas), 420px di laptop.
-const kelasDialog = "max-h-[calc(100dvh-2rem)] w-[calc(100%-2.5rem)] max-w-[350px] overflow-y-auto rounded-2xl p-5 ring-0 shadow-popup md:data-[size=default]:max-w-[420px] data-open:animate-none data-closed:animate-none";
+const kelasDialog = "max-h-[calc(100dvh-2rem)] w-[calc(100%-2.5rem)] max-w-[350px] data-[size=default]:max-w-[350px] data-[size=sm]:max-w-[350px] overflow-y-auto rounded-2xl p-5 ring-0 shadow-popup md:data-[size=default]:max-w-[420px] data-open:animate-none data-closed:animate-none";
 const kelasTombol = "h-touch w-full md:h-9 md:w-auto";
 const kelasBahaya = "bg-gagal text-white hover:bg-gagal/90";
 
 export const teksPengembalian = (dibayar: number) =>
   `Sudah dibayar ${formatUang(dibayar)}. Kembalikan ke pelanggan di luar aplikasi.`;
+
+/** Pengingat tetap di detail pesanan yang sudah batal. */
+export const teksPengingatBatal = (dibayar: number) =>
+  `Sudah dibayar ${formatUang(dibayar)}. Kembalikan ke pelanggan.`;
 
 /** Isi dialog yang tidak bergantung pada portal, supaya bisa diuji tanpa DOM. */
 export function RingkasanBatal({ pesanan }: { pesanan: PesananRingkas }) {
@@ -58,8 +63,10 @@ export function RingkasanBatal({ pesanan }: { pesanan: PesananRingkas }) {
   );
 }
 
-export function DialogBatalPesanan({ pesanan, onTersimpan, className }: {
+export function DialogBatalPesanan({ pesanan, menunggu, onTersimpan, className }: {
   pesanan: PesananRingkas;
+  /** Detail sedang dimuat ulang atau galat: data di layar mungkin sudah usang. */
+  menunggu: boolean;
   onTersimpan: () => void;
   className?: string;
 }) {
@@ -88,7 +95,8 @@ export function DialogBatalPesanan({ pesanan, onTersimpan, className }: {
       const hasil = await batalkanPesanan(pesanan.id, alasan);
       setBuka(false);
       onTersimpan();
-      toast.success(`Pesanan ${pesanan.namaTampil} dibatalkan.`, {
+      const nama = namaUntukKalimat(pesanan.namaTampil);
+      toast.success(nama ? `Pesanan ${nama} dibatalkan.` : "Pesanan dibatalkan.", {
         description: hasil.perluDikembalikan > 0 ? teksPengembalian(hasil.perluDikembalikan) : undefined,
       });
     } catch (sebab) {
@@ -102,17 +110,17 @@ export function DialogBatalPesanan({ pesanan, onTersimpan, className }: {
   return (
     <AlertDialog open={buka} onOpenChange={gantiBuka}>
       <AlertDialogTrigger asChild>
-        <Button type="button" variant="ghost"
+        <Button type="button" variant="ghost" disabled={menunggu}
           className={cn("h-touch gap-2 bg-gagal-bg px-4 font-semibold text-gagal hover:bg-gagal/15 hover:text-gagal md:h-9", className)}>
           <Ban aria-hidden="true" strokeWidth={1.75} />Batalkan pesanan
         </Button>
       </AlertDialogTrigger>
-      <AlertDialogContent className={kelasDialog} onEscapeKeyDown={(event) => { if (sibuk) event.preventDefault(); }}>
+      <AlertDialogContent className={kelasDialog} aria-busy={sibuk} onEscapeKeyDown={(event) => { if (sibuk) event.preventDefault(); }}>
         <div className="flex items-start gap-3">
           <Ban aria-hidden="true" strokeWidth={1.75} className="mt-0.5 size-5 shrink-0 text-gagal" />
           <div className="min-w-0">
             <AlertDialogTitle className="text-section font-bold wrap-anywhere">
-              Batalkan pesanan {pesanan.namaTampil}?
+              {tanyaPesanan("Batalkan", pesanan.namaTampil)}
             </AlertDialogTitle>
             <AlertDialogDescription className="mt-1 text-tinta-700">
               Pesanan keluar dari jadwal, daftar masak, dan tagihan. Pembatalan tidak bisa diurungkan.

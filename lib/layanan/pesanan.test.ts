@@ -86,7 +86,9 @@ function dbUji(banyak: number, ada = true) {
     sql.push(perintah);
     if (perintah.includes("SUM(")) return nomor.map((n) => ({ orderId: uuid(n), dibayar: "40000" }));
     if (perintah.includes('"customers"')) {
-      return nomor.map((n) => Order.build({ id: uuid(n), pelanggan: { namaLain: n === 1 ? ["Bu RT"] : [] } } as never, {
+      return nomor.map((n) => Order.build({
+        id: uuid(n), pelanggan: { nama: n === 2 ? "Bu Sekar" : `Pelanggan ${n}`, namaLain: n === 1 ? ["Bu RT"] : [] },
+      } as never, {
         raw: true, include: [{ association: Order.associations.pelanggan }],
       }));
     }
@@ -129,6 +131,14 @@ describe("kueri daftar dan detail pesanan", () => {
     const kueriNama = sql.find((perintah) => perintah.includes('"customers"'));
     expect(kueriNama).toContain("'diambil'");
     expect(hasil.baris.map((baris) => baris.id)).toEqual([uuid(1)]);
+    expect(kueriNama).toContain('"pelanggan"."nama"');
+  });
+
+  it("cari mencocokkan nama pelanggan terkini walau nama saat dicatat berbeda", async () => {
+    const { model, sql } = dbUji(3);
+    const hasil = await daftarPesanan(akun, saring({ cari: "sekar" }), model);
+    expect(sql).toHaveLength(3);
+    expect(hasil.baris.map((baris) => baris.id)).toEqual([uuid(2)]);
   });
 
   it.each([1, 50])("detail dengan %i riwayat dan pembayaran: enam kueri", async (banyak) => {

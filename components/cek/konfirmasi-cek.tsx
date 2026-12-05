@@ -8,8 +8,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { tanyaPesanan } from "@/lib/ui/data/nama-draf";
 
-const kelasDialog = "max-h-[calc(100dvh-2rem)] w-[calc(100%-2.5rem)] max-w-[350px] overflow-y-auto rounded-2xl p-5 ring-0 shadow-popup md:data-[size=default]:max-w-[420px] data-open:animate-none data-closed:animate-none";
+const kelasDialog = "max-h-[calc(100dvh-2rem)] w-[calc(100%-2.5rem)] max-w-[350px] data-[size=default]:max-w-[350px] data-[size=sm]:max-w-[350px] overflow-y-auto rounded-2xl p-5 ring-0 shadow-popup md:data-[size=default]:max-w-[420px] data-open:animate-none data-closed:animate-none";
 const kelasKaki = "flex flex-col-reverse gap-2 md:flex-row md:justify-end";
 const kelasTombol = "h-touch w-full md:h-9 md:w-auto";
 
@@ -52,7 +53,8 @@ export function KonfirmasiSetujui({ pesan, deskripsi, onSetujui, open, onOpenCha
 const alasanTolak = ["Bukan pesanan", "Pesanan ganda", "Pelanggan batal", "Alasan lain"];
 
 export function KonfirmasiTolak({ nama, onTolak, sibuk }: {
-  nama: string;
+  /** null bila nama belum jelas: judul menjadi "Tolak pesanan ini?". */
+  nama: string | null;
   onTolak: (alasan: string) => void;
   sibuk: boolean;
 }) {
@@ -72,7 +74,7 @@ export function KonfirmasiTolak({ nama, onTolak, sibuk }: {
         <div className="flex items-start gap-3">
           <CircleX aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-gagal" />
           <div>
-            <AlertDialogTitle className="text-section font-bold wrap-anywhere">Tolak pesanan {nama}?</AlertDialogTitle>
+            <AlertDialogTitle className="text-section font-bold wrap-anywhere">{tanyaPesanan("Tolak", nama)}</AlertDialogTitle>
             <AlertDialogDescription className="mt-1 text-tinta-700">Pesanan tidak masuk jadwal. Pilih alasan penolakan.</AlertDialogDescription>
           </div>
         </div>

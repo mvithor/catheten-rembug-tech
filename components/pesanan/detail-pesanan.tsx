@@ -1,6 +1,6 @@
 "use client";
 
-import { Users } from "lucide-react";
+import { TriangleAlert, Users } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { cn } from "cn";
@@ -12,7 +12,7 @@ import type { PesananDetail } from "@/lib/kontrak";
 import { muatDetailPesanan, waktuWib } from "@/lib/ui/data/pesanan";
 import { ChipBayar, ChipStatusPesanan, tombolUtama } from "./bersama";
 import { DialogPembayaran, DialogUbahPesanan, LABEL_BAYAR } from "./dialog-aksi-pesanan";
-import { DialogBatalPesanan } from "./dialog-batal-pesanan";
+import { DialogBatalPesanan, teksPengingatBatal } from "./dialog-batal-pesanan";
 import { DialogTagihan } from "./dialog-tagihan";
 import { hariBulan, isiPesanan, LABEL_SUMBER, potongKutipan } from "./logika";
 
@@ -29,7 +29,7 @@ function keteranganKirim({ cara, alamat }: PesananDetail) {
   return "Cara kirim belum disebut";
 }
 
-function Rincian({ pesanan, menunggu, onTersimpan }: { pesanan: PesananDetail; menunggu: boolean; onTersimpan: () => void }) {
+export function Rincian({ pesanan, menunggu, onTersimpan }: { pesanan: PesananDetail; menunggu: boolean; onTersimpan: () => void }) {
   const baris = "flex justify-between gap-4 py-3";
   return (
     <section aria-labelledby="rincian" className={kartu}>
@@ -51,11 +51,19 @@ function Rincian({ pesanan, menunggu, onTersimpan }: { pesanan: PesananDetail; m
           <dt>Sudah dibayar</dt>
           <dd className="font-semibold">{formatUang(pesanan.dibayar)}</dd>
         </div>
-        <div className={cn(baris, "pb-0 font-bold md:pb-3")}>
-          <dt>Sisa</dt>
-          <dd>{formatUang(pesanan.sisa)}</dd>
-        </div>
+        {pesanan.status !== "batal" && (
+          <div className={cn(baris, "pb-0 font-bold md:pb-3")}>
+            <dt>Sisa</dt>
+            <dd>{formatUang(pesanan.sisa)}</dd>
+          </div>
+        )}
       </dl>
+      {pesanan.status === "batal" && pesanan.dibayar > 0 && (
+        <p className="mt-3 flex items-start gap-2 rounded-lg bg-perlu-cek-bg p-3 font-semibold text-perlu-cek">
+          <TriangleAlert aria-hidden="true" strokeWidth={1.75} className="mt-0.5 size-4 shrink-0" />
+          {teksPengingatBatal(pesanan.dibayar)}
+        </p>
+      )}
       {pesanan.pembayaran.length > 0 && (
         <ul className="mt-3 text-caption text-muted-foreground">
           {pesanan.pembayaran.map((bayar, urutan) => (
@@ -160,7 +168,7 @@ function Isi({ pesanan, menunggu, onTersimpan }: { pesanan: PesananDetail; menun
 
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <ChipBayar pesanan={pesanan} />
-        <ChipStatusPesanan status={pesanan.status} />
+        {pesanan.status !== "batal" && <ChipStatusPesanan status={pesanan.status} />}
         <span className="hidden text-caption text-muted-foreground md:inline">
           Dari {LABEL_SUMBER[pesanan.sumber].toLowerCase()}{dibuat && `, ${waktuSingkat(dibuat.waktu)}`}
         </span>
@@ -189,7 +197,7 @@ function Isi({ pesanan, menunggu, onTersimpan }: { pesanan: PesananDetail; menun
       </div>
 
       {pesanan.status === "aktif" && (
-        <DialogBatalPesanan pesanan={pesanan} onTersimpan={onTersimpan} className="mt-6 w-full md:w-auto" />
+        <DialogBatalPesanan pesanan={pesanan} menunggu={menunggu} onTersimpan={onTersimpan} className="mt-6 w-full md:w-auto" />
       )}
     </div>
   );

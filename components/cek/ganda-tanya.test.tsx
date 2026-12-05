@@ -60,6 +60,21 @@ describe("judul kartu", () => {
   });
 });
 
+describe("sasaran yang sudah batal", () => {
+  it("menampilkan peringatan dan mengunci Setujui", () => {
+    const sasaran = {
+      id: "0a8f0f5e-7a43-4c5b-9a59-8e0d7b0c1d22", namaTampil: "Bu Rina", tanggalKirim: "2026-12-11", jamKirim: null,
+      cara: null, alamat: null, status: "batal" as const, sumber: "chat" as const,
+      item: [{ namaMenu: "Snack Box", jumlah: 25, hargaSatuan: 12000 }], totalBox: 25, total: 300000,
+      dibayar: 0, sisa: 300000, statusBayar: "belum_bayar" as const,
+    };
+    const html = renderKartu(buatDraf({ jenis: "batal", sasaran }));
+    expect(html).toContain("Pesanan Bu Rina sudah dibatalkan. Kartu ini tidak bisa disetujui.");
+    expect(html).toContain("Pesanan terkait sudah dibatalkan.");
+    expect(renderKartu(buatDraf({ jenis: "batal", sasaran: { ...sasaran, status: "aktif" } }))).not.toContain("sudah dibatalkan");
+  });
+});
+
 describe("peringatan pesanan ganda", () => {
   const ganda = { kolom: "ganda", lulus: false, pesan: PESAN_GANDA };
 
