@@ -1,4 +1,5 @@
 import type { TipePesanMasuk } from "@/lib/kontrak";
+import { kenaliKataAksi } from "./kata-aksi";
 
 export type DrafAktif = { id: string; dibuatPada: Date; pertanyaan: string[] };
 type AksiDraf = "setujui" | "ubah" | "tolak";
@@ -40,9 +41,9 @@ export function pilahPesan(
     if (teks === "hari ini") return { jenis: "hari_ini" };
     if (teks === "web" || teks === "rekap") return { jenis: "tautan_masuk" };
     const draftId = pesan.draftId ?? drafAktif?.id;
-    if (draftId && (teks === "ya" || teks === "setujui" || teks === "tolak")) {
-      return { jenis: "aksi_draf", aksi: teks === "tolak" ? "tolak" : "setujui", draftId };
-    }
+    // Transkrip suara baru ada setelah AI; suara satu kata dikenali di buat-draf.ts.
+    const aksi = kenaliKataAksi(teks);
+    if (draftId && aksi) return { jenis: "aksi_draf", aksi, draftId };
   }
 
   if (drafAktif && drafMasihBaru(drafAktif.dibuatPada, sekarang)) {
