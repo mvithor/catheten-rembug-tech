@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ekstraksi, item, kirim, MENU, pesanan, SEKARANG } from "@/lib/periksa/contoh";
 import type { KelompokPesan } from "@/lib/layanan/pesan-masuk";
+import { TEKS_BUKAN_PESANAN } from "@/lib/wa/teks";
 import { buatDrafDariWhatsApp } from "./buat-draf";
 
 const { kueri, ekstrak, transaksi, transaction, kirimKartu, kirimTeks, unduhMedia } = vi.hoisted(() => ({
@@ -89,7 +90,7 @@ describe("buat draf WhatsApp", () => {
     ekstrak.mockResolvedValue({ ...catatan, berhasil: true, galat: null, data: ekstraksi({ intent: "bukan_pesanan" }) });
     await buatDrafDariWhatsApp(milikUji, SEKARANG);
     expect(kueri.draf.create).not.toHaveBeenCalled();
-    expect(kirimTeks).toHaveBeenCalledWith(milikUji.nomorWa, "Ini sepertinya bukan pesanan, jadi tidak saya catat.", expect.any(String));
+    expect(kirimTeks).toHaveBeenCalledWith(milikUji.nomorWa, TEKS_BUKAN_PESANAN, expect.any(String));
   });
 
   it("membalas gagal setelah batas percobaan dan meneruskan status gagal ke penyapu", async () => {

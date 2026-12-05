@@ -1,6 +1,7 @@
 // Pemeriksaan program setelah AI (Spek 03, nomor 2 sampai 8). Fungsi murni.
 import type { BagianHari, Draf, EkstraksiV1 } from "@/lib/kontrak";
 import { bacaAngka } from "./angka";
+import { periksaBatas } from "./batas";
 import { cariGanda, type DrafMenunggu } from "./ganda";
 import { cariMenu, terapkanPerubahan, totalItem, type MenuAktif } from "./perubahan";
 import { cariSasaran, type PesananAktif } from "./sasaran";
@@ -57,6 +58,9 @@ export function periksa(masukan: MasukanPeriksa): HasilPeriksa {
   data.transkrip = kosongkan(data.transkrip) ?? kosongkan(masukan.transkrip ?? null);
   data.pelanggan.nama = kosongkan(data.pelanggan.nama);
   data.kirim.alamat = kosongkan(data.kirim.alamat);
+  // Batas panjang isian: nilai dipotong di sini, kegagalannya dicatat di bawah.
+  const batas = periksaBatas(data);
+  Object.assign(data, batas.data);
 
   if (data.intent === "bukan_pesanan") {
     data.pertanyaan = [];
@@ -77,6 +81,12 @@ export function periksa(masukan: MasukanPeriksa): HasilPeriksa {
     if (!pemeriksaan.has(kolom)) pemeriksaan.set(kolom, { kolom, lulus: true, pesan });
   };
   const bertanya = (urutan: number, teks: string) => tanya.push({ urutan, teks });
+
+  // Kegagalan batas dicatat lebih dulu agar tidak tertimpa.
+  for (const t of batas.temuan) {
+    gagal(t.kolom, t.pesan);
+    bertanya(URUTAN[t.tanya.jenis], t.tanya.teks);
+  }
 
   // 2. Bukti harus ada di teks atau transkrip.
   const sumber = [masukan.teks, masukan.transkrip, data.transkrip]

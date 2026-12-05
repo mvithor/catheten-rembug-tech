@@ -10,7 +10,7 @@ const { kueri, kueriAkun, ekstrak, transaksi, klienWa } = vi.hoisted(() => ({
     pesanan: { findAll: vi.fn() },
     draf: { create: vi.fn(), findOne: vi.fn(), findAll: vi.fn() },
     pesanMasuk: { create: vi.fn(), update: vi.fn() },
-    panggilanAi: { create: vi.fn() },
+    panggilanAi: { create: vi.fn(), count: vi.fn() },
   },
   kueriAkun: vi.fn(), ekstrak: vi.fn(), transaksi: vi.fn(), klienWa: vi.fn(),
 }));
@@ -49,6 +49,7 @@ beforeEach(() => {
   kueri.pesanan.findAll.mockResolvedValue([]);
   kueri.draf.findAll.mockResolvedValue([]);
   kueri.draf.create.mockResolvedValue({ getDataValue: () => draftId });
+  kueri.panggilanAi.count.mockResolvedValue(0);
   ekstrak.mockResolvedValue({ ...catatan, berhasil: true, data, galat: null });
 });
 
@@ -68,6 +69,31 @@ describe("POST /api/web/tambah", () => {
       expect(kueriAkun).not.toHaveBeenCalled();
     },
   );
+
+  it.each([[2000, 200], [2001, 400]])("teks %i karakter: status %i", async (panjang, status) => {
+    const respons = await POST(permintaan(JSON.stringify({ teks: "a".repeat(panjang) })));
+    expect(respons.status).toBe(status);
+    if (status === 400) {
+      expect(await respons.json()).toEqual({ galat: "isian_salah", pesan: "Teks terlalu panjang. Maksimal 2000 karakter." });
+      expect(kueriAkun).not.toHaveBeenCalled();
+    }
+  });
+
+  it.each([[59, 200], [60, 429]])("%i panggilan AI sejam terakhir: status %i", async (banyak, status) => {
+    kueri.panggilanAi.count.mockResolvedValue(banyak);
+    const respons = await POST(permintaan(JSON.stringify({ teks })));
+    expect(respons.status).toBe(status);
+    expect(kueri.panggilanAi.count).toHaveBeenCalledOnce();
+    if (status === 429) {
+      expect(await respons.json()).toEqual({
+        galat: "batas_pemakaian", pesan: "Batas 60 pesan per jam tercapai. Coba lagi nanti.",
+      });
+      expect(ekstrak).not.toHaveBeenCalled();
+      expect(kueri.pesanMasuk.create).not.toHaveBeenCalled();
+    } else {
+      expect(ekstrak).toHaveBeenCalledOnce();
+    }
+  });
 
   it("menyimpan bukti web dan membuat draf melalui ekstraksi dan pemeriksaan tanpa WhatsApp", async () => {
     const respons = await POST(permintaan(JSON.stringify({ teks })));

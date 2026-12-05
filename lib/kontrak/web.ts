@@ -42,7 +42,7 @@ export const GalatApiSchema = z.strictObject({
   galat: z.string().min(1),
   pesan: z.string().min(1),
 });
-export const StatusGalatApiSchema = z.literal([400, 401, 403, 404, 409, 413, 415, 500]);
+export const StatusGalatApiSchema = z.literal([400, 401, 403, 404, 409, 413, 415, 429, 500]);
 
 const ItemPesananSchema = z.strictObject({
   namaMenu: z.string(),
@@ -246,8 +246,12 @@ export const MenuSchema = SimpanMenuSchema.extend({
 });
 export const DaftarMenuSchema = z.strictObject({ baris: z.array(MenuSchema) });
 
+/** Panjang teks maksimum untuk Tambah dari web. */
+export const MAKS_TEKS_TAMBAH = 2000;
 export const TambahSchema = z.strictObject({
-  teks: z.string().refine((teks) => teks.trim().length > 0, "Isi teks pesanan."),
+  teks: z.string()
+    .max(MAKS_TEKS_TAMBAH, `Teks terlalu panjang. Maksimal ${MAKS_TEKS_TAMBAH} karakter.`)
+    .refine((teks) => teks.trim().length > 0, "Isi teks pesanan."),
 });
 export const DrafDitambahSchema = z.strictObject({ draftId: IdSchema });
 

@@ -1,12 +1,15 @@
 import { randomUUID } from "node:crypto";
 import type { BerkasAI } from "@/lib/ai";
 import { kueriAkun } from "@/lib/db";
+import { batasAiTercapai } from "@/lib/layanan/batas-ai";
 import { buatDrafDariWeb } from "@/lib/proses/buat-draf";
 
 type MasukanWeb = { tipe: "teks"; isi: string } | { tipe: "suara" | "foto"; isi: null; berkas: BerkasAI };
 
 async function tambahDariWeb(accountId: string, masukan: MasukanWeb, sekarang: Date) {
   const kueri = kueriAkun(accountId);
+  // Batas dicek sebelum pesan disimpan agar AI tidak dipanggil.
+  if (await batasAiTercapai(kueri, sekarang)) return { status: "batas_pemakaian" } as const;
   // Penyapu hanya mengklaim pesan WhatsApp. Pesan web diproses langsung.
   // Berkas hanya diteruskan ke AI; tidak disimpan ke disk atau database.
   const baris = await kueri.pesanMasuk.create({

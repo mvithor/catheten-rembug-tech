@@ -1,9 +1,10 @@
 import { kontrakWeb } from "@/lib/kontrak";
 import { kueriAkun } from "@/lib/db";
+import { batasAiTercapai, tandaiPesanKenaBatas } from "@/lib/layanan/batas-ai";
 import { ambilHariIni } from "@/lib/layanan/hari-ini";
 import { buatTautanMasuk } from "@/lib/layanan/masuk";
 import type { KelompokPesan } from "@/lib/layanan/pesan-masuk";
-import { buatKlienKirimdev, konfigurasiDariLingkungan, TEKS_TOLAK, teksHariIni, teksTersimpan, teksUbah } from "@/lib/wa";
+import { buatKlienKirimdev, konfigurasiDariLingkungan, TEKS_BATAS_PEMAKAIAN, TEKS_TOLAK, teksHariIni, teksTersimpan, teksUbah } from "@/lib/wa";
 import { buatDrafDariWhatsApp } from "./buat-draf";
 import { putuskanDraf } from "./setujui";
 import type { PenanganPesan } from "./penyapu";
@@ -54,9 +55,29 @@ const aksiDraf: NonNullable<PenanganPesan["aksi_draf"]> = async (kelompok, { aks
   }
 };
 
+/**
+ * Pesan yang memanggil AI dicek dulu terhadap batas per jam. Bila tercapai, pesan ditandai
+ * gagal tanpa percobaan ulang lalu pemilik dibalas sekali; AI tidak dipanggil.
+ */
+async function denganBatasAi(kelompok: KelompokPesan, buat: () => Promise<unknown>) {
+  // Pesan yang sudah tertaut draf hanya mengulang kirim kartu, tanpa AI.
+  if (kelompok.pesan[0]?.draftId) {
+    await buat();
+    return;
+  }
+  const kueri = kueriAkun(kelompok.accountId);
+  if (!(await batasAiTercapai(kueri))) {
+    await buat();
+    return;
+  }
+  await tandaiPesanKenaBatas(kueri, kelompok.pesan.map(({ id }) => id));
+  await balas(kelompok, TEKS_BATAS_PEMAKAIAN, `batas-ai:${kelompok.pesan[0].id}`);
+}
+
 export const penanganWhatsApp: PenanganPesan = {
-  draf_baru: (kelompok) => buatDrafDariWhatsApp(kelompok),
-  jawaban_draf: (kelompok, { draftId }) => buatDrafDariWhatsApp(kelompok, new Date(), draftId),
+  draf_baru: (kelompok) => denganBatasAi(kelompok, () => buatDrafDariWhatsApp(kelompok)),
+  jawaban_draf: (kelompok, { draftId }) =>
+    denganBatasAi(kelompok, () => buatDrafDariWhatsApp(kelompok, new Date(), draftId)),
   aksi_draf: aksiDraf,
   hari_ini: async (kelompok) => {
     const { tanggal, jadwal } = await ambilHariIni(kelompok.accountId);
