@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { HARIAN_MEMAKAI_CONTOH, tanggalDemo, kekuranganDraf, ubahDraf } from "@/lib/ui/data/harian";
+import { namaTampilDraf } from "@/lib/ui/data/nama-draf";
 import { tanggalAcuanPesanan } from "@/lib/ui/data/pesanan";
 import { usePutusanDraf, type PutusanDraf } from "@/hooks/use-putusan-draf";
 import { CaraKirimSchema, type Draf, type Menu, type UbahDraf } from "@/lib/kontrak";
@@ -94,7 +95,10 @@ export function KartuKeputusan({ draf, menu, judul, deskripsi, posisi, selesai, 
   }
   const { data, saran } = asal;
   const nama = ubah.namaPelanggan ?? data.pelanggan.nama ?? "";
-  const namaTampil = nama || asal.sasaran?.namaTampil || "pelanggan";
+  // Nama yang ditandai program tidak menjadi judul sampai pemilik membetulkannya.
+  const namaTampil = ubah.namaPelanggan === undefined
+    ? namaTampilDraf(asal, "pelanggan")
+    : nama.trim() || asal.sasaran?.namaTampil || "pelanggan";
   const { sibuk, putuskan } = usePutusanDraf(draf.id, namaTampil, selesai, onUrungkan);
   const memuat = menyimpan || sibuk;
   const tanggal = ubah.tanggalKirim ?? data.kirim.tanggal;

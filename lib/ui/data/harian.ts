@@ -11,6 +11,7 @@ import menuJson from "@/mock/menu.json";
 import pesananJson from "@/mock/pesanan.json";
 import { apiWeb, ApiWebError } from "../api";
 import { formatJam, formatTanggal, formatUang } from "../format";
+import { namaTampilDraf } from "./nama-draf";
 
 const hariAwal = HariIniSchema.parse(hariJson);
 const antrean = DaftarDrafSchema.parse(drafJson).draf;
@@ -18,7 +19,7 @@ const jadwal = DaftarPesananSchema.parse(pesananJson).baris;
 const menu = DaftarMenuSchema.parse(menuJson).baris;
 const perubahan = [...hariAwal.perubahan];
 const keputusan = new Map<string, { orderId?: string; alasan?: string; berlakuSampai?: number; kejadian?: HariIni["perubahan"][number] }>();
-const pelangganDraf = (draf: Draf) => draf.data.pelanggan.nama?.trim() || "Pelanggan";
+const pelangganDraf = (draf: Draf) => namaTampilDraf(draf);
 const pendengar = new Set<() => void>();
 
 export const tanggalDemo = hariAwal.tanggal;

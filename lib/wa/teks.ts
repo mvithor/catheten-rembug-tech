@@ -103,13 +103,15 @@ export function teksKartu(masukan: {
 }): string {
   const { jenis, data, pemeriksaan, sasaran, menu } = masukan;
   const { kirim, bayar } = data;
-  const namaTampil = `Atas nama: ${data.pelanggan.nama ?? sasaran?.namaTampil ?? "belum disebut"}`;
+  // Nama yang ditandai program tidak ditampilkan, begitu pula kutipannya.
+  const namaGagal = pemeriksaan.some((p) => p.kolom === "pelanggan.nama" && !p.lulus);
+  const namaTampil = `Atas nama: ${namaGagal ? "belum jelas" : data.pelanggan.nama ?? sasaran?.namaTampil ?? "belum disebut"}`;
   // Peringatan ganda menjadi baris paling atas; pemotongan hanya memangkas bagian bawah.
   const ganda = pemeriksaan.find((p) => p.kolom === "ganda" && !p.lulus);
   const baris: Baris[] = [
     ...(ganda ? [polos(ganda.pesan)] : []),
     polos(JUDUL[jenis]),
-    jenis === "pesanan_baru" ? dengan(namaTampil, data.pelanggan.bukti) : polos(namaTampil),
+    jenis === "pesanan_baru" && !namaGagal ? dengan(namaTampil, data.pelanggan.bukti) : polos(namaTampil),
   ];
   const itemPesan = barisItemBukti(
     data.item.map(
