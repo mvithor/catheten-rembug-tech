@@ -10,6 +10,7 @@ import { StatusChip } from "@/components/dashboard/status-chip";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useData } from "@/hooks/use-data";
+import { namaTampilDraf } from "@/lib/ui/data/nama-draf";
 import { INTERVAL_HARIAN_MS, usePerubahanHarian } from "@/hooks/use-harian";
 import type { PutusanDraf } from "@/hooks/use-putusan-draf";
 import type { Draf } from "@/lib/kontrak";
@@ -36,7 +37,7 @@ const hasilSetujui = {
   batal: "Pesanan terkait sudah dibatalkan.",
   info_bayar: "Pembayaran sudah dicatat pada pesanan terkait.",
 };
-const namaPelanggan = (draf: Draf) => draf.data.pelanggan.nama ?? draf.sasaran?.namaTampil ?? "Pelanggan";
+const namaPelanggan = (draf: Draf) => namaTampilDraf(draf);
 
 function Antrean({ antrean, terpilih }: { antrean: Draf[]; terpilih?: string }) {
   return (

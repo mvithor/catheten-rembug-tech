@@ -119,4 +119,13 @@ describe("pengaturan", () => {
     for (const perintah of sql) expect(perintah).toMatch(/SELECT|UPDATE/);
     expect(sql).toHaveLength(3);
   });
+
+  it("menyebut WhatsApp belum tersambung bila nomor CATHETEN belum dipasang", async () => {
+    const { model } = dbUji(1);
+    for (const nama of ["KIRIMDEV_API_KEY", "KIRIMDEV_PHONE_NUMBER_ID", "KIRIMDEV_WEBHOOK_SECRET"]) {
+      vi.stubEnv(nama, "rahasia-uji");
+    }
+    vi.stubEnv("CATHETEN_WA_NUMBER", " ");
+    expect(await ambilPengaturan(akun, model)).toMatchObject({ nomorCatheten: null, sambungan: { whatsapp: false } });
+  });
 });
