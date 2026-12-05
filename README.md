@@ -30,7 +30,9 @@ flowchart LR
 **Lewat WhatsApp**
 
 - Mencatat pesanan dari teks, voice note, atau foto nota.
-- Mengubah, membatalkan, dan mencatat pembayaran lewat kartu yang disetujui pemilik.
+- Mengubah, membatalkan, dan mencatat pembayaran lewat kartu yang disetujui pemilik. Pesan revisi dikenali sebagai perubahan pesanan yang sudah ada, dengan nilai lama dan baru di kartu.
+- Koreksi langsung setelah kartu, misalnya "bukan 20, 25".
+- Harga yang disebut di pesan atau nota dipakai untuk pesanan itu dan ditandai bila beda dari daftar menu.
 - Bertanya: "besok masak apa saja?", "siapa yang belum bayar?", "tagihan Bu Rina", "penjualan bulan ini?", "harga Paket A?".
 - `hari ini` untuk jadwal, `web` untuk tautan masuk dasbor.
 - Satu usaha bisa mendaftarkan beberapa nomor (pemilik dan tim). Nomor lain diabaikan.
