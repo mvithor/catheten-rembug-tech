@@ -227,7 +227,11 @@ async function buatDraf(
     && !jenisDrafUsaha(aktif.jenis) && !jenisDrafUsaha(hasil.data.intent)
     // Kartu selesai tidak punya isian untuk dikoreksi; pesan berikutnya diproses sendiri.
     && aktif.jenis !== "selesai" && hasil.data.intent !== "selesai"
-    && jawabanUntukDraf(aktif.data, hasil.data, teks, { pesananAktif, orderId: aktif.orderId, sekarang }));
+    && jawabanUntukDraf(aktif.data, hasil.data, teks, {
+      // Draf info bayar boleh menunjuk pesanan selesai; daftar sasarannya sama dengan kartu.
+      pesananAktif: aktif.jenis === "info_bayar" ? await ambilSasaranKartu(kueri, "info_bayar", sekarang) : pesananAktif,
+      orderId: aktif.orderId, sekarang,
+    }));
   if (kelompok && aktif && ruteJawaban) {
     const kartu = await getDb().sequelize.transaction(async (transaction) => {
       await kueri.akun.findOne({ attributes: ["id"], transaction, lock: transaction.LOCK.NO_KEY_UPDATE });
@@ -238,8 +242,9 @@ async function buatDraf(
       const tanggalTerbaca = jawabanTanggal !== undefined ? jawabanTanggalDraf(lama, teks, sekarang) : undefined;
       const jawaban = tanggalTerbaca ?? hasil?.data;
       // Saat draf berubah selama pesan diproses, tampilkan kartu terbaru tanpa memakai pilihan lama.
-      if (!jawaban) return { jenis: "kartu", kartu: lama, katalog: await ambilMenuDraf(kueri, transaction) } as const;
-      if (!tanggalTerbaca && !jawabanUntukDraf(lama.data, jawaban, teks, { pesananAktif, orderId: lama.orderId, sekarang })) {
+      const sasaranLama = lama.jenis === "info_bayar" ? await ambilSasaranKartu(kueri, lama.jenis, sekarang, transaction) : pesananAktif;
+      if (!jawaban) return { jenis: "kartu", kartu: lama, katalog: await ambilMenuDraf(kueri, transaction), sasaran: sasaranLama } as const;
+      if (!tanggalTerbaca && !jawabanUntukDraf(lama.data, jawaban, teks, { pesananAktif: sasaranLama, orderId: lama.orderId, sekarang })) {
         return { jenis: "terpisah" } as const;
       }
       if (hasil) await kueri.panggilanAi.create(catatanAi(hasil, aktif.id), { transaction });
@@ -250,7 +255,7 @@ async function buatDraf(
       const teksKoreksi = [teks, jawaban.transkrip].filter(Boolean).join("\n");
       const teksLama = teksPesanDraf(pesanLama) || lama.data.transkrip || "";
       const teksGabungan = [teksLama, teksKoreksi].filter(Boolean).join("\n");
-      const sasaranTerpilih = pesananAktif.find(({ id }) => id === lama.orderId);
+      const sasaranTerpilih = sasaranLama.find(({ id }) => id === lama.orderId);
       const katalog = await ambilMenuDraf(kueri, transaction);
       const mengubahTanggal = jawaban.kirim.tanggal !== null || jawaban.kirim.frasa_tanggal !== null;
       const hasilPeriksa = periksa({
@@ -260,7 +265,7 @@ async function buatDraf(
         teksKoreksi: jawaban.bayar.nominal === null ? undefined : teksKoreksi,
         teksTanggal: !tanggalTerbaca && mengubahTanggal ? teksKoreksi : undefined,
         tanggalSebelumnya: { masalah: tanggalTerbaca ? undefined : masalahTanggalKirim(lama.pemeriksaan ?? []) },
-        menu: katalog, itemDrafLama: lama.data, pesananAktif, drafMenunggu, drafId: lama.id, sekarang, janganAlihkan: true,
+        menu: katalog, itemDrafLama: lama.data, pesananAktif: sasaranLama, drafMenunggu, drafId: lama.id, sekarang, janganAlihkan: true,
         sumberMedia: sumberMediaDraf([...pesanLama, ...pesan]),
         sasaranTerpilih, pelanggan, kapasitas: await kapasitasUntuk(lama.jenis, kueri, sekarang, transaction),
       });
@@ -268,16 +273,18 @@ async function buatDraf(
       const data = { ...hasilPeriksa.data, ...(lama.data.menuDiperbarui && { menuDiperbarui: lama.data.menuDiperbarui }) };
       // Kartu yang sudah terkirim dan isinya sama tidak dikirim ulang; pemilik diberi penjelasan.
       if (lama.kartuWaId && orderId === lama.orderId
-        && isiKartu({ ...lama, data, pemeriksaan, orderId }, katalog, pesananAktif) === isiKartu(lama, katalog, pesananAktif)) {
+        && isiKartu({ ...lama, data, pemeriksaan, orderId }, katalog, sasaranLama) === isiKartu(lama, katalog, sasaranLama)) {
         return { jenis: "tetap" } as const;
       }
       const updatedAt = new Date(Math.max(Date.now(), (lama.updatedAt?.getTime() ?? 0) + 1));
       await kueri.draf.update({ data, pemeriksaan, pertanyaan, orderId, kartuWaId: null, updatedAt }, { where, transaction, silent: true });
       await simpanPesanDraf(kueri, pesan, lama.id, jawaban.transkrip, media[0]?.id, transaction);
-      return { jenis: "kartu", katalog, kartu: { id: lama.id, jenis: lama.jenis, data, pemeriksaan, orderId, updatedAt } } as const;
+      return {
+        jenis: "kartu", katalog, sasaran: sasaranLama, kartu: { id: lama.id, jenis: lama.jenis, data, pemeriksaan, orderId, updatedAt },
+      } as const;
     });
     if (kartu.jenis === "kartu") {
-      await kirimKartu(kelompok, kueri, kartu.kartu, kartu.katalog, pesananAktif);
+      await kirimKartu(kelompok, kueri, kartu.kartu, kartu.katalog, kartu.sasaran);
       return;
     }
     if (kartu.jenis === "tetap") {
@@ -385,7 +392,7 @@ function simpanKartu(
       jenis, status: "menunggu", data, pemeriksaan, pertanyaan, orderId,
       kartuWaId: null, disetujuiPada: null, ditolakPada: null, alasanTolak: null,
       // Mulai versi draf saat sasaran dibaca agar perubahan selama ekstraksi juga terdeteksi.
-      ...(jenis === "ubah" || jenis === "info_bayar" || jenis === "batal" ? { createdAt: sekarang } : {}),
+      ...(jenis === "ubah" || jenis === "info_bayar" || jenis === "batal" || jenis === "selesai" ? { createdAt: sekarang } : {}),
       // Kartu dikirim ke nomor pengirim; jawaban teks hanya diterima dari nomor ini.
       nomorWa: kelompok?.nomorWa ?? null,
     }, { transaction });

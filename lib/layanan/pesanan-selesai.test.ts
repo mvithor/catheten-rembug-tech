@@ -71,8 +71,10 @@ describe("tandai selesai", () => {
   it("aktif menjadi selesai: kunci draf lalu pesanan, ubah status, satu riwayat, semua dalam transaksi", async () => {
     const { db, panggilan, tulisan, riwayat } = dbUji();
     const hasil = PesananRingkasSchema.parse(await tandaiSelesai(akun, id, db));
-    expect(panggilan[0].sql).toMatch(/FROM "public"."drafts"[^]*FOR UPDATE/);
-    expect(panggilan[1].sql).toMatch(/FROM "public"."orders"[^]*FOR UPDATE/);
+    // Butir 4: akun dikunci dulu (sama dengan putuskanDraf), lalu draf urut id, lalu pesanan.
+    expect(panggilan[0].sql).toMatch(/FROM "public"."accounts"[^]*FOR NO KEY UPDATE/);
+    expect(panggilan[1].sql).toMatch(/FROM "public"."drafts"[^]*ORDER BY "Draft"."id" ASC[^]*FOR UPDATE/);
+    expect(panggilan[2].sql).toMatch(/FROM "public"."orders"[^]*FOR UPDATE/);
     expect(tulisan()).toHaveLength(2);
     expect(tulisan()[0].sql).toMatch(/^UPDATE "public"."orders"/);
     expect(tulisan()[0].nilai).toContain("selesai");
@@ -88,8 +90,8 @@ describe("tandai selesai", () => {
   it("menolak draf ubah, batal, dan selesai yang menunggu; draf info bayar dibiarkan", async () => {
     const { db, panggilan, tulisan } = dbUji({ drafMenunggu: 2 });
     await tandaiSelesai(akun, id, db);
-    expect(panggilan[0].sql).toContain("IN ('ubah', 'batal', 'selesai')");
-    expect(panggilan[0].sql).not.toContain("info_bayar");
+    expect(panggilan[1].sql).toContain("IN ('ubah', 'batal', 'selesai')");
+    expect(panggilan[1].sql).not.toContain("info_bayar");
     const tolak = tulisan().find(({ sql }) => sql.startsWith('UPDATE "public"."drafts"'));
     expect(tolak?.nilai).toEqual(expect.arrayContaining(["ditolak", ALASAN_TOLAK_PESANAN_SELESAI, id, "menunggu"]));
     expect(tolak?.sql).toContain("IN ('ubah', 'batal', 'selesai')");

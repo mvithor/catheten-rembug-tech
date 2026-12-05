@@ -23,6 +23,12 @@ const labelJenis = {
   pesanan_baru: "Pesanan baru", ubah: "Perubahan", batal: "Pembatalan", info_bayar: "Pembayaran",
   ubah_pelanggan: "Perubahan pelanggan", ubah_menu: "Perubahan menu", selesai: "Tandai selesai",
 };
+/** Kartu Tandai selesai tidak menyangkut jadwal: putusannya hanya mengubah status pesanan. */
+const keputusanKartuSelesai = {
+  disetujui: "Pesanan terkait sudah ditandai selesai.",
+  ditolak: "Kartu ditolak. Status pesanan tidak berubah.",
+  digantikan: "Kartu ini sudah digantikan oleh catatan yang lebih baru.",
+};
 const keputusanSelesai = {
   disetujui: "Pesanan sudah masuk jadwal dan daftar masak.",
   ditolak: "Pesanan ditolak dan tidak masuk jadwal.",
@@ -174,7 +180,8 @@ export function CekScreen() {
           ) : pilihan ? (
             <EmptyState
               title={namaKeputusan(pilihan)}
-              description={jenisDrafUsaha(pilihan.jenis) ? `Perubahan ini sudah ${pilihan.status}.` : keputusanSelesai[pilihan.status]}
+              description={jenisDrafUsaha(pilihan.jenis) ? `Perubahan ini sudah ${pilihan.status}.`
+                : (pilihan.jenis === "selesai" ? keputusanKartuSelesai : keputusanSelesai)[pilihan.status]}
               action={
                 <div className="flex flex-wrap items-center gap-3">
                   <StatusChip status={pilihan.status} />
@@ -186,7 +193,8 @@ export function CekScreen() {
             <EmptyState
               title={namaKeputusan(terakhir.draf) + " " + terakhir.status}
               description={terakhir.status === "disetujui" ? hasilSetujui[terakhir.draf.jenis]
-                : jenisDrafUsaha(terakhir.draf.jenis) ? "Perubahan tidak disimpan." : keputusanSelesai.ditolak}
+                : jenisDrafUsaha(terakhir.draf.jenis) ? "Perubahan tidak disimpan."
+                  : terakhir.draf.jenis === "selesai" ? keputusanKartuSelesai.ditolak : keputusanSelesai.ditolak}
               action={<Button asChild className="h-touch md:h-9">
                 {terakhir.draf.jenis === "ubah_pelanggan" ? <Link href="/pelanggan">Lihat Pelanggan</Link>
                   : terakhir.draf.jenis === "ubah_menu" ? <Link href="/menu">Lihat Menu dan harga</Link>

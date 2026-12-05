@@ -17,13 +17,14 @@ type Perubahan = { pesanan: Attributes<Order>; sebelum: { status: "aktif" }; ses
  * Inti tandai selesai di dalam transaksi pemanggil: aktif menjadi selesai, selain itu 409.
  * Draf ubah, batal, dan selesai yang menunggu untuk pesanan ini ditolak, karena pesanan selesai
  * tidak bisa diubah atau dibatalkan. Draf info bayar dibiarkan: bayar setelah antar itu wajar.
- * Urutan kunci draf lalu pesanan, sama dengan batalkanPesanan dan putuskanDraf.
+ * Urutan kunci draf (urut id) lalu pesanan, sama dengan batalkanPesanan dan putuskanDraf.
+ * `syarat` dijalankan setelah pesanan terkunci; pesan yang dikembalikannya menjadi 409 tanpa tulisan.
  */
 export async function terapkanSelesai(
   kueri: Kueri,
   id: string,
   transaction: Transaction,
-  { kecualiDraf }: { kecualiDraf?: string } = {},
+  { kecualiDraf, syarat }: { kecualiDraf?: string; syarat?: (pesanan: Attributes<Order>) => string | null } = {},
 ): Promise<Perubahan> {
   const drafSasaran = {
     orderId: id,
@@ -32,13 +33,15 @@ export async function terapkanSelesai(
     ...(kecualiDraf ? { id: { [Op.ne]: kecualiDraf } } : {}),
   };
   const drafMenunggu = await kueri.draf.findAll({
-    attributes: ["id"], where: drafSasaran, transaction, lock: transaction.LOCK.UPDATE,
+    attributes: ["id"], where: drafSasaran, order: [["id", "ASC"]], transaction, lock: transaction.LOCK.UPDATE,
   });
   const baris = await kueri.pesanan.findOne({ where: { id }, transaction, lock: transaction.LOCK.UPDATE });
   if (!baris) throw new GalatLayanan(404, "pesanan_tidak_ada", "Pesanan tidak ditemukan.");
   const pesanan = baris.get({ plain: true });
   if (pesanan.status === "batal") throw new GalatLayanan(409, "pesanan_batal", PESAN_SELESAI_BATAL);
   if (pesanan.status === "selesai") throw new GalatLayanan(409, "pesanan_selesai", PESAN_SUDAH_SELESAI);
+  const alasan = syarat?.(pesanan);
+  if (alasan) throw new GalatLayanan(409, "kartu_lama", alasan);
 
   if (drafMenunggu.length) {
     await kueri.draf.update({
@@ -53,6 +56,8 @@ export async function terapkanSelesai(
 export async function tandaiSelesai(accountId: string, id: string, db: DbTulis = getDb()): Promise<PesananRingkas> {
   const kueri = kueriAkun(accountId, db.model);
   await db.sequelize.transaction(async (transaction) => {
+    // Kunci akun dulu, sama dengan putuskanDraf dan ubahPesanan, agar kunci draf tidak saling menunggu.
+    await kueri.akun.findOne({ attributes: ["id"], transaction, lock: transaction.LOCK.NO_KEY_UPDATE });
     const { sebelum, sesudah } = await terapkanSelesai(kueri, id, transaction);
     // Riwayat memakai jenis "ubah" agar enum order_events tidak perlu diubah; keterangannya jelas.
     await kueri.riwayatPesanan.create({

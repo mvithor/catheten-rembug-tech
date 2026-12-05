@@ -117,3 +117,35 @@ describe("sasaran kartu lain", () => {
     expect(where.at(-1)).toEqual(status);
   });
 });
+
+describe("butir 3: info bayar WhatsApp untuk pesanan selesai yang sudah lewat", () => {
+  /** Meniru WHERE status dan tanggal pada kueri pesanan. */
+  function dataPesanan(daftar: ReturnType<typeof baris>[]) {
+    kueri.pesanan.findAll.mockImplementation(({ where }) => daftar.filter((satu) => {
+      const { status, tanggalKirim } = satu.get();
+      const syarat = where.status;
+      const statusCocok = typeof syarat === "string" ? syarat === status : syarat[Op.in].includes(status);
+      return statusCocok && tanggalKirim >= where.tanggalKirim[Op.gte];
+    }));
+  }
+
+  it("info bayar menemukan pesanan selesai 5 hari lalu, termasuk bila tanggalnya disebut; ubah tidak", async () => {
+    dataPesanan([baris("rina", "Bu Rina", "2026-12-01", "selesai"), baris("lama", "Bu Rina", "2026-11-15", "selesai")]);
+    for (const [isi, tanggal] of [["Bu Rina transfer 100rb", null], ["Bu Rina yang tanggal 1 transfer 100rb", "2026-12-01"]] as const) {
+      ekstrak.mockResolvedValueOnce({ ...catatan, berhasil: true, data: ekstraksi({ intent: "info_bayar",
+        pelanggan: { nama: "Bu Rina", bukti: "Bu Rina" }, bayar: { status: "dp", nominal: 100000, bukti: "100rb" },
+        kirim: { ...ekstraksi().kirim, tanggal, frasa_tanggal: tanggal ? "tanggal 1" : null, bukti: tanggal ? "tanggal 1" : null },
+      }) });
+      await buatDrafDariWhatsApp({ ...kelompok(isi), pesan: [{ ...kelompok(isi).pesan[0], id: isi }] }, SEKARANG);
+    }
+    expect(kueri.draf.create.mock.calls.map(([isi]) => [isi.jenis, isi.orderId])).toEqual([["info_bayar", "rina"], ["info_bayar", "rina"]]);
+    expect(kueri.draf.create.mock.calls[1][0].pemeriksaan).not.toContainEqual(expect.objectContaining({ pesan: "Tanggal sudah lewat." }));
+    expect(kirimKartu.mock.calls[0][1]).toContain("Pembayaran");
+
+    ekstrak.mockResolvedValueOnce({ ...catatan, berhasil: true, data: ekstraksi({ intent: "ubah",
+      pelanggan: { nama: "Bu Rina", bukti: "Bu Rina" }, kirim: { ...ekstraksi().kirim, jam: "11:00", bukti: "jam 11" } }) });
+    await buatDrafDariWhatsApp(kelompok("Bu Rina jam 11"), SEKARANG);
+    expect(balasan()).toEqual(["Tidak ada pesanan aktif atas nama Bu Rina."]);
+    expect(kueri.draf.create).toHaveBeenCalledTimes(2);
+  });
+});

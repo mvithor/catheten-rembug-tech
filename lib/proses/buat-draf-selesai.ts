@@ -12,6 +12,23 @@ const CONTOH = "misalnya “pesanan Bu Rina sudah diantar”";
 export const TEKS_SELESAI_TANPA_NAMA = `Pesanan siapa yang sudah selesai? Kirim dengan nama pelanggan, ${CONTOH}.`;
 export const TEKS_SELESAI_SATU_PER_SATU = `Tandai satu per satu dengan nama pelanggan, ${CONTOH}.`;
 export const TEKS_SELESAI_NAMA_BELUM_JELAS = "Pesanan itu atas nama siapa? Kirim ulang dengan nama pelanggan.";
+export const TEKS_SELESAI_MENDATANG =
+  "Pesanan dengan tanggal kirim yang belum tiba belum bisa ditandai selesai. Tandai setelah pesanan diantar atau diambil.";
+export const TEKS_SELESAI_TIDAK_JELAS = "Maksudnya pesanan sudah diantar atau diambil? Tulis misalnya: pesanan Bu Rina sudah diantar.";
+
+// Isyarat serah terima. Tanpa isyarat ini (mis. "selesai dimasak", "sudah transfer") tidak ada kartu selesai.
+const ISYARAT_SERAH = /\b(?:di)?(?:antar|anter|kirim|ambil|jemput)(?:kan|nya)?\b|\b(?:terkirim|diterima)\b|\b(?:sampai|sampe|nyampe|tekan)\b/i;
+// "nanti dikirim", "mau diambil", "belum diantar": belum terjadi.
+const BELUM_TERJADI = /\b(?:nanti|akan|mau|arep|ajeng|belum|durung|dereng)\s+(?:\S+\s+)?(?:di)?(?:antar|anter|kirim|ambil|jemput)/i;
+// Tanggal mendatang yang ditulis dengan kata, termasuk bila AI tidak mengisi tanggal.
+const KATA_MENDATANG = /\b(?:besok|sesuk|sesok|mbenjing|benjing|lusa|sesuke)\b|\b(?:minggu|pekan|bulan)\s+(?:depan|ngarep|ngajeng)\b/i;
+
+/** Pagar program: pesan harus mengabarkan serah terima dan tidak memuat pesanan atau pembayaran. */
+export function kabarSerahTerima(data: EkstraksiV1, teks: string) {
+  const isi = [teks, data.transkrip].filter(Boolean).join("\n");
+  const adaIsian = data.item.length > 0 || data.bayar.status !== null || data.bayar.nominal !== null;
+  return !adaIsian && ISYARAT_SERAH.test(isi) && !BELUM_TERJADI.test(isi);
+}
 const MAKS_DAFTAR = 5;
 
 type Pemeriksaan = Draf["pemeriksaan"][number];
@@ -30,7 +47,8 @@ function daftarPilihan(judul: string, calon: PesananAktif[], penutup: string) {
 /** Tanggal pesanan yang ditunjuk. Nama hari berarti hari itu yang terakhir, sampai hari ini. */
 function saringTanggal(calon: PesananAktif[], data: EkstraksiV1, isi: string, hariIni: string) {
   const { tanggal } = data.kirim;
-  if (tanggal && tanggal <= hariIni) return { calon: calon.filter((p) => p.tanggalKirim === tanggal), tanggal, disebut: true };
+  // Tanggal yang disebut tidak pernah diganti tanggal lain; yang mendatang ditolak di pemanggil.
+  if (tanggal) return { calon: calon.filter((p) => p.tanggalKirim === tanggal), tanggal, disebut: true };
   const rujukan = tanggalAngkaDisebut(isi);
   if (rujukan.length) {
     return { calon: calon.filter((p) => rujukan.some((satu) => tanggalCocok(p.tanggalKirim, satu))), tanggal: null, disebut: true };
@@ -61,6 +79,15 @@ export function pilihSasaranSelesai(data: EkstraksiV1, teks: string, daftar: Pes
   const dalamRentang = daftar.filter((p) => p.tanggalKirim >= dari && p.tanggalKirim <= hariIni);
   const aktif = dalamRentang.filter((p) => p.status !== "selesai");
   const isi = [teks, data.transkrip, data.kirim.frasa_tanggal].filter(Boolean).join("\n");
+  const rujukanMendatang = tanggalAngkaDisebut(isi).some((satu) => {
+    const [tahun] = hariIni.split("-").map(Number);
+    const tanggal = `${satu.tahun ?? tahun}-${String(satu.bulan).padStart(2, "0")}-${String(satu.hari).padStart(2, "0")}`;
+    return tanggal > hariIni;
+  });
+  if ((data.kirim.tanggal && data.kirim.tanggal > hariIni) || KATA_MENDATANG.test(isi) || rujukanMendatang) {
+    return { pesan: TEKS_SELESAI_MENDATANG };
+  }
+  if (!kabarSerahTerima(data, teks)) return { pesan: TEKS_SELESAI_TIDAK_JELAS };
   const saring = saringTanggal(aktif, data, isi, hariIni);
   const labelTanggal = saring.tanggal ? `untuk ${formatTanggal(saring.tanggal)}` : "pada tanggal itu";
 
@@ -107,6 +134,8 @@ function kartu(data: EkstraksiV1, sasaran: PesananAktif): HasilSelesai {
   return {
     data: {
       ...data,
+      // Tanpa nama di pesan ("yang minggu ..."): nama dari pesanan sasaran untuk judul kartu dan Perlu dicek.
+      pelanggan: data.pelanggan.nama?.trim() ? data.pelanggan : { nama: sasaran.namaTampil, bukti: null },
       intent: "selesai",
       menjawab_draf: false,
       item: [],

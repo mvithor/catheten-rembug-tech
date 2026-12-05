@@ -104,7 +104,9 @@ export function cariSasaran(masukan: {
   if (!nama || !rapikan(nama)) return [];
 
   const hariIni = tanggalJakarta(sekarang);
-  const mendatang = pesananAktif.filter((p) => p.tanggalKirim >= hariIni);
+  // Info bayar boleh menunjuk pesanan selesai yang sudah lewat (daftar dari ambilSasaranKartu, 14 hari).
+  const mendatang = pesananAktif.filter((p) => p.tanggalKirim >= hariIni
+    || (ekstraksi.intent === "info_bayar" && p.status === "selesai"));
 
   // Nama lengkap didahulukan, supaya "Bu Sari" tidak tertukar dengan "Pak Sari".
   let calon = mendatang.filter((p) => namaPesanan(p).some((n) => rapikan(n) === rapikan(nama) && !bedaSapaan(nama, n, p.namaTampil)));

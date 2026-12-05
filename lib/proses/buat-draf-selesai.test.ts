@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { ekstraksi, kirim, pesanan } from "@/lib/periksa/contoh";
 import type { PesananAktif } from "@/lib/periksa/sasaran";
 import {
-  pilihSasaranSelesai, TEKS_SELESAI_NAMA_BELUM_JELAS, TEKS_SELESAI_SATU_PER_SATU, TEKS_SELESAI_TANPA_NAMA,
+  pilihSasaranSelesai, TEKS_SELESAI_MENDATANG, TEKS_SELESAI_TIDAK_JELAS, TEKS_SELESAI_NAMA_BELUM_JELAS, TEKS_SELESAI_SATU_PER_SATU, TEKS_SELESAI_TANPA_NAMA,
 } from "./buat-draf-selesai";
 
 // Minggu, 6 Des, 18.00 WIB.
@@ -52,8 +52,8 @@ describe("sasaran tandai selesai dari WhatsApp", () => {
 
   it("'yang minggu sudah dikirim semua': daftar dan minta satu per satu, tidak menandai banyak sekaligus", () => {
     const teks = "yang minggu sudah dikirim semua";
-    // AI bisa membaca "minggu" sebagai Minggu depan; program memakai Minggu terakhir sampai hari ini.
-    const data = minta(null, teks, { kirim: kirim({ tanggal: "2026-12-13", frasa_tanggal: "minggu" }) });
+    // Nama hari tanpa tanggal dari AI: Minggu terakhir sampai hari ini.
+    const data = minta(null, teks, { kirim: kirim({ tanggal: null, frasa_tanggal: "minggu" }) });
     const hasil = pilihSasaranSelesai(data, teks, [RINA, BUDI, RINA_DEPAN], SEKARANG);
     expect("pesan" in hasil && hasil.pesan.split("\n")).toEqual([
       "Ada 2 pesanan aktif untuk Minggu, 6 Des:",
@@ -80,5 +80,38 @@ describe("sasaran tandai selesai dari WhatsApp", () => {
       .toMatchObject({ pesan: expect.stringContaining("Tidak ada pesanan aktif") });
     expect(pilihSasaranSelesai(minta("bu rina", teks), teks, [aktif("lama", "Bu Rina", "2026-11-22")], SEKARANG))
       .toMatchObject({ orderId: "lama" });
+  });
+
+  it("butir 1: tanggal mendatang yang disebut tidak pernah jatuh ke pesanan tanggal lain", () => {
+    const teks = "pesanan Bu Rina besok sudah selesai diantar";
+    const besok = minta("Bu Rina", teks, { kirim: kirim({ tanggal: "2026-12-07", frasa_tanggal: "besok" }) });
+    expect(pilihSasaranSelesai(besok, teks, [RINA, aktif("rina-7", "Bu Rina", "2026-12-07")], SEKARANG))
+      .toEqual({ pesan: TEKS_SELESAI_MENDATANG });
+    // AI tidak mengisi tanggal, kata "besok" tetap terbaca.
+    expect(pilihSasaranSelesai(minta("Bu Rina", teks), teks, [RINA], SEKARANG)).toEqual({ pesan: TEKS_SELESAI_MENDATANG });
+    const angka = "Bu Rina tanggal 20 Des sudah diantar";
+    expect(pilihSasaranSelesai(minta("Bu Rina", angka), angka, [RINA], SEKARANG)).toEqual({ pesan: TEKS_SELESAI_MENDATANG });
+    // Tanggal lampau yang tidak punya pesanan: tidak ada, bukan pesanan hari ini.
+    const lalu = minta("Bu Rina", "Bu Rina tanggal 3 sudah diantar", { kirim: kirim({ tanggal: "2026-12-03", frasa_tanggal: "tanggal 3" }) });
+    expect(pilihSasaranSelesai(lalu, "Bu Rina tanggal 3 sudah diantar", [RINA], SEKARANG))
+      .toMatchObject({ pesan: expect.stringContaining("Tidak ada pesanan aktif") });
+  });
+
+  it("butir 2: transfer, selesai dimasak, dan pesanan baru berkata selesai tidak menjadi kartu", () => {
+    const transfer = "Bu Rina sudah transfer 200rb";
+    expect(pilihSasaranSelesai(minta("Bu Rina", transfer, { bayar: { status: null, nominal: 200000, bukti: "200rb" } }),
+      transfer, [RINA], SEKARANG)).toEqual({ pesan: TEKS_SELESAI_TIDAK_JELAS });
+    expect(pilihSasaranSelesai(minta("Bu Rina", transfer), transfer, [RINA], SEKARANG)).toEqual({ pesan: TEKS_SELESAI_TIDAK_JELAS });
+    const masak = "pesanan Bu Rina selesai dimasak jam 10, nanti dikirim jam 11";
+    expect(pilihSasaranSelesai(minta("Bu Rina", masak), masak, [RINA], SEKARANG)).toEqual({ pesan: TEKS_SELESAI_TIDAK_JELAS });
+    const baru = "Bu Rina pesan Paket A 20 box, diambil setelah acara selesai";
+    const dataBaru = minta("Bu Rina", baru, { item: [{ menu: "Paket A", teks: "Paket A", jumlah: 20, selisih: null, bukti: "Paket A 20 box" }] });
+    expect(pilihSasaranSelesai(dataBaru, baru, [RINA], SEKARANG)).toEqual({ pesan: TEKS_SELESAI_TIDAK_JELAS });
+  });
+
+  it("tanpa nama di pesan, kartu memakai nama dari pesanan sasaran", () => {
+    const teks = "yang minggu sudah dikirim";
+    const hasil = pilihSasaranSelesai(minta(null, teks, { kirim: kirim({ frasa_tanggal: "minggu" }) }), teks, [RINA], SEKARANG);
+    expect(hasil).toMatchObject({ orderId: "rina-6", data: { pelanggan: { nama: "Bu Rina", bukti: null } } });
   });
 });

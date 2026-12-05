@@ -4,6 +4,7 @@ import { KETERANGAN_SELESAI, type EkstraksiV1 } from "@/lib/kontrak";
 import { ekstraksi, SEKARANG } from "@/lib/periksa/contoh";
 import { ALASAN_TOLAK_PESANAN_SELESAI } from "@/lib/layanan/pesanan-selesai";
 import { putuskanDraf } from "./setujui";
+import { PESAN_SELESAI_BERUBAH, pesanSelesaiMendatang } from "./setujui-selesai";
 
 const { kueri, transaksi, transaction } = vi.hoisted(() => {
   const transaction = { LOCK: { UPDATE: "UPDATE", NO_KEY_UPDATE: "NO KEY UPDATE" } };
@@ -18,7 +19,7 @@ const { kueri, transaksi, transaction } = vi.hoisted(() => {
       pesanan: { findOne: vi.fn(), update: vi.fn() },
       itemPesanan: { findAll: vi.fn(), destroy: vi.fn(), bulkCreate: vi.fn() },
       pembayaran: { create: vi.fn(), findAll: vi.fn() },
-      riwayatPesanan: { create: vi.fn() },
+      riwayatPesanan: { create: vi.fn(), findAll: vi.fn() },
     },
   };
 });
@@ -113,6 +114,27 @@ describe("Setujui kartu selesai", () => {
     await expect(putuskanDraf({ ...setujui, konteksKartu: "wamid.lama" })).resolves.toEqual({ status: "kartu_basi" });
   });
 
+  it("butir 4: draf lain dikunci berurutan id setelah akun", async () => {
+    await putuskanDraf(setujui);
+    expect(kueri.draf.findAll).toHaveBeenCalledWith(expect.objectContaining({ order: [["id", "ASC"]], lock: "UPDATE" }));
+    expect(kueri.akun.findOne.mock.invocationCallOrder[0]).toBeLessThan(kueri.draf.findAll.mock.invocationCallOrder[0]);
+  });
+
+  it("butir 5: kartu lama ditolak bila pesanan dijadwal ulang ke tanggal mendatang", async () => {
+    pesanan.tanggalKirim = "2026-12-07";
+    await expect(putuskanDraf(setujui)).resolves.toEqual({ status: "belum_lengkap", pesan: pesanSelesaiMendatang("2026-12-07") });
+    expect(kueri.pesanan.update).not.toHaveBeenCalled();
+    expect(draf.status).toBe("menunggu");
+  });
+
+  it("butir 5: diubah sesudah kartu dibuat ditolak; selisih di bawah 1 ms (mikrodetik) dianggap sama", async () => {
+    pesanan.updatedAt = new Date(SEKARANG.getTime());
+    await expect(putuskanDraf(setujui)).resolves.toMatchObject({ status: "disetujui" });
+    pesanan = { ...pesanan, status: "aktif", updatedAt: new Date(SEKARANG.getTime() + 1) };
+    draf.status = "menunggu";
+    await expect(putuskanDraf(setujui)).resolves.toEqual({ status: "belum_lengkap", pesan: PESAN_SELESAI_BERUBAH });
+  });
+
   it("menolak draf ubah lain yang menunggu untuk pesanan yang ditandai selesai", async () => {
     kueri.draf.findAll.mockResolvedValue([model({ id: "draf-ubah" })]);
     await putuskanDraf(setujui);
@@ -136,6 +158,37 @@ describe("pesanan selesai sebagai sasaran kartu lain", () => {
     await expect(putuskanDraf(setujui)).resolves.toMatchObject({ status: "disetujui", orderId: "pesanan-1" });
     expect(kueri.pembayaran.create).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ jumlah: 100000 }), { transaction });
     expect(pesanan.status).toBe("selesai");
+  });
+
+  const bayarSelesai = () => ({
+    jenis: "info_bayar" as const, status: "menunggu", orderId: "pesanan-1",
+    data: ekstraksi({ intent: "info_bayar", bayar: { status: "dp", nominal: 100000, bukti: "transfer 100rb" } }),
+  });
+
+  it("butir 3: info bayar untuk pesanan selesai sampai 14 hari ke belakang; lebih lama ditolak", async () => {
+    // SEKARANG Sabtu 5 Des: batasnya 21 Nov.
+    draf = bayarSelesai();
+    pesanan.tanggalKirim = "2026-11-21";
+    await expect(putuskanDraf(setujui)).resolves.toMatchObject({ status: "disetujui" });
+    draf = bayarSelesai();
+    pesanan.tanggalKirim = "2026-11-20";
+    await expect(putuskanDraf(setujui))
+      .resolves.toEqual({ status: "belum_lengkap", pesan: "Pesanan yang dimaksud sudah tidak aktif atau telah lewat." });
+  });
+
+  it("butir 3: kartu info bayar tetap sah bila perubahan sejak kartu dibuat hanya penandaan selesai", async () => {
+    draf = bayarSelesai();
+    pesanan.updatedAt = new Date(SEKARANG.getTime() + 1000);
+    kueri.riwayatPesanan.findAll.mockResolvedValue([model({ keterangan: KETERANGAN_SELESAI })]);
+    await expect(putuskanDraf(setujui)).resolves.toMatchObject({ status: "disetujui" });
+    expect(kueri.riwayatPesanan.findAll).toHaveBeenCalledWith(expect.objectContaining({
+      where: { orderId: "pesanan-1", createdAt: { [Op.gte]: SEKARANG } }, transaction,
+    }));
+    // Ada pembayaran lain sejak kartu dibuat: tetap ditahan.
+    draf = bayarSelesai();
+    kueri.riwayatPesanan.findAll.mockResolvedValue([model({ keterangan: KETERANGAN_SELESAI }), model({ keterangan: "Pembayaran Rp50.000 dicatat." })]);
+    await expect(putuskanDraf(setujui))
+      .resolves.toEqual({ status: "belum_lengkap", pesan: "Pesanan ini sudah berubah sejak kartu dibuat. Teruskan ulang pesannya." });
   });
 
   it.each(["ubah", "batal"] as const)("%s tidak bisa menyasar pesanan selesai", async (jenis) => {

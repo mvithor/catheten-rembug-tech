@@ -1,7 +1,7 @@
 "use client";
 
 import { CircleX, PackageCheck, Pencil } from "lucide-react";
-import { useId, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { cn } from "cn";
 import {
@@ -28,17 +28,21 @@ export const TEKS_UBAH_TERKUNCI = "Pesanan selesai tidak bisa diubah. Pembayaran
 
 export const teksSisaSelesai = (sisa: number) => `Sisa ${formatUang(sisa)} tetap tercatat sebagai tagihan.`;
 
-/** Tombol Ubah untuk pesanan selesai: tetap terlihat, nonaktif, dengan alasan yang terbaca pembaca layar. */
-export function UbahTerkunci({ className }: { className?: string }) {
-  const id = useId();
+/**
+ * Tombol Ubah untuk pesanan selesai: tetap terlihat dan nonaktif. Alasannya ditulis di badan halaman
+ * (`AlasanUbahTerkunci`), bukan di bilah bawah yang melayang, agar tidak menutupi Riwayat di HP.
+ */
+export function UbahTerkunci({ idAlasan, className }: { idAlasan: string; className?: string }) {
   return (
-    <div className={cn("grid min-w-0 gap-1", className)}>
-      <Button type="button" variant="ghost" disabled aria-describedby={id} className={cn(tombolKedua, "w-full md:w-auto")}>
-        <Pencil aria-hidden="true" strokeWidth={1.75} /> Ubah pesanan
-      </Button>
-      <p id={id} className="text-caption text-muted-foreground">{TEKS_UBAH_TERKUNCI}</p>
-    </div>
+    <Button type="button" variant="ghost" disabled aria-describedby={idAlasan} className={cn(tombolKedua, className)}>
+      <Pencil aria-hidden="true" strokeWidth={1.75} /> Ubah pesanan
+    </Button>
   );
+}
+
+export function AlasanUbahTerkunci({ id, className }: { id: string; className?: string }) {
+  // Tanpa cn: tailwind-merge menganggap text-caption bentrok dengan warna teks.
+  return <p id={id} className={["text-caption text-muted-foreground", className].filter(Boolean).join(" ")}>{TEKS_UBAH_TERKUNCI}</p>;
 }
 
 export function DialogSelesaiPesanan({ pesanan, menunggu, onTersimpan, className }: {

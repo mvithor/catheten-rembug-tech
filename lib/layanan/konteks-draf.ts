@@ -76,7 +76,12 @@ export function ambilSasaranKartu(kueri: Kueri, jenis: JenisDraf, sekarang: Date
       dari: tanggalMundur(tanggalJakarta(sekarang), HARI_MUNDUR_SELESAI),
     });
   }
-  return ambilSasaranDraf(kueri, sekarang, transaction, jenis === "info_bayar" ? { status: ["aktif", "selesai"] } : {});
+  if (jenis !== "info_bayar") return ambilSasaranDraf(kueri, sekarang, transaction);
+  // Bayar setelah antar: pesanan selesai sampai 14 hari ke belakang; pesanan aktif tetap mulai hari ini.
+  const hariIni = tanggalJakarta(sekarang);
+  return ambilSasaranDraf(kueri, sekarang, transaction, {
+    status: ["aktif", "selesai"], dari: tanggalMundur(hariIni, HARI_MUNDUR_SELESAI),
+  }).then((daftar) => daftar.filter((p) => p.tanggalKirim >= hariIni || p.status === "selesai"));
 }
 
 /** Satu kueri: pembanding saran pembeda bila nama sama tetapi alamat/telepon beda. */

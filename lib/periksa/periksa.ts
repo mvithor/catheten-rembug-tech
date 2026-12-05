@@ -374,7 +374,10 @@ function periksaIsian(masukan: MasukanPeriksa): HasilPeriksa {
   } else if (kirim.tanggal !== null) {
     // Untuk batal dan pembayaran, tanggal menunjuk pesanan lama.
     const hari = hariDisebut(kirim.frasa_tanggal ?? "");
-    if (kirim.tanggal < tanggalJakarta(sekarang)) {
+    // Info bayar boleh menunjuk pesanan selesai yang tanggalnya sudah lewat.
+    const selesaiLewat = data.intent === "info_bayar"
+      && pesananAktif.some((p) => p.status === "selesai" && p.tanggalKirim === kirim.tanggal);
+    if (kirim.tanggal < tanggalJakarta(sekarang) && !selesaiLewat) {
       gagal("kirim.tanggal", "Tanggal sudah lewat.");
       kirim.tanggal = null;
       bertanya(URUTAN.tanggal, tanyaTanggal);

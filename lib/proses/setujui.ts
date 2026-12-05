@@ -2,7 +2,9 @@ import { Op, type Attributes, type Transaction } from "sequelize";
 import type { Draft, Order } from "@/db/models";
 import { jenisDrafUsaha, type JenisDraf, type JenisDrafUsaha } from "@/lib/kontrak";
 import { getDb, kueriAkun } from "@/lib/db";
-import { ambilMenuDraf, ambilPesanDraf, sumberDraf, teksPesanDraf } from "@/lib/layanan/konteks-draf";
+import {
+  ambilMenuDraf, ambilPesanDraf, HARI_MUNDUR_SELESAI, sumberDraf, tanggalMundur, teksPesanDraf,
+} from "@/lib/layanan/konteks-draf";
 import { ALASAN_TOLAK_PESANAN_BATAL, teksTotalKurang } from "@/lib/layanan/pesanan";
 import { tulisPerubahanPesanan } from "@/lib/layanan/pembayaran";
 import { TEKS_KARTU_TIDAK_BERLAKU, TEKS_TANPA_PERUBAHAN } from "@/lib/wa/teks";
@@ -256,6 +258,14 @@ async function ubahPesanan(konteks: Konteks, pesanan: Attributes<Order>): Promis
   return { orderId, jenis, sebelum, sesudah };
 }
 
+/** Benar bila perubahan pesanan sejak kartu dibuat hanya penandaan selesai (isi dan pembayaran tetap). */
+async function hanyaDitandaiSelesai(kueri: Konteks["kueri"], orderId: string, sejak: Date, transaction: Transaction) {
+  const riwayat = await kueri.riwayatPesanan.findAll({
+    attributes: ["keterangan"], where: { orderId, createdAt: { [Op.gte]: sejak } }, transaction,
+  });
+  return riwayat.length > 0 && riwayat.every((baris) => baris.getDataValue("keterangan") === KETERANGAN_SELESAI);
+}
+
 async function setujuiDraf(konteks: Konteks): Promise<Perubahan | HasilPutusan> {
   const { kueri, draf, transaction, sekarang } = konteks;
   if (draf.jenis === "pesanan_baru") return buatPesanan(konteks);
@@ -271,18 +281,24 @@ async function setujuiDraf(konteks: Konteks): Promise<Perubahan | HasilPutusan> 
     orderId: draf.orderId, status: "menunggu" as const,
     jenis: { [Op.ne]: "pesanan_baru" as const }, id: { [Op.ne]: draf.id },
   } : null;
-  if (drafLain) await kueri.draf.findAll({ attributes: ["id"], where: drafLain, transaction, lock: transaction.LOCK.UPDATE });
+  if (drafLain) {
+    await kueri.draf.findAll({ attributes: ["id"], where: drafLain, order: [["id", "ASC"]], transaction, lock: transaction.LOCK.UPDATE });
+  }
 
   const pesanan = draf.orderId && await kueri.pesanan.findOne({
     // Pesanan selesai tetap bisa menerima pembayaran, tetapi tidak bisa diubah atau dibatalkan.
     where: { id: draf.orderId, status: draf.jenis === "info_bayar" ? { [Op.in]: ["aktif", "selesai"] } : "aktif" },
     transaction, lock: transaction.LOCK.UPDATE,
   });
-  if (!pesanan || pesanan.getDataValue("tanggalKirim") < tanggalJakarta(sekarang)) {
+  const hariIni = tanggalJakarta(sekarang);
+  // Bayar setelah antar: pesanan selesai boleh sampai 14 hari ke belakang, sama dengan ambilSasaranKartu.
+  const batasTanggal = pesanan && pesanan.getDataValue("status") === "selesai" ? tanggalMundur(hariIni, HARI_MUNDUR_SELESAI) : hariIni;
+  if (!pesanan || pesanan.getDataValue("tanggalKirim") < batasTanggal) {
     return belumLengkap("Pesanan yang dimaksud sudah tidak aktif atau telah lewat.");
   }
   const sasaran = pesanan.get({ plain: true });
-  if (new Date(sasaran.updatedAt).getTime() > new Date(draf.createdAt).getTime()) {
+  if (new Date(sasaran.updatedAt).getTime() > new Date(draf.createdAt).getTime()
+    && !(draf.jenis === "info_bayar" && sasaran.status === "selesai" && await hanyaDitandaiSelesai(kueri, sasaran.id, draf.createdAt, transaction))) {
     return belumLengkap("Pesanan ini sudah berubah sejak kartu dibuat. Teruskan ulang pesannya.");
   }
   const hasil = await ubahPesanan(konteks, sasaran);
