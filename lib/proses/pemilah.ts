@@ -9,12 +9,18 @@ type DataRute = {
   tautan_masuk: unknown;
   jawaban_draf: { draftId: string };
   draf_baru: unknown;
+  jenis_tidak_didukung: unknown;
 };
 
 export type JenisRute = keyof DataRute;
 export type RutePesan<Jenis extends JenisRute = JenisRute> = {
   [Kunci in Jenis]: { jenis: Kunci } & DataRute[Kunci];
 }[Jenis];
+
+export function drafMasihBaru(dibuatPada: Date, sekarang: Date) {
+  const umur = sekarang.getTime() - new Date(dibuatPada).getTime();
+  return umur >= 0 && umur <= 30 * 60_000;
+}
 
 export function pilahPesan(
   pesan: { tipe: TipePesanMasuk; isi: string | null; draftId?: string | null },
@@ -24,6 +30,7 @@ export function pilahPesan(
   if (pesan.tipe === "tombol") {
     const [, aksi, draftId] = /^(setujui|ubah|tolak):([^:\s]+)$/.exec(pesan.isi ?? "") ?? [];
     if (aksi === "setujui" || aksi === "ubah" || aksi === "tolak") return { jenis: "aksi_draf", aksi, draftId };
+    return { jenis: "jenis_tidak_didukung" };
   }
 
   if (pesan.tipe === "teks") {
@@ -36,8 +43,7 @@ export function pilahPesan(
     }
   }
 
-  const umurDraf = drafAktif && sekarang.getTime() - drafAktif.dibuatPada.getTime();
-  if (drafAktif?.pertanyaan.length && umurDraf !== null && umurDraf >= 0 && umurDraf <= 30 * 60_000) {
+  if (drafAktif && drafMasihBaru(drafAktif.dibuatPada, sekarang)) {
     return { jenis: "jawaban_draf", draftId: drafAktif.id };
   }
   return { jenis: "draf_baru" };

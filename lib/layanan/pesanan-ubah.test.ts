@@ -1,11 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ubahPesanan } from "./pesanan";
+import { tambahMenu, ubahMenu } from "./menu";
 
 const { kueri, transaction } = vi.hoisted(() => ({
   kueri: {
     pesanan: { findOne: vi.fn(), update: vi.fn() },
     itemPesanan: { findAll: vi.fn(), destroy: vi.fn(), bulkCreate: vi.fn() },
-    menu: { findAll: vi.fn() },
+    menu: { findAll: vi.fn(), create: vi.fn(), update: vi.fn() },
     pembayaran: { findAll: vi.fn() },
     riwayatPesanan: { create: vi.fn() },
   },
@@ -31,6 +32,22 @@ beforeEach(() => {
 });
 
 describe("ubah pesanan dari web", () => {
+  it("T1 menolak harga Rp0 dari item lama, item baru, dan formulir menu", async () => {
+    kueri.itemPesanan.findAll.mockResolvedValue([model({ menuItemId: "m2", namaMenu: "Snack Box", jumlah: 25, hargaSatuan: 0 })]);
+    kueri.menu.findAll.mockResolvedValue([model({ id: "m1", nama: "Paket A", harga: 0 })]);
+    for (const menuItemId of ["m1", "m2"]) {
+      await expect(ubahPesanan("akun-a", "pesanan-1", { item: [{ menuItemId, jumlah: 20 }], alasan: "Uji" }, db))
+        .rejects.toMatchObject({ status: 400, galat: "harga_tidak_sah" });
+    }
+    const menu = { nama: "Paket A", harga: 0, satuan: "box" as const, alias: [], aktif: true };
+    await expect(tambahMenu("akun-a", menu)).rejects.toMatchObject({ status: 400, galat: "harga_tidak_sah" });
+    await expect(ubahMenu("akun-a", "m1", menu)).rejects.toMatchObject({ status: 400, galat: "harga_tidak_sah" });
+    expect(kueri.menu.create).not.toHaveBeenCalled();
+    expect(kueri.menu.update).not.toHaveBeenCalled();
+    expect(kueri.pesanan.update).not.toHaveBeenCalled();
+    expect(kueri.itemPesanan.bulkCreate).not.toHaveBeenCalled();
+  });
+
   it("menolak total baru di bawah uang yang sudah dibayar dengan 409", async () => {
     await expect(ubahPesanan("akun-a", "pesanan-1", { item: [{ menuItemId: "m2", jumlah: 5 }], alasan: "Uji" }, db))
       .rejects.toMatchObject({

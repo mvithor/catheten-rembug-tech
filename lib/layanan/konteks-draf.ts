@@ -1,8 +1,9 @@
-import { Op, type Attributes, type Transaction } from "sequelize";
+import { col, fn, Op, type Attributes, type Transaction } from "sequelize";
 import type { Customer, InboxMessage, Order, OrderItem } from "@/db/models";
 import type { SumberPesanan } from "@/lib/kontrak";
 import { kueriAkun } from "@/lib/db";
 import { tanggalJakarta, type DrafMenunggu, type MenuAktif, type PesananAktif } from "@/lib/periksa";
+import { hitungBayar } from "./pesanan-ringkas";
 
 type Kueri = ReturnType<typeof kueriAkun>;
 type BarisSasaran = Attributes<Order> & {
@@ -28,26 +29,34 @@ export async function ambilSasaranDraf(kueri: Kueri, sekarang: Date, transaction
     ],
     transaction,
   });
-  return baris.map((satu) => {
-    const { id, namaTampil, tanggalKirim, jamKirim, total, item, pelanggan } = satu.get({ plain: true }) as BarisSasaran;
+  if (!baris.length) return [];
+  const pesanan = baris.map((satu) => satu.get({ plain: true }) as BarisSasaran);
+  const pembayaran = await kueri.pembayaran.findAll({
+    attributes: ["orderId", [fn("SUM", col("jumlah")), "dibayar"]],
+    where: { orderId: { [Op.in]: pesanan.map(({ id }) => id) } },
+    group: [col("order_id")], raw: true, transaction,
+  }) as unknown as { orderId: string; dibayar: number | string }[];
+  const dibayar = new Map(pembayaran.map((p) => [p.orderId, Number(p.dibayar)]));
+  return pesanan.map(({ id, namaTampil, tanggalKirim, jamKirim, total, item, pelanggan, cara, alamat }) => {
     return {
-      id, namaTampil, tanggalKirim, jamKirim: jamKirim?.slice(0, 5) ?? null, total,
+      id, namaTampil, tanggalKirim, jamKirim: jamKirim?.slice(0, 5) ?? null, total, cara, alamat,
+      ...hitungBayar(total, dibayar.get(id) ?? 0),
       item: (item ?? []).map(({ namaMenu, jumlah, hargaSatuan }) => ({ namaMenu, jumlah, hargaSatuan })),
       namaLain: pelanggan ? [pelanggan.nama, ...pelanggan.namaLain] : [],
     };
   });
 }
 
-/** Draf pesanan baru yang menunggu, untuk peringatan ganda. Satu kueri. */
+/** Satu kueri untuk pembanding pesanan baru dan perubahan/pembayaran bersasaran sama. */
 export async function ambilDrafMenunggu(kueri: Kueri, transaction?: Transaction): Promise<DrafMenunggu[]> {
   const baris = await kueri.draf.findAll({
-    where: { status: "menunggu", jenis: "pesanan_baru" },
-    attributes: ["id", "data"],
+    where: { status: "menunggu", jenis: { [Op.in]: ["pesanan_baru", "ubah", "info_bayar"] } },
+    attributes: ["id", "data", "pemeriksaan", "orderId"],
     transaction,
   });
   return baris.map((satu) => {
-    const { id, data } = satu.get({ plain: true });
-    return { id, data };
+    const { id, data, pemeriksaan, orderId } = satu.get({ plain: true });
+    return { id, data, pemeriksaan, orderId };
   });
 }
 
@@ -64,6 +73,10 @@ export function sumberDraf(pesan: Pick<Attributes<InboxMessage>, "sumber" | "tip
   if (pesan.some(({ tipe }) => tipe === "suara")) return "suara";
   if (pesan.some(({ tipe }) => tipe === "foto")) return "foto";
   return pesan.some(({ sumber }) => sumber === "web") ? "web" : "chat";
+}
+
+export function sumberMediaDraf(pesan: Pick<Attributes<InboxMessage>, "tipe">[]) {
+  return pesan.flatMap(({ tipe }) => tipe === "foto" || tipe === "suara" ? [tipe] : []);
 }
 
 export function teksPesanDraf(pesan: { isi: string | null; transkrip?: string | null }[]): string {

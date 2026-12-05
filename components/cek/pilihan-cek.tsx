@@ -125,7 +125,7 @@ export function PilihanJam({ jam, saran, bagianAwal, ragu, onChange, id, petunju
 
 const keteranganBayar = { belum_bayar: "Belum ada uang masuk", dp: "Sudah masuk sebagian", lunas: "Sudah masuk semua" };
 
-export function PilihanBayar({ bayar, nominal, total, ragu, onChange, id, petunjuk }: {
+export function PilihanBayar({ bayar, nominal, total, ragu, onChange, id, petunjuk, tanpaStatus, bolehSamaTotal = false }: {
   bayar: StatusBayar | null;
   nominal: number | null;
   total: number;
@@ -133,13 +133,15 @@ export function PilihanBayar({ bayar, nominal, total, ragu, onChange, id, petunj
   onChange: (status: StatusBayar, nominal: number | null) => void;
   id: string;
   petunjuk?: string;
+  tanpaStatus?: string;
+  bolehSamaTotal?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [pilihan, setPilihan] = useState<StatusBayar>("belum_bayar");
   const [isi, setIsi] = useState("");
   const grupId = useId();
   const jumlah = Number(isi);
-  const dpSah = Number.isSafeInteger(jumlah) && jumlah > 0 && jumlah < total;
+  const dpSah = Number.isSafeInteger(jumlah) && jumlah > 0 && (bolehSamaTotal ? jumlah <= total : jumlah < total);
 
   function buka(terbuka: boolean) {
     setOpen(terbuka);
@@ -152,7 +154,7 @@ export function PilihanBayar({ bayar, nominal, total, ragu, onChange, id, petunj
   return (
     <ResponsivePicker judul="Pembayaran" open={open} onOpenChange={buka} pemicu={
       <button type="button" id={id} aria-describedby={petunjuk} className={cn(kelasIsian, "flex items-center justify-between gap-2", ragu && kelasRagu)}>
-        <span>{bayar === "dp" ? "DP" : bayar === "lunas" ? "Lunas" : "Belum bayar"}</span>
+        <span>{bayar === "dp" ? "DP" : bayar === "lunas" ? "Lunas" : bayar === null && tanpaStatus ? tanpaStatus : "Belum bayar"}</span>
         <ChevronDown aria-hidden="true" className="size-4 shrink-0" />
       </button>
     }>
@@ -186,7 +188,7 @@ export function PilihanBayar({ bayar, nominal, total, ragu, onChange, id, petunj
                 onChange={(event) => setIsi(event.target.value.replace(/\D/g, ""))} />
             </div>
             <p id={grupId + "dp-petunjuk"} className={cn("text-caption", isi && !dpSah ? "text-gagal" : "text-muted-foreground")}>
-              {isi && !dpSah ? "Jumlah DP harus lebih dari nol dan kurang dari total pesanan." :
+              {isi && !dpSah ? (bolehSamaTotal ? "Periksa jumlah DP." : "Jumlah DP harus lebih dari nol dan kurang dari total pesanan.") :
                 "Total " + formatUang(total) + ", sisa " + formatUang(total - (dpSah ? jumlah : 0))}
             </p>
           </div>

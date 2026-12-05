@@ -9,6 +9,7 @@ import {
   type Model,
   type ModelStatic,
   type Transactionable,
+  type UpdateOptions,
   type WhereOptions,
 } from "sequelize";
 import { type ModelDb } from "../../db/models";
@@ -22,6 +23,7 @@ type RelasiAkun = Pick<IncludeOptions, "where" | "attributes" | "required"> & {
 type OpsiBaca<A> = Omit<FindOptions<A>, "include"> & { include?: RelasiAkun[] };
 type OpsiHitung<A> = Omit<CountOptions<A>, "include" | "group"> & { include?: RelasiAkun[] };
 type OpsiTulis<A> = Transactionable & { where?: WhereOptions<A> };
+type OpsiUpdate<A> = OpsiTulis<A> & Pick<UpdateOptions<A>, "silent">;
 type DataBaru<M extends Model> = Omit<CreationAttributes<M>, "accountId">;
 export const polaNomorWa = /^62[0-9]{1,18}$/;
 
@@ -86,7 +88,9 @@ export function tabelAkun<M extends Model>(model: ModelStatic<M>, accountId: str
     count: (opsi?: OpsiHitung<Attributes<M>>) => model.count(opsiBaca(opsi)),
     create: (data: DataBaru<M>, opsi?: Transactionable) => model.create(dataBaru(data), opsi && { transaction: opsi.transaction }),
     bulkCreate: (data: DataBaru<M>[], opsi?: Transactionable) => model.bulkCreate(data.map(dataBaru), opsi && { transaction: opsi.transaction }),
-    update: (data: Partial<Attributes<M>>, opsi: OpsiTulis<Attributes<M>>) => model.update(tanpaKepemilikan(data, true), opsiTulis(opsi)),
+    update: (data: Partial<Attributes<M>>, { silent, ...opsi }: OpsiUpdate<Attributes<M>>) => model.update(tanpaKepemilikan(data, true), {
+      ...opsiTulis(opsi), ...(silent !== undefined ? { silent } : {}),
+    }),
     destroy: (opsi: OpsiTulis<Attributes<M>>) => model.destroy(opsiTulis(opsi)),
   };
 }

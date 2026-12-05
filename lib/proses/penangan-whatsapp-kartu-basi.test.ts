@@ -27,9 +27,6 @@ const tombol = (mediaUrl: string | null): KelompokPesan => ({
     mediaUrl, diterimaPada: new Date(), percobaan: 1,
   }],
 });
-const kartuTerbaru = (kartuWaId: string | null) =>
-  kueri.draf.findOne.mockResolvedValue({ getDataValue: () => kartuWaId });
-
 beforeEach(() => {
   vi.resetAllMocks();
   kirimTeks.mockResolvedValue({ ok: true });
@@ -38,18 +35,16 @@ beforeEach(() => {
 
 describe("tombol pada kartu yang sudah diperbarui", () => {
   it("kartu 25 box yang basi: tidak memutuskan, mengirim ulang kartu terbaru", async () => {
-    kartuTerbaru("wamid.kartu-50");
+    putuskanDraf.mockResolvedValue({ status: "kartu_basi" });
     await penanganWhatsApp.aksi_draf!(tombol("konteks-wa:wamid.kartu-25"), { jenis: "aksi_draf", aksi: "setujui", draftId: DRAF });
-    expect(putuskanDraf).not.toHaveBeenCalled();
-    expect(kueri.draf.findOne).toHaveBeenCalledWith({
-      where: { id: DRAF, status: "menunggu" }, attributes: ["kartuWaId"],
-    });
+    expect(putuskanDraf).toHaveBeenCalledOnce();
+    expect(putuskanDraf).toHaveBeenCalledWith(expect.objectContaining({ konteksKartu: "wamid.kartu-25" }));
+    expect(kueri.draf.findOne).not.toHaveBeenCalled();
     expect(kirimTeks).toHaveBeenCalledExactlyOnceWith("628000000000", TEKS_KARTU_DIPERBARUI, "setujui:p1");
     expect(kirimUlangKartu).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ nomorWa: "628000000000" }), DRAF);
   });
 
   it("tombol pada kartu terbaru memutuskan seperti biasa", async () => {
-    kartuTerbaru("wamid.kartu-50");
     await penanganWhatsApp.aksi_draf!(tombol("konteks-wa:wamid.kartu-50"), { jenis: "aksi_draf", aksi: "tolak", draftId: DRAF });
     expect(putuskanDraf).toHaveBeenCalledOnce();
     expect(kirimUlangKartu).not.toHaveBeenCalled();

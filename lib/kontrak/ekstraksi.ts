@@ -20,6 +20,8 @@ export const EkstraksiV1Schema = z.strictObject({
     teks: z.string().nullable(),
     jumlah: z.int().nullable(),
     selisih: z.int().nullable(),
+    harga_satuan: z.int().min(0).max(2_147_483_647).nullable().optional(),
+    bukti_harga: z.string().nullable().optional(),
     bukti: z.string().nullable(),
   })),
   kirim: z.strictObject({
@@ -35,6 +37,10 @@ export const EkstraksiV1Schema = z.strictObject({
     status: StatusBayarSchema.nullable(),
     nominal: z.int().nullable(),
     bukti: z.string().nullable(),
+    /** Disetel program saat pesan lengkap diubah menjadi revisi pesanan tercatat. */
+    kumulatif: z.boolean().optional(),
+    /** Disetel program bila pesan perubahan menyebut pembayaran tambahan. */
+    tambahan: z.boolean().optional(),
   }),
   ragu: z.array(z.strictObject({
     kolom: z.string(),

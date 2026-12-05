@@ -1,5 +1,6 @@
 import {
   klaimPesanMasuk,
+  MAKS_PERCOBAAN_PESAN,
   denganKunciPenyapu,
   simpanHasilSapuan,
   type HasilPesan,
@@ -8,33 +9,32 @@ import {
 } from "@/lib/layanan/pesan-masuk";
 import { pilahPesan, type JenisRute, type RutePesan } from "./pemilah";
 
-export type PenanganPesan = {
+type PenanganRute = {
   // Penangan menerima ID pesan yang tetap pada percobaan ulang. Gunakan ID tersebut
   // untuk idempotensi efek samping, dan periksa lagi status draf saat mengubahnya.
   [Jenis in JenisRute]?: (kelompok: KelompokPesan, rute: RutePesan<Jenis>) => Promise<void>;
 };
 
+export type PenanganPesan = PenanganRute & { gagal_terakhir?: (kelompok: KelompokPesan, galat: unknown) => Promise<void> };
+
 type Pekerjaan = { rute: RutePesan; pesan: PesanDiklaim[] };
 
 function rencanaKelompok(kelompok: KelompokPesan, sekarang: Date): Pekerjaan[] {
   const daftar: Pekerjaan[] = [];
-  const draf = new Map<string, Pekerjaan>();
+  let kunciLama: string | null = null;
 
   for (const pesan of kelompok.pesan) {
     const rute = pilahPesan(pesan, kelompok.drafAktif, sekarang);
     if (rute.jenis === "jawaban_draf" || rute.jenis === "draf_baru") {
       // Kelompok yang pernah disimpan hanya mengulang pengiriman kartunya.
       // Pesan baru tidak boleh ikut dianggap telah disimpan dalam draf itu.
-      const kunci = pesan.draftId ?? String(pesan.percobaan);
-      let pekerjaan = draf.get(kunci);
-      if (!pekerjaan) {
-        pekerjaan = { rute, pesan: [] };
-        draf.set(kunci, pekerjaan);
-        daftar.push(pekerjaan);
-      }
-      pekerjaan.pesan.push(pesan);
+      const kunci = `${rute.jenis}:${pesan.draftId ?? ""}:${pesan.percobaan}`;
+      if (kunci === kunciLama) daftar.at(-1)!.pesan.push(pesan);
+      else daftar.push({ rute, pesan: [pesan] });
+      kunciLama = kunci;
     } else {
       daftar.push({ rute, pesan: [pesan] });
+      kunciLama = null;
     }
   }
   return daftar;
@@ -45,12 +45,20 @@ async function jalankanPenangan<Jenis extends JenisRute>(
   kelompok: KelompokPesan,
   rute: RutePesan<Jenis>,
 ): Promise<HasilPesan["hasil"]> {
-  const jalankan = penangan[rute.jenis];
+  const penanganRute: PenanganRute = penangan;
+  const jalankan = penanganRute[rute.jenis];
   if (!jalankan) return "tunda";
   try {
     await jalankan(kelompok, rute);
     return "selesai";
-  } catch {
+  } catch (galat) {
+    if (penangan.gagal_terakhir && kelompok.pesan[0].percobaan >= MAKS_PERCOBAAN_PESAN) {
+      try {
+        await penangan.gagal_terakhir(kelompok, galat);
+      } catch {
+        console.error("Balasan cadangan WhatsApp belum terkirim.");
+      }
+    }
     return "galat";
   }
 }

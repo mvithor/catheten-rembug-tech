@@ -26,8 +26,9 @@ describe("peringatan pesanan ganda", () => {
     })).toContain("Kantor Lurah");
   });
 
-  it("menu dan jumlah sama walau nama berbeda", () => {
-    expect(cariGanda({ data: baru("Pak Budi"), pesananAktif: [aktif("Sari")] })).toContain("Sari");
+  it("menu dan jumlah hanya menggantikan nama yang kosong", () => {
+    expect(cariGanda({ data: baru(null), pesananAktif: [aktif("Sari")] })).toContain("Sari");
+    expect(cariGanda({ data: baru("Pak Budi"), pesananAktif: [aktif("Sari")] })).toBeNull();
     expect(cariGanda({ data: baru("Pak Budi", "2026-12-11", 24), pesananAktif: [aktif("Sari")] })).toBeNull();
   });
 
@@ -95,7 +96,7 @@ describe("peringatan pesanan ganda", () => {
 
   it("periksa menambah satu entri ganda tanpa pertanyaan, dan kartu menaruhnya paling atas", () => {
     const hasil = periksa({
-      ekstraksi: baru("Bu Sari"), teks, menu: MENU, pesananAktif: [aktif("Sari")], sekarang: SEKARANG,
+      ekstraksi: baru("Bu Sari"), teks, menu: MENU, pesananAktif: [{ ...aktif("Sari"), jamKirim: "10:00", cara: "diambil", statusBayar: "lunas" }], sekarang: SEKARANG,
     });
     expect(hasil.pemeriksaan.filter((p) => !p.lulus)).toEqual([
       { kolom: "ganda", lulus: false, pesan: "Mungkin ganda. Mirip pesanan Sari, Jumat, 11 Des, Snack Box 25 (disetujui)." },

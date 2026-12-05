@@ -1,25 +1,32 @@
 import { type Attributes, type Transaction } from "sequelize";
 import type { Draft, Order } from "@/db/models";
-import type { EkstraksiV1, JenisDraf } from "@/lib/kontrak";
+import type { JenisDraf } from "@/lib/kontrak";
 import { getDb, kueriAkun } from "@/lib/db";
 import { ambilMenuDraf, ambilPesanDraf, sumberDraf, teksPesanDraf } from "@/lib/layanan/konteks-draf";
 import { teksTotalKurang } from "@/lib/layanan/pesanan";
-import { hitungBayar } from "@/lib/layanan/pesanan-ringkas";
+import { tulisPerubahanPesanan } from "@/lib/layanan/pembayaran";
+import { TEKS_KARTU_TIDAK_BERLAKU, TEKS_TANPA_PERUBAHAN } from "@/lib/wa/teks";
 import {
   cariMenu, samakan, saranJam, syaratSetujui, tanggalJakarta, tanyaSebelumSetujui, terapkanPerubahan, totalItem,
   type MenuAktif,
 } from "@/lib/periksa";
+import { itemSama, sebutanMenu, tanyaMenu } from "@/lib/periksa/perubahan";
+import { hargaPesanSah } from "@/lib/periksa/angka";
+import { rencanaBayarDraf } from "@/lib/periksa/rencana-bayar";
+import { drafMasihBaru } from "./pemilah";
 
 type HasilPutusan =
   | { status: "disetujui"; orderId: string; balas: boolean }
   | { status: "ditolak"; balas: boolean }
-  | { status: "tidak_ada" | "sudah_diputus" }
+  | { status: "tidak_ada" | "sudah_diputus" | "kartu_basi" }
   | { status: "belum_lengkap"; pesan: string };
 
 type MasukanPutusan = {
   accountId: string;
   draftId: string;
   pesanId?: string;
+  konteksKartu?: string | null;
+  dariTeks?: boolean;
   sekarang?: Date;
 } & ({ aksi: "setujui" } | { aksi: "tolak"; alasan?: string });
 
@@ -41,16 +48,6 @@ const KETERANGAN: Record<JenisDraf, string> = {
 
 const TEKS_ITEM_KOSONG = "Perubahan ini menghapus semua menu, jadi tidak disimpan. Bila pesanan batal, kirim pesan batal.";
 const belumLengkap = (pesan: string): HasilPutusan => ({ status: "belum_lengkap", pesan });
-
-/** Lunas berarti bayar penuh sebesar sisa; nominal diabaikan. */
-function jumlahPembayaran(data: EkstraksiV1, sisa: number) {
-  if (data.bayar.status === "belum_bayar") return 0;
-  if (data.bayar.status === "lunas") return sisa;
-  if (data.bayar.nominal !== null && (data.intent === "info_bayar" || data.bayar.status === "dp")) {
-    return data.bayar.nominal;
-  }
-  return 0;
-}
 
 function jumlahSah(item: ItemSimpan[], total: number) {
   return Number.isInteger(total) && total >= 0 && total <= MAKS_INTEGER
@@ -91,16 +88,20 @@ type Perubahan = {
 async function buatPesanan(konteks: Konteks): Promise<Perubahan | HasilPutusan> {
   const { kueri, draf, transaction } = konteks;
   const { pelanggan, kirim, bayar } = draf.data;
-  if (!kirim.tanggal) return belumLengkap("Isi tanggal kirim sebelum menyetujui.");
   const menu = await ambilMenuDraf(kueri, transaction);
-  const item: ItemSimpan[] = draf.data.item.flatMap((satu) => {
-    const namaMenu = satu.menu ?? satu.teks;
-    if (!namaMenu || !satu.jumlah) return [];
-    const cocok = cariMenu(namaMenu, menu);
-    return [{ menuItemId: cocok?.id ?? null, namaMenu: cocok?.nama ?? namaMenu, jumlah: satu.jumlah, hargaSatuan: cocok?.harga ?? 0 }];
-  });
+  const item: ItemSimpan[] = [];
+  if (!draf.data.item.length) return belumLengkap(tanyaMenu(menu));
+  for (const satu of draf.data.item) {
+    const cocok = cariMenu(satu.menu, menu) ?? cariMenu(satu.teks, menu);
+    if (!cocok) return belumLengkap(tanyaMenu(menu));
+    const hargaSatuan = satu.harga_satuan ?? cocok.harga;
+    if (hargaSatuan <= 0 || (satu.harga_satuan != null && !hargaPesanSah(satu))) return belumLengkap(tanyaMenu(menu));
+    if (!satu.jumlah) return belumLengkap(`Isi jumlah ${cocok.nama} sebelum menyetujui.`);
+    item.push({ menuItemId: cocok.id, namaMenu: cocok.nama, jumlah: satu.jumlah, hargaSatuan });
+  }
+  if (!kirim.tanggal) return belumLengkap("Isi tanggal kirim sebelum menyetujui.");
   const total = totalItem(item);
-  const jumlah = jumlahPembayaran(draf.data, total);
+  const { jumlah } = rencanaBayarDraf(draf.data, total);
   if (!jumlahSah(item, total)) return belumLengkap("Periksa jumlah dan total pesanan.");
   if (jumlah > total || jumlah < 0) return belumLengkap("Periksa nominal pembayaran.");
 
@@ -149,7 +150,7 @@ async function ubahPesanan(konteks: Konteks, pesanan: Attributes<Order>): Promis
   };
 
   function ganti<K extends keyof Attributes<Order>>(kolom: K, nilai: Attributes<Order>[K] | null) {
-    if (nilai === null || nilai === pesanan[kolom]) return;
+    if (nilai === null || nilai === pesanan[kolom] || (kolom === "jamKirim" && nilai === pesanan.jamKirim?.slice(0, 5))) return;
     sebelum[kolom] = pesanan[kolom];
     sesudah[kolom] = nilai;
     ubah[kolom] = nilai;
@@ -167,16 +168,25 @@ async function ubahPesanan(konteks: Konteks, pesanan: Attributes<Order>): Promis
       });
       const menu: MenuAktif[] = await ambilMenuDraf(kueri, transaction);
       const idMenu = new Map(lama.map(({ namaMenu, menuItemId }) => [samakan(namaMenu), menuItemId]));
+      for (const usulan of draf.data.item) {
+        const sebutan = sebutanMenu(usulan);
+        const dikenal = sebutan ? cariMenu(usulan.menu, menu) || cariMenu(usulan.teks, menu) || idMenu.get(samakan(sebutan))
+          : lama.length === 1;
+        if (!dikenal || (usulan.harga_satuan != null && !hargaPesanSah(usulan))) return belumLengkap(tanyaMenu(menu));
+        if (usulan.jumlah === null && usulan.selisih === null) {
+          return belumLengkap(`Berapa jumlah ${cariMenu(sebutan, menu)?.nama ?? sebutan ?? lama[0].namaMenu}?`);
+        }
+      }
       item = terapkanPerubahan(lama, draf.data.item, menu).map((satu) => ({
         ...satu,
         menuItemId: idMenu.get(samakan(satu.namaMenu)) ?? cariMenu(satu.namaMenu, menu)?.id ?? null,
       }));
       const total = totalItem(item);
       if (!item.length) return belumLengkap(TEKS_ITEM_KOSONG);
+      if (item.some(({ menuItemId, hargaSatuan }) => !menuItemId || hargaSatuan <= 0)) return belumLengkap(tanyaMenu(menu));
       if (!jumlahSah(item, total)) return belumLengkap("Periksa jumlah dan total pesanan.");
       if (total < await ambilDibayar()) return belumLengkap(teksTotalKurang(total, await ambilDibayar()));
-      if (JSON.stringify(item) === JSON.stringify(lama.map(({ namaMenu, jumlah, hargaSatuan, menuItemId }) =>
-        ({ namaMenu, jumlah, hargaSatuan, menuItemId })))) {
+      if (itemSama(item, lama)) {
         item = undefined;
       } else {
         sebelum.item = lama;
@@ -189,11 +199,14 @@ async function ubahPesanan(konteks: Konteks, pesanan: Attributes<Order>): Promis
   }
 
   let jumlah = 0;
+  let catatanBayar: string | undefined;
   if (draf.jenis === "info_bayar" || (draf.jenis === "ubah" && (draf.data.bayar.status || draf.data.bayar.nominal !== null))) {
     const dibayar = await ambilDibayar();
-    const { sisa } = hitungBayar(ubah.total ?? pesanan.total, dibayar);
-    jumlah = jumlahPembayaran(draf.data, sisa);
-    if (jumlah > sisa || jumlah < 0 || (draf.jenis === "info_bayar" && jumlah === 0)) {
+    const total = ubah.total ?? pesanan.total;
+    const rencana = rencanaBayarDraf(draf.data, total, dibayar);
+    jumlah = rencana.jumlah;
+    catatanBayar = rencana.peringatan ?? rencana.catatan;
+    if (jumlah + dibayar > total || jumlah < 0 || (draf.jenis === "info_bayar" && jumlah === 0)) {
       return belumLengkap("Periksa nominal dan sisa pembayaran.");
     }
     if (jumlah > 0) {
@@ -202,10 +215,11 @@ async function ubahPesanan(konteks: Konteks, pesanan: Attributes<Order>): Promis
     }
   }
   if (draf.jenis === "ubah" && Object.keys(sesudah).length === 0) {
-    return belumLengkap("Isi perubahan yang ingin disimpan.");
+    return belumLengkap(catatanBayar ?? TEKS_TANPA_PERUBAHAN);
   }
 
-  if (Object.keys(ubah).length) await kueri.pesanan.update(ubah, { where: { id: orderId }, transaction });
+  // Versi pesanan juga harus maju untuk perubahan item dengan total sama dan pembayaran saja.
+  await tulisPerubahanPesanan(kueri, pesanan, ubah, transaction);
   if (item) {
     await kueri.itemPesanan.destroy({ where, transaction });
     if (item.length) await kueri.itemPesanan.bulkCreate(item.map((satu) => ({ ...satu, orderId })), { transaction });
@@ -217,11 +231,11 @@ async function ubahPesanan(konteks: Konteks, pesanan: Attributes<Order>): Promis
 
 async function setujuiDraf(konteks: Konteks): Promise<Perubahan | HasilPutusan> {
   const { kueri, draf, transaction, sekarang } = konteks;
+  if (draf.jenis === "pesanan_baru") return buatPesanan(konteks);
   const { boleh, kurang } = syaratSetujui(draf.jenis, draf.data, draf.orderId);
   if (!boleh) return belumLengkap(kurang.includes("sasaran")
     ? "Pilih pesanan yang dimaksud sebelum menyetujui."
     : "Lengkapi item, jumlah, dan tanggal kirim sebelum menyetujui.");
-  if (draf.jenis === "pesanan_baru") return buatPesanan(konteks);
 
   const pesanan = draf.orderId && await kueri.pesanan.findOne({
     where: { id: draf.orderId, status: "aktif" }, transaction, lock: transaction.LOCK.UPDATE,
@@ -229,7 +243,11 @@ async function setujuiDraf(konteks: Konteks): Promise<Perubahan | HasilPutusan> 
   if (!pesanan || pesanan.getDataValue("tanggalKirim") < tanggalJakarta(sekarang)) {
     return belumLengkap("Pesanan yang dimaksud sudah tidak aktif atau telah lewat.");
   }
-  return ubahPesanan(konteks, pesanan.get({ plain: true }));
+  const sasaran = pesanan.get({ plain: true });
+  if ((draf.jenis === "ubah" || draf.jenis === "info_bayar") && new Date(sasaran.updatedAt).getTime() > new Date(draf.createdAt).getTime()) {
+    return belumLengkap("Pesanan ini sudah berubah sejak kartu dibuat. Teruskan ulang pesannya.");
+  }
+  return ubahPesanan(konteks, sasaran);
 }
 
 export async function putuskanDraf(masukan: MasukanPutusan): Promise<HasilPutusan> {
@@ -253,6 +271,9 @@ export async function putuskanDraf(masukan: MasukanPutusan): Promise<HasilPutusa
       return { status: "sudah_diputus" };
     }
 
+    if (masukan.konteksKartu && masukan.konteksKartu !== draf.kartuWaId) return { status: "kartu_basi" };
+    if (masukan.dariTeks && !drafMasihBaru(draf.createdAt, sekarang)) return belumLengkap(TEKS_KARTU_TIDAK_BERLAKU);
+
     if (masukan.aksi === "tolak") {
       await kueri.draf.update({
         status: "ditolak", ditolakPada: sekarang, alasanTolak: masukan.alasan?.trim().slice(0, 255) || null,
@@ -263,8 +284,14 @@ export async function putuskanDraf(masukan: MasukanPutusan): Promise<HasilPutusa
 
     // Jalur WhatsApp (bertanda pesanId) menahan Setujui seperti web: nama yang gagal diperiksa
     // atau isian yang gagal batas harus dijawab dulu.
-    const tanya = pesanId ? tanyaSebelumSetujui(draf.pemeriksaan) : null;
-    if (tanya) return belumLengkap(tanya);
+    const tanya = pesanId ? tanyaSebelumSetujui(draf.pemeriksaan ?? []) : null;
+    if (tanya) {
+      if (tanya.includes("Menu yang mana?")) {
+        const pilihan = tanyaMenu(await ambilMenuDraf(kueri, transaction));
+        return belumLengkap(tanya.replace("Menu yang mana?", pilihan));
+      }
+      return belumLengkap(tanya);
+    }
     const perubahan = await setujuiDraf({ kueri, draf, sekarang, transaction });
     if ("status" in perubahan) return perubahan;
     await kueri.riwayatPesanan.create({

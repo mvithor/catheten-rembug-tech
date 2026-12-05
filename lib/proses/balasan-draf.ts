@@ -1,0 +1,31 @@
+import type { Attributes } from "sequelize";
+import type { Draft } from "@/db/models";
+import { kueriAkun } from "@/lib/db";
+import { buatTautanMasuk } from "@/lib/layanan/masuk";
+import { jamJakarta } from "@/lib/periksa/tanggal";
+import { TEKS_KARTU_TIDAK_BERLAKU, teksDrafSudahDitolak, teksPesananSudahTersimpan, teksUbahSudahTersimpan } from "@/lib/wa/teks";
+
+type DrafLama = Pick<Attributes<Draft>, "status" | "orderId" | "disetujuiPada" | "ditolakPada" | "updatedAt">;
+
+export async function ambilDrafLama(accountId: string, draftId: string): Promise<DrafLama | null> {
+  const baris = await kueriAkun(accountId).draf.findOne({
+    where: { id: draftId }, attributes: ["status", "orderId", "disetujuiPada", "ditolakPada", "updatedAt"],
+  });
+  return baris?.get({ plain: true }) ?? null;
+}
+
+export async function teksKartuLama(accountId: string, draf: DrafLama | null, aksi?: "setujui" | "ubah" | "tolak") {
+  if (draf?.status === "ditolak") return teksDrafSudahDitolak(jamJakarta(draf.ditolakPada ?? draf.updatedAt));
+  if (draf?.status !== "disetujui" || !draf.orderId) return TEKS_KARTU_TIDAK_BERLAKU;
+  const tautan = await buatTautanMasuk(accountId, { tujuan: `/pesanan/${draf.orderId}` });
+  if (aksi === "ubah") return teksUbahSudahTersimpan(tautan);
+  const pesanan = await kueriAkun(accountId).pesanan.findOne({
+    where: { id: draf.orderId }, attributes: ["namaTampil"],
+  });
+  const nama = pesanan?.getDataValue("namaTampil");
+  return teksPesananSudahTersimpan({
+    nama: nama && nama !== "Tanpa nama" ? nama : null,
+    jam: jamJakarta(draf.disetujuiPada ?? draf.updatedAt),
+    tautan,
+  });
+}

@@ -75,6 +75,38 @@ describe("sasaran yang sudah batal", () => {
   });
 });
 
+it("U4 Perlu dicek menampilkan perubahan jumlah, tanggal, alamat, dan pembayaran lama", () => {
+  const data = buatDraf().data;
+  const sasaran: NonNullable<Draf["sasaran"]> = {
+    id: "0a8f0f5e-7a43-4c5b-9a59-8e0d7b0c1d22", namaTampil: "Bu Rina", tanggalKirim: "2026-12-11", jamKirim: "10:00",
+    cara: "diantar", alamat: "Jalan Contoh 10", status: "aktif", sumber: "chat",
+    item: [{ namaMenu: "Snack Box", jumlah: 20, hargaSatuan: 12000 }], totalBox: 20, total: 240000,
+    dibayar: 100000, sisa: 140000, statusBayar: "dp",
+  };
+  const html = renderKartu(buatDraf({ jenis: "ubah", sasaran, data: { ...data, intent: "ubah", kirim: {
+    ...data.kirim, tanggal: null, cara: null,
+  } } }));
+  for (const isi of ["Perubahan pesanan Bu Rina", "<span>20</span>", "<strong>25</strong>", "Jumat, 11 Des", "10.00",
+    "Jalan Contoh 10", "DP Rp100.000", "(tidak berubah)", 'aria-expanded="false"', "Setujui", "Tolak"]) {
+    expect(html).toContain(isi);
+  }
+});
+
+it("U8 dan U9 Perlu dicek menampilkan peringatan foto dan harga nota tanpa mengunci Setujui", () => {
+  const data = buatDraf().data;
+  const html = renderKartu(buatDraf({ sumber: "foto", data: {
+    ...data, item: [{ ...data.item[0], jumlah: 10, harga_satuan: 40000 }],
+    bayar: { status: "dp", nominal: 300000, bukti: "DP 300rb" },
+  }, pemeriksaan: [
+    { kolom: "media", lulus: false, pesan: "Tanggal, jumlah, dan nominal dari foto, cek ulang." },
+    { kolom: "harga.0", lulus: false, pesan: "Snack Box: harga beda dari daftar menu (Rp12.000)." },
+  ] }));
+  expect(html).toContain("Tanggal, jumlah, dan nominal dari foto, cek ulang.");
+  expect(html).toContain("harga beda dari daftar menu");
+  expect(html).toContain("Harga satuan Rp40.000");
+  expect(html.match(/<button[^>]*id="setujui-draf"[^>]*>/)?.[0]).not.toMatch(/ disabled[ =>]/);
+});
+
 describe("peringatan pesanan ganda", () => {
   const ganda = { kolom: "ganda", lulus: false, pesan: PESAN_GANDA };
 

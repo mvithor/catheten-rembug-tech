@@ -105,7 +105,7 @@ describe("balasan ke nomor pengirim", () => {
     putuskanDraf.mockResolvedValue(hasil);
     const tombol = { ...kelompok(undefined, nomorTim), pesan: [kelompok().pesan[0]] };
     await penanganWhatsApp.aksi_draf!(tombol, { jenis: "aksi_draf", aksi, draftId: drafA });
-    expect(putuskanDraf).toHaveBeenCalledExactlyOnceWith({ accountId: "akun-a", draftId: drafA, aksi, pesanId: "p1" });
+    expect(putuskanDraf).toHaveBeenCalledExactlyOnceWith({ accountId: "akun-a", draftId: drafA, aksi, pesanId: "p1", dariTeks: true });
     expect(kirimTeks).toHaveBeenCalledExactlyOnceWith(nomorTim, expect.any(String), `${aksi}:p1`);
   });
 });

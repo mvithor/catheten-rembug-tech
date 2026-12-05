@@ -1,10 +1,12 @@
 // Pemeriksaan program setelah AI (Spek 03, nomor 2 sampai 8). Fungsi murni.
 import type { BagianHari, Draf, EkstraksiV1 } from "@/lib/kontrak";
-import { bacaAngka } from "./angka";
+import { formatUang } from "@/lib/format";
+import { bacaAngka, hargaPesanSah } from "./angka";
 import { periksaBatas } from "./batas";
-import { cariGanda, type DrafMenunggu } from "./ganda";
-import { cariMenu, terapkanPerubahan, totalItem, type MenuAktif } from "./perubahan";
-import { cariSasaran, type PesananAktif } from "./sasaran";
+import { cariGanda, PERINGATAN_SASARAN_GANDA, type DrafMenunggu } from "./ganda";
+import { cariMenu, itemSama, sebutanMenu, terapkanPerubahan, totalItem, totalItemDraf, type MenuAktif } from "./perubahan";
+import { adaTandaBayarTambahan, rencanaBayarDraf } from "./rencana-bayar";
+import { cariSasaran, namaDalamBukti, saranSasaran, sasaranPesananLengkap, teksSaranSasaran, type PesananAktif } from "./sasaran";
 import { hariDari, hariDisebut, tanggalJakarta } from "./tanggal";
 
 export type Pemeriksaan = Draf["pemeriksaan"][number];
@@ -20,6 +22,12 @@ export type MasukanPeriksa = {
   drafMenunggu?: DrafMenunggu[];
   /** ID draf yang sedang diperiksa, dikecualikan dari pembanding ganda. */
   drafId?: string | null;
+  sumberMedia?: ("foto" | "suara")[];
+  /** Draf yang sudah dipilih atau diperbaiki tetap memakai jenis dan sasaran sebelumnya. */
+  janganAlihkan?: boolean;
+  sasaranTerpilih?: PesananAktif;
+  itemManual?: boolean;
+  namaManual?: boolean;
   sekarang: Date;
 };
 
@@ -29,6 +37,9 @@ export type HasilPeriksa = {
   pertanyaan: string[];
   saran: Draf["saran"];
   orderId: string | null;
+  pilihanSasaran: PesananAktif[];
+  saranSasaran: PesananAktif[];
+  tanpaPerubahan: boolean;
 };
 
 const JAM_SARAN: Record<BagianHari, string> = {
@@ -51,8 +62,55 @@ const tanyaBagianHari = (bagian: BagianHari) => `${bagian[0].toUpperCase()}${bag
 
 const padatkan = (teks: string) => teks.toLowerCase().replace(/\s+/g, "");
 const kosongkan = (teks: string | null) => teks?.trim() || null;
+const kunciNama = (data: EkstraksiV1, masukan: MasukanPeriksa) => masukan.namaManual ? data.pelanggan.nama
+  : namaDalamBukti(data.pelanggan.nama ?? "", data.pelanggan.bukti ?? "",
+    [masukan.teks, masukan.transkrip, data.transkrip].filter(Boolean).join("\n"));
 
 export function periksa(masukan: MasukanPeriksa): HasilPeriksa {
+  // Hanya draf tersimpan yang boleh membawa keputusan program tentang DP kumulatif.
+  if (!masukan.drafId && (masukan.ekstraksi.bayar.kumulatif !== undefined || masukan.ekstraksi.bayar.tambahan !== undefined)) {
+    const { status, nominal, bukti } = masukan.ekstraksi.bayar;
+    const bayar = { status, nominal, bukti };
+    masukan = { ...masukan, ekstraksi: { ...masukan.ekstraksi, bayar } };
+  }
+  const hasil = periksaIsian(masukan);
+  const { data } = hasil;
+  const nama = kunciNama(data, masukan);
+  if (masukan.janganAlihkan || data.intent !== "pesanan_baru" || !nama || !data.item.length) return hasil;
+  // Hanya isian yang ditemukan di pesan boleh mengalihkan pesanan baru ke pesanan lama.
+  if (hasil.pemeriksaan.some(({ kolom, lulus }) => !lulus && (
+    kolom === "pelanggan.nama" || kolom === "kirim" || kolom === "bayar"
+    || (kolom === "kirim.tanggal" && (masukan.ekstraksi.kirim.tanggal || masukan.ekstraksi.kirim.frasa_tanggal))
+    || /^item\.\d+\.(menu|jumlah|bukti)$/.test(kolom)
+  ))) return hasil;
+  const calon = sasaranPesananLengkap(nama, data.kirim.tanggal, masukan.pesananAktif, masukan.sekarang);
+  if (!calon.length) {
+    const saranNama = saranSasaran(nama, data.kirim.tanggal, masukan.pesananAktif, masukan.sekarang);
+    if (saranNama.length) hasil.pemeriksaan.push({ kolom: "saran.nama", lulus: false, pesan: teksSaranSasaran(saranNama) });
+    return hasil;
+  }
+  // DP di pesan lengkap menyatakan jumlah yang sudah dibayar, bukan pembayaran terpisah.
+  const revisi: EkstraksiV1 = { ...data, intent: "ubah", bayar: { ...data.bayar, kumulatif: true } };
+  if (calon.every((p) => !adaPerubahanPesanan(revisi, p, masukan.menu) &&
+    !rencanaBayarDraf(revisi, p.total, jumlahTercatat(p)).peringatan)) return hasil;
+  if (calon.length > 1) return { ...hasil, data: { ...data, intent: "ubah" }, pilihanSasaran: calon };
+  return periksaIsian({ ...masukan, ekstraksi: revisi, sasaranTerpilih: calon[0] });
+}
+
+const jumlahTercatat = (p: PesananAktif) => p.dibayar ?? (p.statusBayar === "lunas" ? p.total : 0);
+
+function adaPerubahanPesanan(data: EkstraksiV1, sasaran: PesananAktif, menu: MenuAktif[]) {
+  const { kirim } = data;
+  const itemBaru = terapkanPerubahan(sasaran.item, data.item, menu);
+  const dibayar = jumlahTercatat(sasaran);
+  return !itemSama(sasaran.item, itemBaru) || [
+    [kirim.tanggal, sasaran.tanggalKirim], [kirim.jam ?? saranJam(kirim), sasaran.jamKirim],
+    [kirim.cara, sasaran.cara], [kirim.alamat, sasaran.alamat],
+  ].some(([nilai, lama]) => nilai !== null && nilai !== lama)
+    || rencanaBayarDraf(data, totalItem(itemBaru), dibayar).jumlah > 0;
+}
+
+function periksaIsian(masukan: MasukanPeriksa): HasilPeriksa {
   const { menu, pesananAktif, sekarang } = masukan;
   const data: EkstraksiV1 = structuredClone(masukan.ekstraksi);
   data.transkrip = kosongkan(data.transkrip) ?? kosongkan(masukan.transkrip ?? null);
@@ -64,7 +122,7 @@ export function periksa(masukan: MasukanPeriksa): HasilPeriksa {
 
   if (data.intent === "bukan_pesanan") {
     data.pertanyaan = [];
-    return { data, pemeriksaan: [], pertanyaan: [], saran: {}, orderId: null };
+    return { data, pemeriksaan: [], pertanyaan: [], saran: {}, orderId: null, pilihanSasaran: [], saranSasaran: [], tanpaPerubahan: false };
   }
 
   const baru = data.intent === "pesanan_baru";
@@ -94,10 +152,15 @@ export function periksa(masukan: MasukanPeriksa): HasilPeriksa {
     .map(padatkan);
   const cekBukti = (kolom: string, bukti: string | null, adaNilai: boolean) => {
     if (!adaNilai) return;
-    if (bukti?.trim() && sumber.some((s) => s.includes(padatkan(bukti)))) return;
+    // Koma di antara dua digit tetap menjadi bagian dari angka desimal.
+    const potongan = bukti?.split(/;|(?<!\d),|,(?!\d)|\s+dan\s+/i).map(padatkan).filter(Boolean) ?? [];
+    if (potongan.length && potongan.every((bagian) => sumber.some((s) => s.includes(bagian)))) return;
     gagal(kolom, "Isian ini tidak ditemukan di pesan.");
   };
-  cekBukti("pelanggan.nama", data.pelanggan.bukti, data.pelanggan.nama !== null);
+  if (!masukan.namaManual && data.pelanggan.nama) {
+    cekBukti("pelanggan.nama", data.pelanggan.bukti, true);
+    if (!baru && !kunciNama(data, masukan)) gagal("pelanggan.nama", "Isian ini tidak ditemukan di pesan.");
+  }
   data.item.forEach((item, i) => cekBukti(`item.${i}.bukti`, item.bukti, true));
   const { kirim, bayar } = data;
   cekBukti("kirim", kirim.bukti, [kirim.tanggal, kirim.jam, kirim.bagian_hari, kirim.cara, kirim.alamat].some((v) => v !== null));
@@ -116,7 +179,7 @@ export function periksa(masukan: MasukanPeriksa): HasilPeriksa {
   if (baru || ubah) {
     data.item.forEach((item, i) => {
       // Sebutan asli pelanggan disimpan di `teks`, dipakai saat bertanya.
-      const sebutan = kosongkan(item.teks) ?? kosongkan(item.menu);
+      const sebutan = sebutanMenu({ menu: item.teks, teks: item.menu });
       const cocok = cariMenu(item.menu, menu) ?? cariMenu(item.teks, menu);
       item.menu = cocok?.nama ?? null;
       item.teks = sebutan;
@@ -124,11 +187,24 @@ export function periksa(masukan: MasukanPeriksa): HasilPeriksa {
       const merujukLama = ubah && !sebutan;
       if (cocok) lulus(`item.${i}.menu`, "Menu ada di daftar.");
       else if (!merujukLama) {
-        gagal(`item.${i}.menu`, "Menu tidak ada di daftar.");
+        gagal(`item.${i}.menu`, sebutan ? "Menu tidak ada di daftar." : "Menu belum disebut.");
         bertanya(URUTAN.item, sebutan ? `"${sebutan}" itu menu yang mana?` : "Menu yang mana?");
       }
 
-      if (item.jumlah !== null && item.jumlah <= 0) item.jumlah = null;
+      if (item.harga_satuan != null) {
+        const harga = item.harga_satuan;
+        const kutipan = item.bukti_harga;
+        const buktiHarga = hargaPesanSah(item) && (masukan.itemManual || (kutipan && sumber.some((s) => s.includes(padatkan(kutipan)))));
+        if (!buktiHarga) {
+          item.harga_satuan = null;
+          item.bukti_harga = null;
+          gagal(`item.${i}.harga_satuan`, harga < 1000 ? "Harga satuan kurang dari Rp1.000." : "Harga satuan tidak terbukti dari kutipan harga.");
+        } else if (cocok && cocok.harga !== harga) {
+          gagal(`harga.${i}`, `${cocok.nama}: harga beda dari daftar menu (${formatUang(cocok.harga)}).`);
+        }
+      }
+
+      if (item.jumlah !== null && (item.jumlah < 0 || (!ubah && item.jumlah === 0))) item.jumlah = null;
       const adaSelisih = ubah && item.selisih !== null && item.selisih !== 0;
       if (item.jumlah === null && !adaSelisih) {
         gagal(`item.${i}.jumlah`, "Jumlah belum jelas.");
@@ -143,6 +219,12 @@ export function periksa(masukan: MasukanPeriksa): HasilPeriksa {
       gagal("item", "Pesanan belum disebut.");
       bertanya(URUTAN.item, "Pesan apa dan berapa?");
     }
+    if (baru) data.item.forEach((item, i) => {
+      if ((item.harga_satuan ?? cariMenu(item.menu, menu)?.harga) === 0) {
+        gagal(`item.${i}.menu`, "Harga menu Rp0. Periksa menu dan harganya.");
+        bertanya(URUTAN.item, "Menu yang mana?");
+      }
+    });
   }
 
   // 5. Tanggal tidak lampau dan cocok dengan nama hari.
@@ -200,6 +282,12 @@ export function periksa(masukan: MasukanPeriksa): HasilPeriksa {
   }
 
   if (bayar.nominal !== null && bayar.nominal <= 0) bayar.nominal = null;
+  if (ubah && !bayar.kumulatif && bayar.nominal !== null && bayar.bukti && pemeriksaan.get("bayar")?.lulus !== false) {
+    const bagian = [masukan.teks, data.transkrip, masukan.transkrip].filter(Boolean).join("\n").split(/[;!?\n]|(?<!\d)\.|\.(?!\d)/);
+    const bukti = padatkan(bayar.bukti);
+    if (adaTandaBayarTambahan(bayar.bukti) || (!masukan.drafId && bagian.some((s) =>
+      padatkan(s).includes(bukti) && adaTandaBayarTambahan(s)))) bayar.tambahan = true;
+  }
   const kurangNominal =
     bayar.nominal === null &&
     ((bayar.status === "dp" && (baru || ubah)) || (data.intent === "info_bayar" && bayar.status !== "lunas"));
@@ -211,11 +299,21 @@ export function periksa(masukan: MasukanPeriksa): HasilPeriksa {
 
   // 8. Pesanan sasaran.
   let sasaran: PesananAktif | null = null;
+  let pilihanSasaran: PesananAktif[] = [];
+  let saranNama: PesananAktif[] = [];
+  const nama = kunciNama(data, masukan);
   if (!baru) {
-    const calon = cariSasaran({ ekstraksi: data, teks: masukan.teks, pesananAktif, sekarang });
+    const namaValid = nama && pemeriksaan.get("pelanggan.nama")?.lulus !== false
+      && !data.ragu.some(({ kolom }) => kolom === "pelanggan.nama");
+    const calon = masukan.sasaranTerpilih ? [masukan.sasaranTerpilih]
+      : namaValid ? cariSasaran({ ekstraksi: { ...data, pelanggan: { ...data.pelanggan, nama } }, teks: masukan.teks, pesananAktif, sekarang }) : [];
     if (calon.length === 1) {
       sasaran = calon[0];
       lulus("sasaran", "Pesanan ditemukan.");
+      if ((ubah || data.intent === "info_bayar") && masukan.drafMenunggu?.some((draf) => draf.id !== masukan.drafId
+        && draf.orderId === sasaran?.id && (draf.data.intent === "ubah" || draf.data.intent === "info_bayar"))) {
+        gagal(PERINGATAN_SASARAN_GANDA.kolom, PERINGATAN_SASARAN_GANDA.pesan);
+      }
       // Item tanpa sebutan menu tidak bisa diterapkan bila pesanan lama berisi lebih dari satu item.
       if (ubah && sasaran.item.length > 1) {
         data.item.forEach((item, i) => {
@@ -224,7 +322,15 @@ export function periksa(masukan: MasukanPeriksa): HasilPeriksa {
           bertanya(URUTAN.item, "Menu yang mana?");
         });
       }
+      if (ubah && data.item.length && terapkanPerubahan(sasaran.item, data.item, menu).some((i) => i.hargaSatuan <= 0)) {
+        gagal("item", "Ada menu berharga Rp0. Periksa menu dan harganya.");
+        bertanya(URUTAN.item, "Menu yang mana?");
+      }
     } else {
+      pilihanSasaran = calon;
+      if (namaValid && !calon.length) {
+        saranNama = saranSasaran(nama, ubah ? null : kirim.tanggal, pesananAktif, sekarang);
+      }
       gagal("sasaran", calon.length ? "Ada lebih dari satu pesanan yang cocok." : "Pesanan tidak ditemukan.");
       bertanya(URUTAN.sasaran, "Pesanan yang mana?");
     }
@@ -241,27 +347,41 @@ export function periksa(masukan: MasukanPeriksa): HasilPeriksa {
   // 7. Nominal tidak melebihi total. Dilewati bila total belum bisa dihitung.
   let total: number | null = null;
   if (baru) {
-    if (data.item.length > 0 && data.item.every((i) => i.menu !== null && i.jumlah !== null)) {
-      total = data.item.reduce((t, i) => t + i.jumlah! * cariMenu(i.menu, menu)!.harga, 0);
-    }
+    total = totalItemDraf(data.item, menu);
   } else if (sasaran) {
     total = ubah && data.item.length > 0
       ? totalItem(terapkanPerubahan(sasaran.item, data.item, menu))
       : sasaran.total;
   }
   if (bayar.nominal !== null && total !== null) {
-    if (bayar.nominal > total) gagal("bayar.nominal", "Nominal melebihi total pesanan.");
+    const dibayar = sasaran ? jumlahTercatat(sasaran) : 0;
+    const rencana = rencanaBayarDraf(data, total, dibayar);
+    if (ubah && rencana.peringatan) gagal("bayar.rencana", rencana.peringatan);
+    if (ubah && rencana.catatan) lulus("bayar.rencana", rencana.catatan);
+    if (ubah ? rencana.jumlah + dibayar > total : bayar.nominal > total) gagal("bayar.nominal", "Nominal melebihi total pesanan.");
     else lulus("bayar.nominal", "Nominal tidak melebihi total.");
   }
 
   // Peringatan saja: tidak memblokir Setujui dan tidak menambah pertanyaan.
   if (baru) {
-    const ganda = cariGanda({ data, pesananAktif, drafMenunggu: masukan.drafMenunggu, drafId: masukan.drafId });
+    const namaBelumTerbukti = data.pelanggan.nama !== null && (!nama || pemeriksaan.get("pelanggan.nama")?.lulus === false
+      || data.ragu.some((r) => r.kolom === "pelanggan.nama"));
+    const ganda = !namaBelumTerbukti && cariGanda({ data: { ...data, pelanggan: { ...data.pelanggan, nama } },
+      pesananAktif, drafMenunggu: masukan.drafMenunggu, drafId: masukan.drafId });
     if (ganda) gagal("ganda", ganda);
   }
 
   // Keraguan dari AI ikut ditampilkan, kecuali kolomnya sudah gagal.
+  data.ragu = data.ragu.filter(({ kolom }) => !["ganda", "media", "sasaran", "sasaran.ganda", "bayar.rencana", "saran.nama"].includes(kolom) && !kolom.startsWith("harga."));
   for (const r of data.ragu) gagal(r.kolom, r.alasan);
+
+  const sumberMedia = [...new Set(masukan.sumberMedia)];
+  const labelMedia = [kirim.tanggal && "tanggal", data.item.some(({ jumlah, selisih }) => jumlah !== null || selisih !== null) && "jumlah",
+    (bayar.nominal !== null || data.item.some(({ harga_satuan }) => harga_satuan != null)) && "nominal"].filter(Boolean);
+  if (sumberMedia.length && labelMedia.length) {
+    const label = labelMedia.length > 1 ? `${labelMedia.slice(0, -1).join(", ")}${labelMedia.length > 2 ? "," : ""} dan ${labelMedia.at(-1)}` : String(labelMedia[0]);
+    gagal("media", `${label[0].toUpperCase() + label.slice(1)} dari ${sumberMedia.join(" dan ")}, cek ulang.`);
+  }
 
   const pertanyaan = [...new Set(tanya.sort((a, b) => a.urutan - b.urutan).map((t) => t.teks))].slice(0, 3);
   data.pertanyaan = pertanyaan;
@@ -272,5 +392,9 @@ export function periksa(masukan: MasukanPeriksa): HasilPeriksa {
     pertanyaan,
     saran,
     orderId: sasaran?.id ?? null,
+    pilihanSasaran,
+    saranSasaran: saranNama,
+    tanpaPerubahan: Boolean(ubah && sasaran && adaPerubahan && !adaPerubahanPesanan(data, sasaran, menu)
+      && ![...pemeriksaan.values()].some(({ kolom, lulus }) => !lulus && kolom !== "media")),
   };
 }

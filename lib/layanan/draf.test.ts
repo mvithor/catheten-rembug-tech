@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { ekstraksi, kirim, MENU, SEKARANG } from "@/lib/periksa/contoh";
+import { ekstraksi, item, kirim, MENU, SEKARANG } from "@/lib/periksa/contoh";
 import { ubahDraf } from "./draf";
 
 const { kueri, transaction } = vi.hoisted(() => ({
@@ -8,6 +8,7 @@ const { kueri, transaction } = vi.hoisted(() => ({
     menu: { findAll: vi.fn() },
     pesanMasuk: { findAll: vi.fn() },
     pesanan: { findAll: vi.fn() },
+    pembayaran: { findAll: vi.fn() },
   },
   transaction: { LOCK: { UPDATE: "UPDATE" } },
 }));
@@ -32,10 +33,48 @@ beforeEach(() => {
   kueri.menu.findAll.mockResolvedValue(MENU.map(model));
   kueri.pesanMasuk.findAll.mockResolvedValue([]);
   kueri.pesanan.findAll.mockResolvedValue([]);
+  kueri.pembayaran.findAll.mockResolvedValue([]);
   kueri.draf.findAll.mockResolvedValue([]);
 });
 
 describe("ubah draf dari web", () => {
+  it("T1 dan T2 PATCH menghapus harga override Rp0 serta menonaktifkan kartu WhatsApp lama", async () => {
+    kueri.draf.findOne.mockResolvedValue(model({
+      id: "draf-1", status: "menunggu", jenis: "pesanan_baru", orderId: null, createdAt: SEKARANG, kartuWaId: "wamid.lama",
+      pemeriksaan: [], data: ekstraksi({ item: [item({ menu: "Paket A", jumlah: 10, harga_satuan: 0, bukti_harga: "Rp0" })] }),
+    }));
+    await expect(ubahDraf("akun-a", "draf-1", { item: [{ menuItemId: "m1", jumlah: 10 }] }, SEKARANG)).resolves.toMatchObject({ status: "ok" });
+    const [simpan] = kueri.draf.update.mock.calls[0];
+    expect(simpan.kartuWaId).toBeNull();
+    expect(simpan.data.item[0].harga_satuan).toBeUndefined();
+  });
+
+  it("K3 PATCH menjaga makna DP kumulatif dan menandai nominal yang sudah tercatat", async () => {
+    const orderId = "pesanan-1";
+    kueri.draf.findOne.mockResolvedValue(model({
+      id: "draf-1", status: "menunggu", jenis: "ubah", orderId, createdAt: SEKARANG, pemeriksaan: [],
+      data: ekstraksi({ intent: "ubah", bayar: { status: "dp", nominal: 600000, bukti: "DP 600rb", kumulatif: true } }),
+    }));
+    kueri.pesanan.findAll.mockResolvedValueOnce([model({ id: orderId, namaTampil: "Bu Rina", tanggalKirim: "2026-12-06",
+      jamKirim: "10:00", total: 700000, item: [] })]).mockResolvedValue([]);
+    kueri.pembayaran.findAll.mockResolvedValueOnce([{ orderId, dibayar: "500000" }]);
+    await expect(ubahDraf("akun-a", "draf-1", { nominal: 500000 }, SEKARANG)).resolves.toMatchObject({ status: "ok", draf: {
+      data: { bayar: { status: "dp", nominal: 500000, kumulatif: true } },
+      pemeriksaan: expect.arrayContaining([{ kolom: "bayar.rencana", lulus: true, pesan: "DP sudah tercatat." }]),
+    } });
+  });
+
+  it("mempertahankan harga nota saat jumlah menu yang sama diedit", async () => {
+    kueri.draf.findOne.mockResolvedValue(model({
+      id: "draf-1", status: "menunggu", jenis: "pesanan_baru", orderId: null, createdAt: SEKARANG,
+      pemeriksaan: [], data: ekstraksi({ item: [item({ menu: "Paket A", jumlah: 10, harga_satuan: 40000, bukti_harga: "@40rb" })],
+        bayar: { status: "dp", nominal: 375000, bukti: "DP 375rb" },
+      }),
+    }));
+    await expect(ubahDraf("akun-a", "draf-1", { item: [{ menuItemId: "m1", jumlah: 10 }] }, SEKARANG))
+      .resolves.toMatchObject({ status: "ok", draf: { data: { item: [{ harga_satuan: 40000, jumlah: 10 }] } } });
+  });
+
   it("mengunci draf, memuat menu milik akun, lalu menyimpan isian yang dikoreksi", async () => {
     await expect(ubahDraf("akun-a", "draf-1", {
       namaPelanggan: "Bu Uji", item: [{ menuItemId: "m2", jumlah: 25 }],
@@ -53,7 +92,7 @@ describe("ubah draf dari web", () => {
       where: { id: "draf-1" }, transaction, lock: "UPDATE",
     });
     expect(kueri.draf.update).toHaveBeenCalledExactlyOnceWith(expect.any(Object), {
-      where: { id: "draf-1" }, transaction,
+      where: { id: "draf-1" }, transaction, silent: true,
     });
   });
 
@@ -176,7 +215,7 @@ describe("ubah draf dari web", () => {
       pemeriksaan: expect.arrayContaining([{ kolom: "ganda", lulus: false, pesan: expect.stringContaining("(menunggu dicek)") }]),
     } });
     expect(kueri.draf.findAll).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
-      where: { status: "menunggu", jenis: "pesanan_baru" }, transaction,
+      where: expect.objectContaining({ status: "menunggu" }), transaction,
     }));
   });
 });

@@ -13,9 +13,20 @@ export type ItemPesanan = PesananRingkas["item"][number];
 
 export const samakan = (teks: string) => teks.trim().toLowerCase().replace(/\s+/g, " ");
 
+const SATUAN_SAJA = /^(?:\d+(?:[.,]\d+)?\s*)?(?:box|boks|porsi|dus|kotak|bungkus|paket|pcs|buah|lusin|loyang)$/i;
+const namaMenu = (teks: string | null) => {
+  const rapi = teks?.trim() ?? "";
+  return rapi && !SATUAN_SAJA.test(rapi) && !/^\d+$/.test(rapi) ? rapi : null;
+};
+
+export function sebutanMenu(item: Pick<EkstraksiV1["item"][number], "menu" | "teks">) {
+  return namaMenu(item.menu) ?? namaMenu(item.teks);
+}
+
 export function cariMenu(sebutan: string | null, menu: MenuAktif[]): MenuAktif | undefined {
-  if (!sebutan?.trim()) return undefined;
-  const kunci = samakan(sebutan);
+  const nama = namaMenu(sebutan);
+  if (!nama) return undefined;
+  const kunci = samakan(nama);
   return (
     menu.find((m) => samakan(m.nama) === kunci) ??
     menu.find((m) => m.alias.some((a) => samakan(a) === kunci))
@@ -33,21 +44,49 @@ export function terapkanPerubahan(
 ): ItemPesanan[] {
   const hasil = lama.map((item) => ({ ...item }));
   for (const u of ubah) {
-    const nama = u.menu ?? u.teks;
+    const sebutan = sebutanMenu(u);
+    const cocok = cariMenu(u.menu, menu) ?? cariMenu(u.teks, menu);
+    const nama = cocok?.nama ?? sebutan;
     const posisi = nama
       ? hasil.findIndex((h) => samakan(h.namaMenu) === samakan(nama))
       : hasil.length === 1 ? 0 : -1;
     const ada = hasil[posisi];
     const jumlah = u.jumlah ?? (u.selisih === null ? null : (ada?.jumlah ?? 0) + u.selisih);
-    if (jumlah === null) continue;
     if (ada) {
-      ada.jumlah = jumlah;
-    } else if (u.menu) {
-      hasil.push({ namaMenu: u.menu, jumlah, hargaSatuan: cariMenu(u.menu, menu)?.harga ?? 0 });
+      if (jumlah !== null) ada.jumlah = jumlah;
+      if (u.harga_satuan != null) ada.hargaSatuan = u.harga_satuan;
+    } else if (jumlah !== null && cocok) {
+      hasil.push({ namaMenu: cocok.nama, jumlah, hargaSatuan: u.harga_satuan ?? cocok.harga });
     }
   }
   return hasil.filter((item) => item.jumlah > 0);
 }
 
+export function tanyaMenu(menu: MenuAktif[]) {
+  const aktif = menu.filter(({ nama, harga }) => namaMenu(nama) && harga > 0).sort((a, b) => a.nama.localeCompare(b.nama, "id"));
+  const pilihan = aktif.slice(0, 6).map(({ nama }) => nama.slice(0, 60));
+  if (!pilihan.length) return "Menu yang mana? Tambahkan menu dan harganya di web.";
+  const daftar = pilihan.length === 1 ? pilihan[0] : `${pilihan.slice(0, -1).join(", ")} atau ${pilihan.at(-1)}`;
+  return `Menu yang mana? Pilih ${daftar}${aktif.length > pilihan.length ? ", atau cek menu lain di web" : ""}.`;
+}
+
 export const totalItem = (item: ItemPesanan[]) =>
   item.reduce((jumlah, i) => jumlah + i.jumlah * i.hargaSatuan, 0);
+
+/** Null jika masih ada menu atau jumlah yang belum dapat dihitung. */
+export function totalItemDraf(item: EkstraksiV1["item"], menu: MenuAktif[]) {
+  if (!item.length) return null;
+  let total = 0;
+  for (const i of item) {
+    const harga = i.harga_satuan ?? (cariMenu(i.menu, menu) ?? cariMenu(i.teks, menu))?.harga;
+    if (i.jumlah === null || harga === undefined) return null;
+    total += i.jumlah * harga;
+  }
+  return total;
+}
+
+export function itemSama(a: ItemPesanan[], b: ItemPesanan[]) {
+  const kunci = (item: ItemPesanan[]) => item.map(({ namaMenu, jumlah, hargaSatuan }) =>
+    JSON.stringify([samakan(namaMenu), jumlah, hargaSatuan])).sort();
+  return JSON.stringify(kunci(a)) === JSON.stringify(kunci(b));
+}
