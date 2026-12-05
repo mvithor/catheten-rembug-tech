@@ -19,8 +19,13 @@ export type IsiJawaban =
   }
   | { jenis: "jadwal"; tanggal: string; pesanan: PesananRingkas[]; total: number; totalBox: number }
   | { jenis: "daftar_masak"; tanggal: string; perHari: boolean; daftar: HariIni["daftarMasak"]; totalBox: number }
+  /**
+   * `jumlah` menurut tanggal bayar. `kiriman` menurut tanggal kirim, sama dengan halaman Hari ini;
+   * null bila yang ditanyakan beberapa hari.
+   */
   | {
-    jenis: "uang_masuk"; dari: string; sampai: string; jumlah: number; dariBatal: number;
+    jenis: "uang_masuk"; dari: string; sampai: string; hariIni: boolean;
+    kiriman: HariIni["pembayaran"] | null; jumlah: number; dariBatal: number;
     pembayaran: { nama: string; jumlah: number }[]; total: number;
   }
   | { jenis: "penjualan"; bulan: string; sebagian: boolean; topik: TopikTanya | null; data: Penjualan }

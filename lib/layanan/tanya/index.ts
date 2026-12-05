@@ -5,6 +5,7 @@ import type { TanyaPesanan } from "@/lib/kontrak";
 import { tanggalJakarta } from "@/lib/periksa/tanggal";
 import { cariMenu, samakan } from "@/lib/periksa/perubahan";
 import { daftarDraf } from "../draf";
+import { ambilHariIni } from "../hari-ini";
 import { daftarMenu } from "../menu";
 import { daftarPelanggan } from "../pelanggan";
 import { ambilPenjualan } from "../penjualan";
@@ -20,19 +21,27 @@ export * from "./formulir";
 export * from "./jawaban";
 
 async function jawabUangMasuk({ accountId, sekarang, model }: Konteks, formulir: Formulir): Promise<Jawaban> {
-  const dari = formulir.dari ?? formulir.sampai ?? tanggalJakarta(sekarang);
+  const hariIni = tanggalJakarta(sekarang);
+  const dari = formulir.dari ?? formulir.sampai ?? hariIni;
   const sampai = formulir.sampai ?? dari;
-  const { jumlah, dariBatal, pembayaran } = await ambilUangMasuk(accountId, dari, sampai, model);
+  const [{ jumlah, dariBatal, pembayaran }, harian] = await Promise.all([
+    ambilUangMasuk(accountId, dari, sampai, model),
+    dari === sampai ? ambilHariIni(accountId, dari, model) : null,
+  ]);
   const pesanan = new Set(pembayaran.map(({ orderId }) => orderId));
+  const satuPesanan = pesanan.size === 1 ? `/pesanan/${[...pesanan][0]}` : "/pesanan";
   return {
     jenis: "uang_masuk",
     dari,
     sampai,
+    hariIni: dari === hariIni && sampai === hariIni,
+    kiriman: harian?.pembayaran ?? null,
     jumlah,
     dariBatal,
     pembayaran: pembayaran.slice(0, MAKS_HASIL_TANYA).map(({ nama, jumlah }) => ({ nama, jumlah })),
     total: pembayaran.length,
-    tujuan: pesanan.size === 1 ? `/pesanan/${[...pesanan][0]}` : "/pesanan",
+    // Untuk hari ini, halaman Hari ini memuat bagian pertama jawaban.
+    tujuan: dari === hariIni && sampai === hariIni ? "/" : satuPesanan,
   };
 }
 
@@ -89,12 +98,13 @@ async function jawabMenu({ accountId, model }: Konteks, formulir: Formulir): Pro
 
 async function jawabBelumDicek({ accountId, model }: Konteks, formulir: Formulir): Promise<Jawaban> {
   const semua = await daftarDraf(accountId, model);
-  const draf = formulir.nama
-    ? semua.filter((satu) => namaCocok(formulir.nama!, [satu.data.pelanggan.nama, satu.sasaran?.namaTampil]
-      .filter((nama): nama is string => Boolean(nama))))
-    : semua;
-  if (formulir.nama && !draf.length) {
-    return { jenis: "tidak_ada", subjek: "pesanan", nama: formulir.nama, saran: [], tujuan: "/cek" };
+  const namaDraf = (satu: (typeof semua)[number]) =>
+    [satu.data.pelanggan.nama, satu.sasaran?.namaTampil].filter((nama): nama is string => Boolean(nama));
+  const pilihan = formulir.nama ? pilihNama(formulir.nama, semua, namaDraf) : null;
+  const draf = pilihan?.cocok ?? semua;
+  if (pilihan && !draf.length) {
+    const saran = [...new Set(pilihan.mirip.flatMap((satu) => namaDraf(satu).slice(0, 1)))];
+    return { jenis: "tidak_ada", subjek: "pesanan", nama: formulir.nama!, saran, tujuan: "/cek" };
   }
   return { jenis: "belum_dicek", draf, tujuan: draf.length === 1 ? `/cek/${draf[0].id}` : "/cek" };
 }

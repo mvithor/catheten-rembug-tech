@@ -207,23 +207,36 @@ describe("B2 jadwal", () => {
 });
 
 describe("B3 uang masuk", () => {
-  it("menjumlahkan pembayaran bertanggal hari itu saja", async () => {
-    const { baris, sql, jawaban } = await jawab({ jenis: "uang_masuk", ...hari("2026-12-05") });
+  it("dua bagian berlabel: kiriman hari ini seperti Hari ini, lalu menurut tanggal bayar", async () => {
+    const bayar = [...BAYAR, { orderId: uuid(2, 3), jumlah: 75000, tanggal: "2026-12-05" }];
+    const { baris, sql, jawaban, model } = await jawab({ jenis: "uang_masuk", ...hari("2026-12-05") }, {
+      bayar, pesanan: [...PESANAN, pesanan(6, 1, { tanggalKirim: "2026-12-05", jumlah: 4 })],
+    });
     expect(baris).toEqual([
-      "Uang masuk Sabtu, 5 Des: Rp500.000 dari 1 pembayaran", "- Bu Rina: Rp500.000", `Lihat pesanan: ${TAUTAN}`,
+      "Untuk kiriman hari ini (sama dengan halaman Hari ini): sudah masuk Rp0, belum dibayar Rp140.000",
+      "Diterima hari ini (menurut tanggal bayar): Rp575.000",
+      "- Bu Rina: Rp500.000",
+      "- Bu Sari: Rp75.000",
+      `Lihat Hari ini: ${TAUTAN}`,
     ]);
-    expect(sql[0]).toContain("BETWEEN '2026-12-05' AND '2026-12-05'");
-    expect(sql).toHaveLength(2);
-    expect(jawaban.tujuan).toBe(`/pesanan/${uuid(2, 1)}`);
+    expect(sql.some((p) => p.includes("BETWEEN '2026-12-05' AND '2026-12-05'"))).toBe(true);
+    expect(jawaban).toMatchObject({ kiriman: (await ambilHariIni(akun, "2026-12-05", model)).pembayaran, tujuan: "/" });
   });
 
-  it("pembayaran dari pesanan batal disebut terpisah; tanggal tanpa pembayaran", async () => {
+  it("hari lain memakai tanggalnya", async () => {
+    const { baris, jawaban } = await jawab({ jenis: "uang_masuk", ...hari("2026-12-06") });
+    expect(baris.slice(0, 2)).toEqual([
+      "Untuk kiriman Minggu, 6 Des (sama dengan halaman Hari ini): sudah masuk Rp500.000, belum dibayar Rp380.000",
+      "Diterima Minggu, 6 Des (menurut tanggal bayar): Rp0",
+    ]);
+    expect(jawaban.tujuan).toBe("/pesanan");
+  });
+
+  it("rentang beberapa hari hanya menurut tanggal bayar; pembayaran pesanan batal disebut", async () => {
     const bayar = [...BAYAR, { orderId: uuid(2, 5), jumlah: 100000, tanggal: "2026-12-05" }];
-    const { teks } = await jawab({ jenis: "uang_masuk", ...hari("2026-12-05") }, { bayar });
-    expect(teks).toContain("Rp600.000 dari 2 pembayaran");
-    expect(teks).toContain("Termasuk Rp100.000 dari pesanan yang sudah dibatalkan.");
-    expect((await jawab({ jenis: "uang_masuk", ...hari("2026-12-03") })).baris[0])
-      .toBe("Belum ada pembayaran tercatat Kamis, 3 Des.");
+    const { baris } = await jawab({ jenis: "uang_masuk", tanggal_dari: "2026-12-04", tanggal_sampai: "2026-12-05" }, { bayar });
+    expect(baris[0]).toBe("Diterima Jumat, 4 Des sampai Sabtu, 5 Des (menurut tanggal bayar): Rp950.000");
+    expect(baris).toContain("Termasuk Rp100.000 dari pesanan yang sudah dibatalkan.");
   });
 });
 
@@ -305,6 +318,25 @@ describe("B5 tagihan satu pelanggan", () => {
     expect(ganda.baris.slice(0, 4)).toEqual([
       'Ada 2 pelanggan yang cocok dengan "Sari":', "- Pak Sari", "- Bu Sari", "Tanyakan lagi dengan nama lengkapnya.",
     ]);
+  });
+});
+
+describe("sapaan yang bertentangan tidak dianggap cocok", () => {
+  const hanyaPakSari = { pelanggan: [PELANGGAN[1]], pesanan: [PESANAN[1]] };
+
+  it.each(["tagihan", "pesanan", "riwayat"] as const)("%s: diminta Bu Sari, yang ada Pak Sari", async (jenis) => {
+    const { pesan, baris } = await jawab({ jenis, nama: "Bu Sari" }, hanyaPakSari);
+    expect(pesan).toHaveLength(1);
+    expect(baris.slice(0, 2)).toEqual([
+      "Tidak ada pesanan atas nama Bu Sari.", "Maksudnya Pak Sari? Tanyakan lagi dengan nama itu.",
+    ]);
+  });
+
+  it("pelanggan, dan nama tanpa sapaan tetap cocok", async () => {
+    expect((await jawab({ jenis: "pelanggan", nama: "Bu Sari" }, hanyaPakSari)).baris.slice(0, 2)).toEqual([
+      "Tidak ada pelanggan atas nama Bu Sari.", "Maksudnya Pak Sari? Tanyakan lagi dengan nama itu.",
+    ]);
+    expect((await jawab({ jenis: "pelanggan", nama: "Sari" }, hanyaPakSari)).baris[0]).toBe("Pak Sari");
   });
 });
 

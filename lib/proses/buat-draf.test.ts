@@ -356,6 +356,41 @@ describe("tanya ke bot", () => {
     await expect(buatDrafDariWhatsApp(pertanyaan, SEKARANG)).rejects.toThrow();
   });
 
+  it("layanan jawaban gagal sebelum batas percobaan: diulang tanpa balasan", async () => {
+    cariJawaban.mockRejectedValue(new Error("database putus"));
+    await expect(buatDrafDariWhatsApp(pertanyaan, SEKARANG)).rejects.toThrow("database putus");
+    expect(kirimTeks).not.toHaveBeenCalled();
+  });
+
+  const percobaanTerakhir = { ...pertanyaan, pesan: [{ ...pertanyaan.pesan[0], percobaan: 3 }] };
+
+  it("pada batas percobaan membalas sekali dengan tautan dasbor", async () => {
+    cariJawaban.mockRejectedValue(new Error("database putus"));
+    await expect(buatDrafDariWhatsApp(percobaanTerakhir, SEKARANG)).rejects.toThrow("database putus");
+    expect(buatTautanMasuk).toHaveBeenCalledExactlyOnceWith("akun-a");
+    expect(kirimTeks).toHaveBeenCalledExactlyOnceWith(
+      milikUji.nomorWa,
+      "Maaf, belum bisa dijawab sekarang. Buka dasbor: https://contoh.invalid/masuk?t=uji",
+      "tanya-gagal:p0",
+    );
+  });
+
+  it("tautan masuk ikut gagal: memakai alamat dasbor biasa", async () => {
+    vi.stubEnv("APP_URL", "https://contoh.invalid");
+    buatTautanMasuk.mockRejectedValue(new Error("database putus"));
+    await expect(buatDrafDariWhatsApp(percobaanTerakhir, SEKARANG)).rejects.toThrow("database putus");
+    expect(kirimTeks).toHaveBeenCalledExactlyOnceWith(
+      milikUji.nomorWa, "Maaf, belum bisa dijawab sekarang. Buka dasbor: https://contoh.invalid", "tanya-gagal:p0",
+    );
+    vi.unstubAllEnvs();
+  });
+
+  it("jawaban berhasil pada percobaan terakhir tidak diikuti permintaan maaf", async () => {
+    await buatDrafDariWhatsApp(percobaanTerakhir, SEKARANG);
+    expect(kirimTeks).toHaveBeenCalledOnce();
+    expect(kirimTeks.mock.calls[0][2]).toBe("tanya-pesanan:p0");
+  });
+
   it("pertanyaan umum tetap ditolak sebagai bukan pesanan, tanpa pencarian", async () => {
     ekstrak.mockResolvedValue({ ...catatan, berhasil: true, galat: null, data: ekstraksi({ intent: "bukan_pesanan" }) });
     await buatDrafDariWhatsApp({ ...milikUji, pesan: [{ ...milikUji.pesan[0], isi: "siapa presiden" }] }, SEKARANG);

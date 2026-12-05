@@ -8,6 +8,7 @@ import { jamJakarta, tanggalJakarta } from "@/lib/periksa/tanggal";
 
 export const TEKS_TANYA_KOSONG = "Belum ada pesanan yang cocok.";
 export const TEKS_TAGIHAN_BERIKUT = "Teks tagihan di pesan berikut, siap diteruskan.";
+export const teksGagalJawab = (tautan: string) => `Maaf, belum bisa dijawab sekarang. Buka dasbor: ${tautan}`;
 
 const BATAS_JAWABAN = 1024;
 const MAKS_DETAIL = 5;
@@ -243,15 +244,16 @@ function pesanUtama(j: Jawaban, tautan: string): string {
       }, tautan);
     }
     case "uang_masuk": {
-      const rentang = teksRentang(j.dari, j.sampai);
+      const rentang = j.hariIni ? "hari ini" : teksRentang(j.dari, j.sampai);
+      const kiriman = j.kiriman
+        ? [`Untuk kiriman ${rentang} (sama dengan halaman Hari ini): sudah masuk ${formatUang(j.kiriman.masuk)}, belum dibayar ${formatUang(j.kiriman.belum)}`]
+        : [];
       return susun({
-        kepala: [j.total
-          ? `Uang masuk ${rentang}: ${formatUang(j.jumlah)} dari ${j.total} pembayaran`
-          : `Belum ada pembayaran tercatat ${rentang}.`],
+        kepala: [...kiriman, `Diterima ${rentang} (menurut tanggal bayar): ${formatUang(j.jumlah)}`],
         detail: j.pembayaran.map((p) => `- ${p.nama}: ${formatUang(p.jumlah)}`),
         total: j.total,
         ekor: j.dariBatal ? [`Termasuk ${formatUang(j.dariBatal)} dari pesanan yang sudah dibatalkan.`] : [],
-        tombol: "Lihat pesanan",
+        tombol: j.tujuan === "/" ? "Lihat Hari ini" : "Lihat pesanan",
       }, tautan);
     }
     case "penjualan":

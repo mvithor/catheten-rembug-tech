@@ -35,14 +35,33 @@ function namaMirip(cari: string, nama: string): boolean {
   return inti.length > 0 && inti.every((k) => kata.some((satu) => bedaSatu(k, satu)));
 }
 
-/** Nama lengkap didahulukan, supaya "Bu Sari" tidak tertukar dengan "Pak Sari". */
+// "Kak", "Mbah", dan "Dik" tidak menunjukkan jenis kelamin.
+const SAPAAN_PEREMPUAN = new Set(["bu", "ibu", "mbak", "mba", "mb", "bude", "budhe", "bulik", "bulek", "tante", "bun", "bunda"]);
+const SAPAAN_LAKI = new Set(["pak", "pa", "bapak", "mas", "pakde", "pakdhe", "om"]);
+
+function kelaminSapaan(nama: string): "p" | "l" | null {
+  const [awal] = rapikan(nama).split(" ");
+  return SAPAAN_PEREMPUAN.has(awal) ? "p" : SAPAAN_LAKI.has(awal) ? "l" : null;
+}
+
+/** "Bu Sari" bukan "Pak Sari". Nama tanpa sapaan cocok dengan yang mana pun. */
+function sapaanBertentangan(cari: string, nama: string[]): boolean {
+  const diminta = kelaminSapaan(cari);
+  if (!diminta) return false;
+  const kelamin = nama.filter((satu) => namaCocok(cari, [satu])).map(kelaminSapaan);
+  return !kelamin.includes(diminta) && kelamin.some((satu) => satu !== null);
+}
+
+/** Nama lengkap didahulukan; yang sapaannya bertentangan hanya disarankan, tidak dipilih. */
 export function pilihNama<T>(cari: string, calon: T[], namaDari: (satu: T) => string[]) {
   const penuh = rapikan(cari);
   const persis = calon.filter((satu) => namaDari(satu).some((nama) => rapikan(nama) === penuh));
-  const cocok = persis.length ? persis : calon.filter((satu) => namaCocok(cari, namaDari(satu)));
-  const mirip = cocok.length ? [] : calon
-    .filter((satu) => namaDari(satu).some((nama) => namaMirip(cari, nama)))
-    .slice(0, MAKS_SARAN);
+  const senama = persis.length ? persis : calon.filter((satu) => namaCocok(cari, namaDari(satu)));
+  const cocok = senama.filter((satu) => !sapaanBertentangan(cari, namaDari(satu)));
+  const mirip = cocok.length ? [] : (senama.length
+    ? senama
+    : calon.filter((satu) => namaDari(satu).some((nama) => namaMirip(cari, nama)))
+  ).slice(0, MAKS_SARAN);
   return { cocok, mirip };
 }
 

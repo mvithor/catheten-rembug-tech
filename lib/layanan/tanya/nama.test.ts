@@ -43,6 +43,21 @@ describe("formulir tanya dari AI", () => {
     expect(pilihNama("Mbak Dewi", daftar, (n) => [n])).toEqual({ cocok: [], mirip: [] });
   });
 
+  it("sapaan jenis kelamin yang berbeda hanya disarankan", () => {
+    const pilih = (cari: string, daftar: string[]) => pilihNama(cari, daftar, (n) => [n]);
+    expect(pilih("Bu Sari", ["Pak Sari"])).toEqual({ cocok: [], mirip: ["Pak Sari"] });
+    expect(pilih("Mas Dewi", ["Mbak Dewi"])).toEqual({ cocok: [], mirip: ["Mbak Dewi"] });
+    expect(pilih("Bu Sari", ["Pak Sari", "Mbak Sari"]).cocok).toEqual(["Mbak Sari"]);
+    // Tanpa sapaan di salah satu sisi, atau sapaan netral, tetap cocok.
+    expect(pilih("Sari", ["Pak Sari"]).cocok).toEqual(["Pak Sari"]);
+    expect(pilih("Bu Sari", ["Sari"]).cocok).toEqual(["Sari"]);
+    expect(pilih("Kak Sari", ["Pak Sari"]).cocok).toEqual(["Pak Sari"]);
+    expect(pilih("Ibu Sari", ["Bu Sari"]).cocok).toEqual(["Bu Sari"]);
+    // Nama lain tanpa sapaan tidak membatalkan pertentangan; nama lain bersapaan sama membatalkan.
+    expect(pilihNama("Bu Sari", [["Pak Sari", "Sari"]], (n) => n).cocok).toEqual([]);
+    expect(pilihNama("Bu Sari", [["Pak Sari", "Ibu Sari"]], (n) => n).cocok).toHaveLength(1);
+  });
+
   it.each([
     ["belum_bayar", null, true],
     ["lunas", "belum_lunas", false],
