@@ -137,6 +137,15 @@ describe("teks bot", () => {
     );
   });
 
+  it("menyebut pilihan cara kirim ketika belum diketahui", () => {
+    const kartu = teksKartu({
+      jenis: "pesanan_baru",
+      data: ekstraksi(),
+      pemeriksaan: [{ kolom: "kirim.cara", lulus: false, pesan: "Cara belum disebut." }],
+    });
+    expect(kartu).toContain("\nBelum jelas: diantar atau diambil.\n");
+  });
+
   it("menulis lama lalu baru untuk ubah, dan memotong di 1024 karakter", () => {
     const data = ekstraksi({ intent: "ubah", item: [item({ menu: "Snack Box", selisih: 3 })] });
     const kartu = teksKartu({ jenis: "ubah", data, pemeriksaan: [], sasaran: pesanan("p", "Galih", "2026-12-07") });
