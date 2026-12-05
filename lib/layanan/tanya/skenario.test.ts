@@ -542,6 +542,14 @@ describe("temuan 1: nama sama dibedakan per pelanggan", () => {
     expect(jawaban).toMatchObject({ jenis: "tagihan", total: 2, totalSisa: 900000 });
   });
 
+  it("B6 riwayat orang yang seluruh pesanannya batal tetap dijawab, daftar pesanan tidak", async () => {
+    const isi = { pesanan: [PESANAN[4]] };
+    const { jawaban, sql } = await jawab({ jenis: "riwayat", nama: "Bu Rina" }, isi);
+    expect(jawaban).toMatchObject({ jenis: "riwayat", nama: "Bu Rina" });
+    expect(sql.find((p) => p.includes('"order_events"'))).toContain(uuid(2, 5));
+    expect((await jawab({ jenis: "pesanan", nama: "Bu Rina" }, isi)).jawaban).toMatchObject({ jenis: "tidak_ada" });
+  });
+
   it("riwayat orang yang jelas tetap memuat pesanannya yang batal", async () => {
     const { sql } = await jawab({ jenis: "riwayat", nama: "Bu Rina" });
     expect(sql.find((p) => p.includes('"order_events"'))).toContain(uuid(2, 5));

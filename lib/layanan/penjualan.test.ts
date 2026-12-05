@@ -27,6 +27,18 @@ describe("penjualan", () => {
       .toEqual(["2026-09", "2026-10", "2026-11", "2026-12", "2027-01", "2027-02"]);
   });
 
+  it("B10 mengelompokkan pelanggan per customerId, lalu nama dinormalkan", () => {
+    const satu = (id: string, namaTampil: string): PesananRingkas => ({ ...contoh[0], id, namaTampil, tanggalKirim: "2026-12-06", total: 100000 });
+    const pemilik = new Map([["a", { id: "p1", nama: "Bu Rina" }], ["b", { id: "p1", nama: "Bu Rina" }], ["c", { id: "p2", nama: "Bu Rina" }]]);
+    const hasil = susunPenjualan("2026-12", [satu("a", "Bu Rina"), satu("b", "bu RT"), satu("c", "Bu Rina"),
+      satu("d", "Pak Darto"), satu("e", " pak  darto ")], pemilik);
+    expect(hasil.pelangganTerbesar).toEqual([
+      { nama: "Bu Rina", pesanan: 2, nilai: 200000 },
+      { nama: "Pak Darto", pesanan: 2, nilai: 200000 },
+      { nama: "Bu Rina", pesanan: 1, nilai: 100000 },
+    ]);
+  });
+
   it("memakai satu kueri pesanan milik akun, tanpa yang batal, untuk enam bulan", async () => {
     const sequelize = new Sequelize(opsiKoneksi("postgresql://fixture@invalid.example/contoh"));
     const sql: string[] = [];

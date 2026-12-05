@@ -108,10 +108,13 @@ export type HasilOrang =
 /**
  * Pemilik pesanan yang dimaksud, dibedakan per pelanggan (customerId) seperti halaman Pelanggan.
  * Pesanan tanpa data pelanggan digabung ke satu-satunya pelanggan senama, selain itu berdiri
- * sendiri. Pelanggan yang tidak punya pesanan selain yang batal tidak dicocokkan atau disarankan.
+ * sendiri. Pelanggan yang tidak punya pesanan selain yang batal tidak dicocokkan atau disarankan,
+ * kecuali untuk riwayat (`sertakanBatal`) bila tidak ada orang lain yang cocok.
  * Dua kueri, berapa pun barisnya.
  */
-export async function cariOrang(accountId: string, cari: string, model?: ModelDb): Promise<HasilOrang> {
+export async function cariOrang(
+  accountId: string, cari: string, model?: ModelDb, sertakanBatal = false,
+): Promise<HasilOrang> {
   const kueri = kueriAkun(accountId, model);
   const [barisPelanggan, barisPesanan] = await Promise.all([
     kueri.pelanggan.findAll({ attributes: ["id", "nama", "namaLain", "alamat", "telepon"] }),
@@ -130,10 +133,13 @@ export async function cariOrang(accountId: string, cari: string, model?: ModelDb
   });
 
   const orang = new Map<string, Orang>();
+  const hanyaBatal = new Map<string, Orang>();
+  const berpesanan = new Set(pesanan.filter(({ status }) => status !== "batal").map(({ kunci }) => kunci));
   for (const { id, namaTampil, tanggalKirim, status, idPelanggan, kunci } of pesanan) {
-    if (status === "batal") continue;
+    const tujuan = berpesanan.has(kunci) ? orang : hanyaBatal;
+    if (status === "batal" && (tujuan === orang || !sertakanBatal)) continue;
     const data = idPelanggan ? pelanggan.get(idPelanggan) : undefined;
-    const satu = orang.get(kunci) ?? {
+    const satu = tujuan.get(kunci) ?? {
       nama: data?.nama ?? namaTampil,
       semuaNama: data ? [data.nama, ...data.namaLain] : [],
       alamat: data?.alamat ?? null,
@@ -143,15 +149,19 @@ export async function cariOrang(accountId: string, cari: string, model?: ModelDb
       kirimTerakhir: tanggalKirim,
     };
     satu.semuaNama.push(namaTampil);
-    satu.idPesanan.push(id);
+    (status === "batal" ? satu.idBatal : satu.idPesanan).push(id);
     if (tanggalKirim > satu.kirimTerakhir) satu.kirimTerakhir = tanggalKirim;
-    orang.set(kunci, satu);
+    tujuan.set(kunci, satu);
   }
   for (const { id, status, kunci } of pesanan) {
     if (status === "batal") orang.get(kunci)?.idBatal.push(id);
   }
 
-  const { cocok, mirip } = pilihNama(cari, [...orang.values()], (satu) => satu.semuaNama);
+  let { cocok, mirip } = pilihNama(cari, [...orang.values()], (satu) => satu.semuaNama);
+  if (!cocok.length && hanyaBatal.size) {
+    const batal = pilihNama(cari, [...hanyaBatal.values()], (satu) => satu.semuaNama);
+    if (batal.cocok.length) ({ cocok, mirip } = batal);
+  }
   if (cocok.length === 1) return { status: "satu", orang: cocok[0] };
   if (cocok.length) {
     return {

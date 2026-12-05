@@ -10,7 +10,7 @@ const { kueri, transaksi, transaction } = vi.hoisted(() => {
     transaksi: vi.fn(),
     kueri: {
       akun: { findOne: vi.fn() },
-      draf: { findOne: vi.fn(), update: vi.fn() },
+      draf: { findOne: vi.fn(), findAll: vi.fn(), update: vi.fn() },
       menu: { findAll: vi.fn() },
       pelanggan: { findAll: vi.fn(), create: vi.fn() },
       pesanMasuk: { findAll: vi.fn(), findOne: vi.fn(), update: vi.fn() },
@@ -325,6 +325,24 @@ describe("putusan draf", () => {
       transaction, lock: transaction.LOCK.UPDATE,
     }));
     expect(kueri.pesanan.update).not.toHaveBeenCalled();
+  });
+
+  it("B6 kartu batal lama ditahan bila pesanan sudah berubah; batal ikut menolak draf lain", async () => {
+    draf = { jenis: "batal", status: "menunggu", orderId: "pesanan-1", createdAt: SEKARANG,
+      data: ekstraksi({ intent: "batal" }) };
+    const pesanan = { id: "pesanan-1", tanggalKirim: "2026-12-08", status: "aktif", total: 300000,
+      updatedAt: new Date(SEKARANG.getTime() + 1000) };
+    kueri.pesanan.findOne.mockImplementation(() => model(pesanan));
+    await expect(putuskanDraf(setujui)).resolves.toMatchObject({ status: "belum_lengkap" });
+    expect(kueri.pesanan.update).not.toHaveBeenCalled();
+    expect(kueri.draf.update).not.toHaveBeenCalled();
+
+    pesanan.updatedAt = new Date(SEKARANG.getTime() - 1000);
+    await expect(putuskanDraf(setujui)).resolves.toMatchObject({ status: "disetujui" });
+    expect(kueri.draf.update).toHaveBeenCalledWith(
+      { status: "ditolak", ditolakPada: SEKARANG, alasanTolak: "Pesanan sudah dibatalkan" },
+      { where: expect.objectContaining({ orderId: "pesanan-1", status: "menunggu" }), transaction },
+    );
   });
 
   it("menyimpan saran jam bila pesan hanya menyebut bagian hari", async () => {

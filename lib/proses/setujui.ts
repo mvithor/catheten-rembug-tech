@@ -1,9 +1,9 @@
-import { type Attributes, type Transaction } from "sequelize";
+import { Op, type Attributes, type Transaction } from "sequelize";
 import type { Draft, Order } from "@/db/models";
 import type { JenisDraf } from "@/lib/kontrak";
 import { getDb, kueriAkun } from "@/lib/db";
 import { ambilMenuDraf, ambilPesanDraf, sumberDraf, teksPesanDraf } from "@/lib/layanan/konteks-draf";
-import { teksTotalKurang } from "@/lib/layanan/pesanan";
+import { ALASAN_TOLAK_PESANAN_BATAL, teksTotalKurang } from "@/lib/layanan/pesanan";
 import { tulisPerubahanPesanan } from "@/lib/layanan/pembayaran";
 import { TEKS_KARTU_TIDAK_BERLAKU, TEKS_TANPA_PERUBAHAN } from "@/lib/wa/teks";
 import {
@@ -263,6 +263,14 @@ async function setujuiDraf(konteks: Konteks): Promise<Perubahan | HasilPutusan> 
     ? "Pilih pesanan yang dimaksud sebelum menyetujui."
     : "Lengkapi item, jumlah, dan tanggal kirim sebelum menyetujui.");
 
+  // Sama dengan batal di web: draf lain yang menunggu untuk pesanan ini ikut ditolak.
+  // Urutan kunci draf lalu pesanan, sama dengan batalkanPesanan.
+  const drafLain = draf.jenis === "batal" && draf.orderId ? {
+    orderId: draf.orderId, status: "menunggu" as const,
+    jenis: { [Op.ne]: "pesanan_baru" as const }, id: { [Op.ne]: draf.id },
+  } : null;
+  if (drafLain) await kueri.draf.findAll({ attributes: ["id"], where: drafLain, transaction, lock: transaction.LOCK.UPDATE });
+
   const pesanan = draf.orderId && await kueri.pesanan.findOne({
     where: { id: draf.orderId, status: "aktif" }, transaction, lock: transaction.LOCK.UPDATE,
   });
@@ -270,10 +278,16 @@ async function setujuiDraf(konteks: Konteks): Promise<Perubahan | HasilPutusan> 
     return belumLengkap("Pesanan yang dimaksud sudah tidak aktif atau telah lewat.");
   }
   const sasaran = pesanan.get({ plain: true });
-  if ((draf.jenis === "ubah" || draf.jenis === "info_bayar") && new Date(sasaran.updatedAt).getTime() > new Date(draf.createdAt).getTime()) {
+  if (new Date(sasaran.updatedAt).getTime() > new Date(draf.createdAt).getTime()) {
     return belumLengkap("Pesanan ini sudah berubah sejak kartu dibuat. Teruskan ulang pesannya.");
   }
-  return ubahPesanan(konteks, sasaran);
+  const hasil = await ubahPesanan(konteks, sasaran);
+  if (drafLain && !("status" in hasil)) {
+    await kueri.draf.update({
+      status: "ditolak", ditolakPada: sekarang, alasanTolak: ALASAN_TOLAK_PESANAN_BATAL,
+    }, { where: drafLain, transaction });
+  }
+  return hasil;
 }
 
 export async function putuskanDraf(masukan: MasukanPutusan): Promise<HasilPutusan> {

@@ -219,7 +219,7 @@ async function buatDraf(
       jenis, status: "menunggu", data, pemeriksaan, pertanyaan, orderId,
       kartuWaId: null, disetujuiPada: null, ditolakPada: null, alasanTolak: null,
       // Mulai versi draf saat sasaran dibaca agar perubahan selama ekstraksi juga terdeteksi.
-      ...(jenis === "ubah" || jenis === "info_bayar" ? { createdAt: sekarang } : {}),
+      ...(jenis === "ubah" || jenis === "info_bayar" || jenis === "batal" ? { createdAt: sekarang } : {}),
       // Kartu dikirim ke nomor pengirim; jawaban teks hanya diterima dari nomor ini.
       nomorWa: kelompok?.nomorWa ?? null,
     }, { transaction });
