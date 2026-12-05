@@ -172,8 +172,8 @@ describe("B1 daftar masak", () => {
         "*DAFTAR MASAK · Minggu, 6 Des*",
         "Total *35 box*",
         "",
-        "Paket A · *20 box*",
-        "Snack Box · *15 box*",
+        "Paket A · *20*",
+        "Snack Box · *15*",
         "",
         "Lihat Hari ini: https://contoh.invalid/masuk?t=abc",
       ]
@@ -518,7 +518,7 @@ describe("pertanyaan pesanan (isi dan status)", () => {
         "*PESANAN · Bu Rina*",
         "_Dicari: Bu Rina; Minggu, 6 Des._",
         "*Minggu, 6 Des*, jam *10.00* · diantar",
-        "Paket A × *20 box*",
+        "Paket A × *20*",
         "",
         "Total *Rp700.000*",
         "Dibayar Rp500.000",
@@ -561,8 +561,8 @@ describe("B6 penjualan", () => {
       [
         "*MENU TERLARIS · Des 2026*",
         "",
-        "1. Paket A · *30 box* · Rp1.050.000",
-        "2. Snack Box · *15 box* · Rp180.000",
+        "1. Paket A · *30* · Rp1.050.000",
+        "2. Snack Box · *15* · Rp180.000",
         "",
         "Lihat Penjualan: https://contoh.invalid/masuk?t=abc",
       ]
