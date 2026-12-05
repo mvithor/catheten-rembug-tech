@@ -1,0 +1,46 @@
+import { describe, expect, it } from "vitest";
+import { pilahPesan } from "./pemilah";
+
+const sekarang = new Date("2026-12-05T04:00:00Z");
+const draf = {
+  id: "draf-aktif",
+  pertanyaan: ["Jam berapa?"],
+  dibuatPada: new Date(sekarang.getTime() - 30 * 60_000),
+};
+
+describe("pilahPesan", () => {
+  it.each(["setujui", "ubah", "tolak"])("mendahulukan tombol %s dan mengambil ID dari tombol", (aksi) => {
+    expect(pilahPesan({ tipe: "tombol", isi: `${aksi}:draf-tombol` }, draf, sekarang)).toEqual({
+      jenis: "aksi_draf", aksi, draftId: "draf-tombol",
+    });
+  });
+
+  it.each([
+    ["  Hari Ini  ", "hari_ini"], ["WEB", "tautan_masuk"], ["rekap", "tautan_masuk"],
+  ])("mengenali perintah teks tepat %j walau ada draf aktif", (isi, jenis) => {
+    expect(pilahPesan({ tipe: "teks", isi }, draf, sekarang)).toEqual({ jenis });
+  });
+
+  it.each([["ya", "setujui"], ["setujui", "setujui"], ["tolak", "tolak"]])(
+    "memakai %j sebagai cadangan hanya bila ada draf aktif",
+    (isi, aksi) => {
+      expect(pilahPesan({ tipe: "teks", isi }, draf, sekarang)).toEqual({
+        jenis: "aksi_draf", aksi, draftId: draf.id,
+      });
+      expect(pilahPesan({ tipe: "teks", isi }, null, sekarang)).toEqual({ jenis: "draf_baru" });
+    },
+  );
+
+  it("mengirim jawaban draf hanya untuk draf berpertanyaan yang berumur maksimal 30 menit", () => {
+    const pesan = { tipe: "teks", isi: "hari ini jam 10" } as const;
+    expect(pilahPesan(pesan, draf, sekarang)).toEqual({ jenis: "jawaban_draf", draftId: draf.id });
+    expect(pilahPesan(pesan, { ...draf, pertanyaan: [] }, sekarang)).toEqual({ jenis: "draf_baru" });
+    expect(pilahPesan(pesan, draf, new Date(sekarang.getTime() + 1))).toEqual({ jenis: "draf_baru" });
+  });
+
+  it("memperlakukan keterangan media dan teks mirip ID tombol sebagai bahan draf", () => {
+    expect(pilahPesan({ tipe: "foto", isi: "web" }, null, sekarang)).toEqual({ jenis: "draf_baru" });
+    expect(pilahPesan({ tipe: "teks", isi: "tolak:draf-aktif" }, null, sekarang)).toEqual({ jenis: "draf_baru" });
+    expect(pilahPesan({ tipe: "tombol", isi: "tolak:" }, null, sekarang)).toEqual({ jenis: "draf_baru" });
+  });
+});

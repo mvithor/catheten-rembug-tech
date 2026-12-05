@@ -1,0 +1,43 @@
+import type { TipePesanMasuk } from "@/lib/kontrak";
+
+export type DrafAktif = { id: string; dibuatPada: Date; pertanyaan: string[] };
+type AksiDraf = "setujui" | "ubah" | "tolak";
+
+type DataRute = {
+  aksi_draf: { aksi: AksiDraf; draftId: string };
+  hari_ini: unknown;
+  tautan_masuk: unknown;
+  jawaban_draf: { draftId: string };
+  draf_baru: unknown;
+};
+
+export type JenisRute = keyof DataRute;
+export type RutePesan<Jenis extends JenisRute = JenisRute> = {
+  [Kunci in Jenis]: { jenis: Kunci } & DataRute[Kunci];
+}[Jenis];
+
+export function pilahPesan(
+  pesan: { tipe: TipePesanMasuk; isi: string | null },
+  drafAktif: DrafAktif | null,
+  sekarang: Date,
+): RutePesan {
+  if (pesan.tipe === "tombol") {
+    const [, aksi, draftId] = /^(setujui|ubah|tolak):([^:\s]+)$/.exec(pesan.isi ?? "") ?? [];
+    if (aksi === "setujui" || aksi === "ubah" || aksi === "tolak") return { jenis: "aksi_draf", aksi, draftId };
+  }
+
+  if (pesan.tipe === "teks") {
+    const teks = pesan.isi?.trim().toLowerCase();
+    if (teks === "hari ini") return { jenis: "hari_ini" };
+    if (teks === "web" || teks === "rekap") return { jenis: "tautan_masuk" };
+    if (drafAktif && (teks === "ya" || teks === "setujui" || teks === "tolak")) {
+      return { jenis: "aksi_draf", aksi: teks === "tolak" ? "tolak" : "setujui", draftId: drafAktif.id };
+    }
+  }
+
+  const umurDraf = drafAktif && sekarang.getTime() - drafAktif.dibuatPada.getTime();
+  if (drafAktif?.pertanyaan.length && umurDraf !== null && umurDraf >= 0 && umurDraf <= 30 * 60_000) {
+    return { jenis: "jawaban_draf", draftId: drafAktif.id };
+  }
+  return { jenis: "draf_baru" };
+}
