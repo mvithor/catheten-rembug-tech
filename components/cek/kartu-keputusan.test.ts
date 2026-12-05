@@ -33,6 +33,17 @@ describe("isianItem untuk revisi", () => {
     expect(isianItem(ubah([lama(10), lama(4)], null, 5), menu))
       .toEqual([{ id: 0, menuItemId: idAyam, jumlah: "19" }]);
   });
+
+  it("2 menu nonaktif milik sasaran tetap dipilih, menu nonaktif lain tidak dapat dipilih", () => {
+    const katalog = [{ ...menu[0], aktif: false }, {
+      ...menu[0], id: "621c7311-e3f9-412f-adec-fad03f844edb", nama: "Snack box", aktif: false,
+    }];
+    expect(isianItem(ubah([lama(10)], "Paket ayam bakar", 5), katalog))
+      .toEqual([{ id: 0, menuItemId: idAyam, jumlah: "15" }]);
+    const tidakDikenal = ubah([lama(10)], null, 5);
+    tidakDikenal.data.item[0].teks = "Snack box";
+    expect(isianItem(tidakDikenal, katalog)[0].menuItemId).toBe("");
+  });
 });
 
 describe("isianItem untuk menu di luar daftar", () => {

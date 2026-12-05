@@ -57,6 +57,17 @@ describe("pemeriksaan perubahan data usaha", () => {
     await expect(periksa(teks, { aksi: "harga", nama: "Paket A", nilai, bukti })).resolves.toMatchObject({ pesan: expect.stringContaining("harga") });
   });
 
+  it.each(["box", "boks", "kotak", "porsi", "dus", "pcs", "bungkus", "pax"])(
+    "menolak nilai harga bila diikuti satuan jumlah %s di pesan, walau kutipan AI dipotong",
+    async (satuan) => {
+      const teks = `Paket A naik jadi 37rb ${satuan}`;
+      await expect(periksa(teks, { aksi: "harga", nama: "Paket A", nilai: 37000, bukti: "37rb" }))
+        .resolves.toMatchObject({ pesan: expect.stringContaining("Tulis harga baru") });
+      await expect(periksa(teks, { aksi: "harga", nama: "Paket A", nilai: 37000, bukti: `37rb ${satuan}` }))
+        .resolves.toMatchObject({ pesan: expect.stringContaining("Tulis harga baru") });
+    },
+  );
+
   it("menolak isian ekstra, campuran data pelanggan pada intent menu, dan snapshot dari AI", () => {
     const data = { ...ekstraksi(), intent: "ubah_menu", perubahan_usaha: { aksi: "nonaktif", nama: "Paket A", bukti: "tidak dijual lagi" } };
     expect(EkstraksiV1Schema.safeParse(data).success).toBe(true);

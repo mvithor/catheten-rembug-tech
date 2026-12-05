@@ -32,6 +32,6 @@ it.each([
     expect(html).toContain(">Tolak<");
     expect(html).toContain("Setujui</button>");
     expect(html).not.toContain("Jadwal kirim");
-    if (jenis === "ubah_menu") expect(html).toContain("Berlaku untuk pesanan baru.");
+    if (jenis === "ubah_menu") expect(html).toContain("Periksa kartu terbaru untuk menyetujui pesanan yang masih menunggu.");
   },
 );

@@ -4,8 +4,9 @@ import {
 } from "@/lib/kontrak";
 import type { kueriAkun } from "@/lib/db";
 import { pilihNama } from "@/lib/layanan/tanya/nama";
-import { hargaPesanSah } from "./angka";
-import { samakan } from "./perubahan";
+import { bacaAngkaPesan, hargaPesanSah } from "./angka";
+import { kunciCariMenu, samakan } from "./perubahan";
+import { bedaSapaan, namaDalamBukti, tanpaSapaan } from "./sasaran";
 
 type Kueri = ReturnType<typeof kueriAkun>;
 type Hasil = { perubahan: PerubahanDataUsaha } | { pesan: string };
@@ -14,17 +15,14 @@ const gagal = (pesan: string): Hasil => ({ pesan });
 const tanpaPerubahan = () => gagal("Nilainya masih sama. Tidak ada perubahan.");
 const hargaTidakSah = () => gagal("Tulis harga baru minimal Rp1.000, misalnya Rp37.000 atau 37rb.");
 const isyaratNonaktif = /\b(?:tidak dijual(?: lagi)?|tidak bisa dipesan|(?:nggak|gak|tak|ora) dijual|berhenti (?:jual|menjual)|stop jual|(?:di)?nonaktif(?:kan)?)\b/i;
-const sapaan = /^(?:bu|ibu|pak|bapak|mas|mbak|mba|kak|bunda|om|tante)\s+/;
-
-function lepasSapaan(nama: string) {
-  return nama.replace(sapaan, "");
-}
+const sapaanDalamPesan = /\b(?:bu|ibu|pak|bapak|mas|mbak|mba|kak|bunda|om|tante)\s+\p{L}+/iu;
+const angkaBersatuanJumlah = /\d(?:\s*(?:rb|ribu|ewu|jt|juta|k|rupiah))?\s*(?:box|boks|kotak|porsi|dus|pcs|bungkus|pax)\b/i;
 
 // Boleh menghilangkan sapaan bila nama utuhnya sama. Jangan cocokkan potongan nama.
-function namaPelangganSama(a: string, b: string) {
-  const satu = samakan(a);
-  const dua = samakan(b);
-  return satu === dua || satu === lepasSapaan(dua) || dua === lepasSapaan(satu);
+function namaPelangganSama(nama: string, sebutan: string, utama: string) {
+  const inti = tanpaSapaan(nama);
+  return Boolean(inti && inti === tanpaSapaan(sebutan)
+    && !bedaSapaan(nama, sebutan, utama) && !bedaSapaan(nama, utama));
 }
 
 function cariKutipan(teks: string, kutipan: string) {
@@ -42,6 +40,9 @@ function hargaSah(teks: string, bukti: string, harga: number | null) {
   const sesudah = rapi.slice(kutipan.index + kutipan[0].length);
   if (/(?:[-−]\s*|\d[.,])$/.test(sebelum) || /^[.,]\d/.test(sesudah)) return false;
   if (/[-−]\s*(?:rp\.?\s*)?\d/i.test(bukti)) return false;
+  // Periksa angka di dalam bukti atau satuan yang langsung menempel sesudahnya.
+  const satuan = angkaBersatuanJumlah.exec(kutipan[0] + sesudah);
+  if (satuan && satuan.index < kutipan[0].length) return false;
   return hargaPesanSah({ harga_satuan: harga, bukti_harga: bukti });
 }
 
@@ -53,10 +54,11 @@ async function periksaPelanggan(
   const semua = (await kueri.pelanggan.findAll({ ...opsi, attributes: ["id", "nama", "namaLain"] }))
     .map((baris) => baris.get({ plain: true }));
   const semuaNama = (p: (typeof semua)[number]) => [p.nama, ...p.namaLain];
-  const cocok = (p: (typeof semua)[number]) => semuaNama(p).some((sebutan) => namaPelangganSama(nama, sebutan));
+  const cocok = (p: (typeof semua)[number]) => semuaNama(p).some((sebutan) => namaPelangganSama(nama, sebutan, p.nama));
   const pilihan = semua.filter(cocok);
   if (!pilihan.length) {
-    const { mirip } = pilihNama(nama, semua, semuaNama);
+    const senama = semua.filter((p) => semuaNama(p).some((sebutan) => tanpaSapaan(nama) === tanpaSapaan(sebutan)));
+    const mirip = senama.length ? senama : pilihNama(nama, semua, semuaNama).mirip;
     const pesan = `Tidak ada pelanggan bernama ${nama}.`;
     return gagal(mirip.length === 1 ? `${pesan} Maksudnya ${mirip[0].nama}?` : pesan);
   }
@@ -71,7 +73,7 @@ async function periksaPelanggan(
   if (aksi === "nama_lain") {
     const lama = pelanggan.namaLain;
     if ([namaPelanggan, ...lama].some((sebutan) => samakan(sebutan) === samakan(baru))) return tanpaPerubahan();
-    if (semua.some((p) => p.id !== id && [p.nama, ...p.namaLain].some((sebutan) => namaPelangganSama(baru, sebutan)))) {
+    if (semua.some((p) => p.id !== id && semuaNama(p).some((sebutan) => namaPelangganSama(baru, sebutan, p.nama)))) {
       return gagal("Nama lain itu sudah dipakai pelanggan lain. Kirim nama lain yang berbeda.");
     }
     return { perubahan: { aksi: "nama_lain", id, nama: namaPelanggan, lama, baru: [...lama, baru] } };
@@ -92,16 +94,19 @@ async function periksaMenu(kueri: Kueri, nama: string, teks: string, isian: Isia
   }
 
   // Termasuk menu nonaktif: jangan menebak saat nama atau alias dipakai beberapa menu.
-  const cocok = (m: { nama: string; alias: string[] }) => [m.nama, ...m.alias].some((sebutan) => samakan(sebutan) === samakan(nama));
+  const kunci = kunciCariMenu(nama);
+  if (!kunci) return gagal("Tulis nama menu yang dimaksud.");
+  const cocok = (m: { nama: string; alias: string[] }) =>
+    [m.nama, ...m.alias].some((sebutan) => kunciCariMenu(sebutan) === kunci);
   const pilihan = (await kueri.menu.findAll({ ...opsi, attributes: ["id", "nama", "alias"] }))
     .map((baris) => baris.get({ plain: true })).filter(cocok);
   if (aksi === "tambah") {
     if (isian.harga === null || !hargaSah(teks, isian.bukti ?? "", isian.harga)) return hargaTidakSah();
-    const tanpaNama = samakan(teks).replace(samakan(nama), "");
+    const tanpaNama = kunciCariMenu(teks).replace(kunci, "");
     if (!isian.satuan || !satuanDisebut[isian.satuan].test(tanpaNama)) {
       return gagal("Tulis satuan menu, misalnya per box, per porsi, atau per dus.");
     }
-    if (pilihan.length) return gagal(`Nama ${nama} sudah dipakai di daftar menu.`);
+    if (pilihan.length) return gagal(`Nama ${nama} sudah dipakai sebagai nama atau alias menu. Pilih nama lain.`);
     return { perubahan: { aksi, nama, lama: null, baru: { harga: isian.harga, satuan: isian.satuan } } };
   }
   if (!pilihan.length) return gagal(`Tidak ada menu bernama ${nama}.`);
@@ -127,9 +132,22 @@ export async function periksaDataUsaha(
 ): Promise<Hasil> {
   const isian = data.perubahan_usaha;
   if (!isian || jenisIsianUsaha(isian) !== data.intent) return gagal("Kirim ulang perubahan data usaha yang dimaksud.");
+  if (data.intent === "ubah_menu" && bacaAngkaPesan(teks).some(({ jenis }) => jenis === "jumlah")) {
+    const nama = data.pelanggan.nama;
+    const adaPelanggan = sapaanDalamPesan.test(teks) || /\b(?:pesan|pesen|order)\b/i.test(teks)
+      || Boolean(nama && cariKutipan(teks, nama))
+      || (await kueri.pelanggan.findAll({ ...opsi, attributes: ["nama", "namaLain"] }))
+        .some((baris) => {
+          const { nama, namaLain } = baris.get({ plain: true });
+          return [nama, ...namaLain].some((sebutan) => cariKutipan(teks, sebutan));
+        });
+    if (adaPelanggan) return gagal("Pesan ini memuat jumlah pesanan pelanggan. Kirim ulang sebagai pesanan agar bisa dicek.");
+  }
   const nama = isian.nama?.trim();
   const pelanggan = data.intent === "ubah_pelanggan";
-  if (!nama || nama.length > 255 || !cariKutipan(teks, nama)) {
+  const kutipanNama = nama && (pelanggan ? cariKutipan(teks, nama)
+    : cariKutipan(kunciCariMenu(teks), kunciCariMenu(nama)));
+  if (!nama || nama.length > 255 || !kutipanNama) {
     return gagal(pelanggan ? "Tulis nama pelanggan yang dimaksud." : "Tulis nama menu yang dimaksud.");
   }
   if (isian.aksi === "alamat" || isian.aksi === "telepon" || isian.aksi === "nama_lain") {
@@ -144,7 +162,9 @@ export async function periksaDataUsaha(
       const kolom = { alamat: "alamat baru", telepon: "nomor telepon lengkap", nama_lain: "nama lain" }[isian.aksi];
       return gagal(`Tulis ${kolom} yang akan disimpan.`);
     }
-    return periksaPelanggan(kueri, nama, isian.aksi, nilai, opsi);
+    const namaAsli = namaDalamBukti(nama, nama, teks);
+    if (!namaAsli) return gagal("Tulis satu nama pelanggan beserta sapaannya.");
+    return periksaPelanggan(kueri, namaAsli, isian.aksi, nilai, opsi);
   }
   return periksaMenu(kueri, nama, teks, isian, opsi);
 }

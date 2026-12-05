@@ -1,7 +1,7 @@
 // Teks bot (Spek 04). Kalimat yang dikunci spek tidak diubah.
 import { formatJam, formatTanggal, formatUang } from "@/lib/format";
 import { jenisDrafUsaha, type Draf, type EkstraksiV1, type JenisDraf, type JenisDrafUsaha, type PesananRingkas } from "@/lib/kontrak";
-import { totalItemDraf, type ItemPesanan, type MenuAktif } from "@/lib/periksa/perubahan";
+import { cariMenu, TEKS_MENU_DRAF_DIPERBARUI, totalItemDraf, type ItemPesanan, type MenuAktif } from "@/lib/periksa/perubahan";
 import { saranJam, type HasilPeriksa } from "@/lib/periksa/periksa";
 import { ringkasSasaran, teksSaranSasaran, type PesananAktif } from "@/lib/periksa/sasaran";
 import { pesanAngkaBelumDipakai, tanyaSebelumSetujui } from "@/lib/periksa/batas";
@@ -134,7 +134,7 @@ export function teksKartu(masukan: {
     .map((p) => p.kolom));
   const alamatGagal = gagalBatas.has("kirim.alamat");
   const menuGagal = (i: number) => gagalBatas.has(`item.${i}.menu`);
-  const data: EkstraksiV1 = {
+  const data: Draf["data"] = {
     ...masukan.data,
     kirim: alamatGagal ? { ...masukan.data.kirim, alamat: null, bukti: null } : masukan.data.kirim,
     item: masukan.data.item.flatMap((satu, i) => {
@@ -161,6 +161,7 @@ export function teksKartu(masukan: {
   const baris: Baris[] = [
     ...(ganda ? [polos(ganda.pesan)] : []),
     polos(judul),
+    ...(data.menuDiperbarui ? [polos(TEKS_MENU_DRAF_DIPERBARUI)] : []),
     ...(angkaTertinggal ? [polos(angkaTertinggal)] : []),
     ...peringatan.map(({ pesan }) => polos(pesan)),
     ...(ringkasan?.catatanBayar ? [polos(ringkasan.catatanBayar)] : []),
@@ -169,12 +170,11 @@ export function teksKartu(masukan: {
     baris.push(jenis === "pesanan_baru" && !namaGagal ? dengan(namaTampil, data.pelanggan.bukti) : polos(namaTampil));
   }
   const itemPesan = barisItemBukti(
-    data.item.map(
-      (i) =>
-        `${i.menu ?? i.teks ?? "menu ?"} x ${
-          i.jumlah ?? (i.selisih ? `${i.selisih > 0 ? "+" : ""}${i.selisih}` : "?")
-        }${i.harga_satuan != null ? ` @ ${formatUang(i.harga_satuan)}` : ""}`,
-    ),
+    data.item.map((i) => {
+      const harga = i.harga_satuan ?? (data.menuDiperbarui ? cariMenu(i.menu, menu ?? [])?.harga : null);
+      const jumlah = i.jumlah ?? (i.selisih ? `${i.selisih > 0 ? "+" : ""}${i.selisih}` : "?");
+      return `${i.menu ?? i.teks ?? "menu ?"} x ${jumlah}${harga != null ? ` @ ${formatUang(harga)}` : ""}`;
+    }),
     data.item.map((i) => i.bukti),
   );
   // Kutipan kirim hanya di baris Kirim/Ambil sendiri, tidak diulang di Alamat.
@@ -186,7 +186,7 @@ export function teksKartu(masukan: {
   if (jenis === "pesanan_baru") {
     baris.push(...itemPesan, dengan(barisKirim(kirim.tanggal, kirim.jam, kirim.cara, kirim.bagian_hari), kirim.bukti));
     alamat();
-    const total = data.item.some((i) => i.harga_satuan != null) ? totalItemDraf(data.item, menu ?? []) : null;
+    const total = data.menuDiperbarui || data.item.some((i) => i.harga_satuan != null) ? totalItemDraf(data.item, menu ?? []) : null;
     if (total !== null) baris.push(polos(`Total: ${formatUang(total)}`));
     baris.push(barisBayar());
   } else if (ringkasan) {

@@ -4,7 +4,7 @@ import { Sequelize } from "sequelize";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { siapkanModel } from "@/db/models";
 import { opsiKoneksi } from "@/lib/db/koneksi";
-import type { TanyaPesanan } from "@/lib/kontrak";
+import type { DataDraf, TanyaPesanan } from "@/lib/kontrak";
 import { teksJawab, TEKS_TAGIHAN_BERIKUT, TEKS_TANYA_KOSONG } from "@/lib/wa/teks-jawab";
 import { daftarDraf } from "../draf";
 import { ambilHariIni } from "../hari-ini";
@@ -60,7 +60,10 @@ const RIWAYAT = [
   { orderId: uuid(2, 1), keterangan: "Pesanan diubah. Alasan: tambah 5", createdAt: new Date("2026-12-05T02:00:00Z") },
   { orderId: uuid(2, 4), keterangan: "Pesanan dibuat dari draf.", createdAt: new Date("2026-11-18T03:30:00Z") },
 ];
-const DRAF = [{
+const DRAF: {
+  id: string; jenis: string; nama: string; menu: string; jumlah: number; tanggal: string | null;
+  perubahanUsaha?: DataDraf["perubahanUsaha"];
+}[] = [{
   id: uuid(3, 1), jenis: "pesanan_baru", nama: "Mbak Ayu", menu: "Snack Box", jumlah: 25, tanggal: "2026-12-08",
 }];
 
@@ -114,7 +117,7 @@ function dbUji(isi: Isi = {}) {
           versi: "1", transkrip: null, intent: d.jenis, menjawab_draf: false, pelanggan: { nama: d.nama, bukti: null },
           item: [{ menu: d.menu, teks: null, jumlah: d.jumlah, selisih: null, bukti: null }],
           kirim: { tanggal: d.tanggal, frasa_tanggal: null, jam: null, bagian_hari: null, cara: null, alamat: null, bukti: null },
-          bayar: { status: null, nominal: null, bukti: null }, ragu: [], pertanyaan: [],
+          bayar: { status: null, nominal: null, bukti: null }, ragu: [], pertanyaan: [], perubahanUsaha: d.perubahanUsaha,
         },
       }, { include: [{ association: model.Draft.associations.pesan }] }));
     }
@@ -454,6 +457,24 @@ describe("B9 belum dicek", () => {
   it("tidak ada yang menunggu", async () => {
     expect((await jawab({ jenis: "belum_dicek" }, { draf: [] })).baris[0]).toBe("Tidak ada yang perlu dicek.");
   });
+
+  it("6 menyaring perubahan pelanggan/menu lewat nama, tanpa mengelompokkannya sebagai tanggal kosong", async () => {
+    const dataPelanggan: typeof DRAF[number] = {
+      ...DRAF[0], id: uuid(3, 2), jenis: "ubah_pelanggan", nama: "", tanggal: null,
+      perubahanUsaha: { aksi: "alamat", id: PELANGGAN[0].id, nama: "Bu Rina", lama: null, baru: "Jl. Kenanga 5" },
+    };
+    const dataMenu: typeof DRAF[number] = {
+      ...DRAF[0], id: uuid(3, 3), jenis: "ubah_menu", nama: "", tanggal: null,
+      perubahanUsaha: { aksi: "harga", id: MENU[0].id, nama: "Paket A", lama: 35000, baru: 37000, satuan: "box" },
+    };
+    const isi = { draf: [...DRAF, dataPelanggan, dataMenu] };
+    expect((await jawab({ jenis: "belum_dicek", nama: "Bu Rina" }, isi)).baris)
+      .toContain("- Perubahan pelanggan: Bu Rina");
+    expect((await jawab({ jenis: "belum_dicek", nama: "Paket A" }, isi)).baris)
+      .toContain("- Perubahan menu: Paket A");
+    expect((await jawab({ jenis: "belum_dicek", ...hari("2026-12-08") }, isi)).jawaban)
+      .toMatchObject({ tanpaTanggal: 0, draf: [{ id: DRAF[0].id }] });
+  });
 });
 
 describe("B10 riwayat", () => {
@@ -711,7 +732,7 @@ describe("temuan 5: rentang satu ujung dan tanggal pada riwayat serta draf", () 
   });
 
   it("belum dicek disaring menurut tanggal kirim", async () => {
-    const draf = [DRAF[0], { ...DRAF[0], id: uuid(3, 2), nama: "Mas Tio", tanggal: null as unknown as string }];
+    const draf = [DRAF[0], { ...DRAF[0], id: uuid(3, 2), nama: "Mas Tio", tanggal: null }];
     const cocok = await jawab({ jenis: "belum_dicek", ...hari("2026-12-08") }, { draf });
     expect(cocok.baris).toEqual([
       "1 perlu dicek untuk kirim Selasa, 8 Des:", "- Pesanan baru: Mbak Ayu; Snack Box 25; Selasa, 8 Des",

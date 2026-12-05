@@ -9,7 +9,9 @@ export function ringkasPerubahanUsaha(perubahan: PerubahanDataUsaha) {
   const { aksi, nama, lama, baru } = perubahan;
   const menu = jenisIsianUsaha({ aksi }) === "ubah_menu";
   const judul = `${menu ? "Menu" : "Pelanggan"} ${satuBaris(nama)}`;
-  const catatan = menu ? "Berlaku untuk pesanan baru." : null;
+  const catatan = aksi === "harga" ? "Periksa kartu terbaru untuk menyetujui pesanan yang masih menunggu."
+    : aksi === "nonaktif" ? "Draf menunggu dan pesanan aktif masih bisa memakai menu ini."
+    : menu ? "Berlaku untuk pesanan baru." : null;
   const isi = (label: string, lama: string, baru: string) => ({ judul, label, lama, baru, catatan });
   switch (aksi) {
     case "alamat": return isi("Alamat", nilaiTeks(lama), nilaiTeks(baru));

@@ -5,7 +5,10 @@ import { balasGalat, layaniWeb } from "@/lib/layanan/sesi";
 import { putuskanDraf } from "@/lib/proses/setujui";
 import { balasPutusanDraf } from "../../putusan";
 
-const KonfirmasiSchema = z.strictObject({ angkaDiperiksa: z.string().min(1).optional() });
+const KonfirmasiSchema = z.strictObject({
+  angkaDiperiksa: z.string().min(1).optional(),
+  versiMenu: z.string().min(1).optional(),
+});
 
 export function POST(permintaan: NextRequest, konteks: { params: Promise<{ id: string }> }) {
   return layaniWeb(permintaan, async (accountId) => {

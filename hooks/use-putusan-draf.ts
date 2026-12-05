@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { ApiWebError } from "@/lib/ui/api";
-import { HARIAN_MEMAKAI_CONTOH, setujuiDraf, tolakDraf, urungkanPersetujuan } from "@/lib/ui/data/harian";
+import { HARIAN_MEMAKAI_CONTOH, kabariPerubahan, setujuiDraf, tolakDraf, urungkanPersetujuan } from "@/lib/ui/data/harian";
 
 export type PutusanDraf = "disetujui" | "ditolak";
 
@@ -27,7 +27,7 @@ export function usePutusanDraf(
     };
   }, [notifikasi]);
 
-  async function putuskan(alasan?: string, angkaDiperiksa?: string) {
+  async function putuskan(alasan?: string, angkaDiperiksa?: string, versiMenu?: string) {
     if (terkunci.current || !aktif.current) return;
     terkunci.current = true;
     setSibuk(true);
@@ -36,7 +36,7 @@ export function usePutusanDraf(
     const status = alasan ? "ditolak" : "disetujui";
     try {
       if (alasan) await tolakDraf(id, { alasan });
-      else await setujuiDraf(id, angkaDiperiksa);
+      else await setujuiDraf(id, angkaDiperiksa, versiMenu);
       const bisaUrungkan = !alasan && subjek === "Pesanan" && HARIAN_MEMAKAI_CONTOH;
       toast.success([subjek, nama, status].filter(Boolean).join(" "), {
         duration: 5_000,
@@ -59,12 +59,15 @@ export function usePutusanDraf(
       terkunci.current = false;
       setSibuk(false);
       const kartuUsahaSudahBerubah = subjek !== "Pesanan" && sebab instanceof ApiWebError && sebab.status === 409;
+      const kartuDiperbarui = sebab instanceof ApiWebError && sebab.galat === "kartu_diperbarui";
+      if (kartuDiperbarui) kabariPerubahan();
       toast.error(subjek + (alasan ? " belum bisa ditolak" : " belum bisa disetujui"), {
         id: notifikasi,
         description: sebab instanceof ApiWebError ? sebab.message : "Periksa sambungan lalu coba lagi.",
         duration: Infinity,
         closeButton: true,
-        action: kartuUsahaSudahBerubah ? undefined : { label: "Coba lagi", onClick: () => { void putuskan(alasan, angkaDiperiksa); } },
+        action: kartuUsahaSudahBerubah || kartuDiperbarui ? undefined
+          : { label: "Coba lagi", onClick: () => { void putuskan(alasan, angkaDiperiksa, versiMenu); } },
       });
     }
   }

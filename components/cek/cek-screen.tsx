@@ -34,7 +34,7 @@ const deskripsiSetujui = {
   batal: "Pesanan terkait akan dibatalkan.",
   info_bayar: "Pembayaran akan dicatat pada pesanan terkait.",
   ubah_pelanggan: "Nilai baru akan disimpan di data pelanggan.",
-  ubah_menu: "Berlaku untuk pesanan baru.",
+  ubah_menu: "Perubahan akan disimpan di Menu dan harga.",
 };
 const hasilSetujui = {
   pesanan_baru: keputusanSelesai.disetujui,

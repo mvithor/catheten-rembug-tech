@@ -66,6 +66,7 @@ export const EkstraksiV1Schema = z.strictObject({
 
 export const DataDrafSchema = EkstraksiV1Schema.safeExtend({
   perubahanUsaha: PerubahanDataUsahaSchema.optional(),
+  menuDiperbarui: z.uuid().optional(),
 });
 
 export type Intent = z.infer<typeof IntentSchema>;

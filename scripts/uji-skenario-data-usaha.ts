@@ -38,8 +38,8 @@ const skenario: Skenario[] = [
     kartu: /^Pelanggan Bu Rina\nAlamat: Jl\. Mawar 5 → Jl\. Kenanga 5$/,
   },
   {
-    teks: "nomor Bu Rina 0812 0000 1111", aksi: "telepon",
-    kartu: /^Pelanggan Bu Rina\nNomor telepon: Belum diisi → \(?0812\)?[ .-]*0000[ .-]*1111$/,
+    teks: "nomor Bu Rina 0800 0000 0000", aksi: "telepon",
+    kartu: /^Pelanggan Bu Rina\nNomor telepon: Belum diisi → \(?0800\)?[ .-]*0000[ .-]*0000$/,
   },
   {
     teks: "Rina juga dipanggil Bu Rin", aksi: "nama_lain",
@@ -47,7 +47,7 @@ const skenario: Skenario[] = [
   },
   {
     teks: "Paket A naik jadi 37rb", aksi: "harga",
-    kartu: /^Menu Paket A\nHarga: Rp35\.000 per box → Rp37\.000 per box\nBerlaku untuk pesanan baru\.$/,
+    kartu: /^Menu Paket A\nHarga: Rp35\.000 per box → Rp37\.000 per box\nPeriksa kartu terbaru untuk menyetujui pesanan yang masih menunggu\.$/,
   },
   {
     teks: "tambah menu Nasi Kuning 30rb per box", aksi: "tambah",
@@ -55,7 +55,7 @@ const skenario: Skenario[] = [
   },
   {
     teks: "Snack Box tidak dijual lagi", aksi: "nonaktif",
-    kartu: /^Menu Snack Box\nStatus menu: Bisa dipesan → Tidak bisa dipesan\nBerlaku untuk pesanan baru\.$/,
+    kartu: /^Menu Snack Box\nStatus menu: Bisa dipesan → Tidak bisa dipesan\nDraf menunggu dan pesanan aktif masih bisa memakai menu ini\.$/,
   },
   {
     teks: "alamat Pak Zulkifli Jl. X", aksi: "alamat",

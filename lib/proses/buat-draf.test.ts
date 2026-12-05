@@ -10,6 +10,7 @@ import { penanganWhatsApp } from "./penangan-whatsapp";
 
 const { kueri, ekstrak, transaksi, transaction, kirimKartu, kirimTeks, unduhMedia } = vi.hoisted(() => ({
   kueri: {
+    akun: { findOne: vi.fn() },
     menu: { findAll: vi.fn() },
     pelanggan: { findAll: vi.fn() },
     pesanan: { findAll: vi.fn(), findOne: vi.fn() },
@@ -18,7 +19,7 @@ const { kueri, ekstrak, transaksi, transaction, kirimKartu, kirimTeks, unduhMedi
     pesanMasuk: { update: vi.fn(), findAll: vi.fn() },
     panggilanAi: { create: vi.fn() },
   },
-  ekstrak: vi.fn(), transaksi: vi.fn(), transaction: { LOCK: { UPDATE: "UPDATE" } },
+  ekstrak: vi.fn(), transaksi: vi.fn(), transaction: { LOCK: { UPDATE: "UPDATE", NO_KEY_UPDATE: "NO KEY UPDATE" } },
   kirimKartu: vi.fn(), kirimTeks: vi.fn(), unduhMedia: vi.fn(),
 }));
 const { cariJawaban, buatTautanMasuk } = vi.hoisted(() => ({ cariJawaban: vi.fn(), buatTautanMasuk: vi.fn() }));

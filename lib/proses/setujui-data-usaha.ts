@@ -1,15 +1,44 @@
 import { isDeepStrictEqual } from "node:util";
-import type { Attributes, Transaction } from "sequelize";
+import { randomUUID } from "node:crypto";
+import { cast, col, fn, Op, type Attributes, type Transaction } from "sequelize";
 import type { Draft } from "@/db/models";
 import { PerubahanDataUsahaSchema } from "@/lib/kontrak";
 import type { kueriAkun } from "@/lib/db";
-import { ambilPesanDraf, teksPesanDraf } from "@/lib/layanan/konteks-draf";
+import { ambilMenuDraf, ambilPesanDraf, teksPesanDraf } from "@/lib/layanan/konteks-draf";
 import { tambahMenu, ubahMenu } from "@/lib/layanan/menu";
 import { ubahPelanggan } from "@/lib/layanan/pelanggan";
 import { GalatLayanan } from "@/lib/layanan/pembayaran";
 import { periksaDataUsaha } from "@/lib/periksa/data-usaha";
+import { cariMenu } from "@/lib/periksa/perubahan";
 
 export class GalatPersetujuanUsaha extends Error {}
+
+async function perbaruiKartuBermenu(kueri: ReturnType<typeof kueriAkun>, menuId: string, transaction: Transaction) {
+  const menunggu = { status: "menunggu" as const, jenis: { [Op.in]: ["pesanan_baru", "ubah"] as const } };
+  const draf = (await kueri.draf.findAll({
+    where: menunggu, attributes: ["id", "data", "orderId", "updatedAt"], transaction,
+  })).map((baris) => baris.get({ plain: true }));
+  if (!draf.length) return;
+  const orderIds = [...new Set(draf.flatMap(({ orderId }) => orderId ? [orderId] : []))];
+  const [menu, itemLama] = await Promise.all([
+    ambilMenuDraf(kueri, transaction),
+    orderIds.length ? kueri.itemPesanan.findAll({
+      where: { orderId: { [Op.in]: orderIds }, menuItemId: menuId }, attributes: ["orderId"], transaction,
+    }) : [],
+  ]);
+  const pesananBermenu = new Set(itemLama.map((baris) => baris.getDataValue("orderId")));
+  const terkait = draf.filter(({ data, orderId }) => (orderId && pesananBermenu.has(orderId))
+    || data.item.some((satu) => (cariMenu(satu.menu, menu) ?? cariMenu(satu.teks, menu))?.id === menuId));
+  if (!terkait.length) return;
+
+  // Satu tulis untuk semua draf. Tanda milik program tetap ada walau kartu WhatsApp dikirim ulang.
+  const penanda = fn("to_jsonb", cast(randomUUID(), "text"));
+  const data = fn("jsonb_set", col("data"), "{menuDiperbarui}", penanda) as unknown as Attributes<Draft>["data"];
+  const versi = terkait.reduce((waktu, satu) => Math.max(waktu, satu.updatedAt.getTime() + 1), Date.now());
+  await kueri.draf.update({ data, kartuWaId: null, updatedAt: new Date(versi) }, {
+    where: { ...menunggu, id: { [Op.in]: terkait.map(({ id }) => id) } }, transaction, silent: true,
+  });
+}
 
 export async function setujuiDataUsaha(
   accountId: string, kueri: ReturnType<typeof kueriAkun>, draf: Attributes<Draft>,
@@ -19,10 +48,7 @@ export async function setujuiDataUsaha(
   if (!simpanan.success || draf.data.intent !== draf.jenis) return "Perubahan data tidak tersedia. Kirim ulang pesannya.";
 
   try {
-    // Dua kartu yang menambah nama menu atau nama lain harus memeriksa ulang secara berurutan.
-    if (simpanan.data.aksi === "tambah" || simpanan.data.aksi === "nama_lain") {
-      await kueri.akun.findOne({ attributes: ["id"], transaction, lock: transaction.LOCK.NO_KEY_UPDATE });
-    }
+    // putuskanDraf mengunci akun sebelum mengunci kartu dan memeriksa menu.
     const pesan = await ambilPesanDraf(kueri, draf.id, transaction);
     const cek = await periksaDataUsaha(kueri, draf.data, teksPesanDraf(pesan), { transaction });
     if ("pesan" in cek || !isDeepStrictEqual(cek.perubahan, simpanan.data)) {
@@ -40,9 +66,11 @@ export async function setujuiDataUsaha(
         break;
       case "harga":
         await ubahMenu(accountId, ubah.id, { harga: ubah.baru }, undefined, transaction);
+        await perbaruiKartuBermenu(kueri, ubah.id, transaction);
         break;
       case "nonaktif":
         await ubahMenu(accountId, ubah.id, { aktif: ubah.baru }, undefined, transaction);
+        await perbaruiKartuBermenu(kueri, ubah.id, transaction);
         break;
       case "tambah":
         await tambahMenu(accountId, { nama: ubah.nama, ...ubah.baru, aktif: true, alias: [] }, undefined, transaction);

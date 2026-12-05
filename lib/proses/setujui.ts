@@ -11,7 +11,8 @@ import {
   type MenuAktif,
 } from "@/lib/periksa";
 import {
-  gabungItem, hargaBentrok, itemSama, lengkapiId, menuDuaHarga, sebutanMenu, tanyaMenu, teksHargaBentrok,
+  gabungItem, hargaBentrok, itemSama, lengkapiId, menuDuaHarga, menuUntukDraf, PESAN_MENU_NONAKTIF, sebutanMenu, tanyaMenu, teksHargaBentrok,
+  versiMenuDraf,
 } from "@/lib/periksa/perubahan";
 import { hargaPesanSah } from "@/lib/periksa/angka";
 import { KOLOM_ANGKA_BELUM_DIPAKAI, pesanAngkaBelumDipakai } from "@/lib/periksa/batas";
@@ -35,13 +36,14 @@ type MasukanPutusan = {
   konteksKartu?: string | null;
   dariTeks?: boolean;
   sekarang?: Date;
-} & ({ aksi: "setujui"; angkaDiperiksa?: string } | { aksi: "tolak"; alasan?: string });
+} & ({ aksi: "setujui"; angkaDiperiksa?: string; versiMenu?: string } | { aksi: "tolak"; alasan?: string });
 
 type Konteks = {
   kueri: ReturnType<typeof kueriAkun>;
   draf: Attributes<Draft> & { jenis: Exclude<JenisDraf, JenisDrafUsaha> };
   transaction: Transaction;
   sekarang: Date;
+  katalog: MenuAktif[];
 };
 
 type ItemSimpan = { menuItemId: string | null; namaMenu: string; jumlah: number; hargaSatuan: number };
@@ -78,14 +80,17 @@ type Perubahan = {
 };
 
 async function buatPesanan(konteks: Konteks): Promise<Perubahan | HasilPutusan> {
-  const { kueri, draf, transaction } = konteks;
+  const { kueri, draf, transaction, katalog } = konteks;
   const { pelanggan, kirim, bayar } = draf.data;
-  const menu = await ambilMenuDraf(kueri, transaction);
+  const menu = menuUntukDraf(katalog, draf.data);
   const rincian: ItemSimpan[] = [];
   if (!draf.data.item.length) return belumLengkap(tanyaMenu(menu));
   for (const satu of draf.data.item) {
     const cocok = cariMenu(satu.menu, menu) ?? cariMenu(satu.teks, menu);
     if (!cocok) {
+      if ((cariMenu(satu.menu, katalog) ?? cariMenu(satu.teks, katalog))?.aktif === false) {
+        return belumLengkap(`${PESAN_MENU_NONAKTIF} Pilih menu yang masih bisa dipesan.`);
+      }
       // Menu di luar daftar hanya disimpan dengan nama dan harga sah dari pesan, tidak pernah Rp0.
       const lain = itemMenuLain(satu);
       const nama = namaMenuLain(satu);
@@ -173,7 +178,7 @@ async function ubahPesanan(konteks: Konteks, pesanan: Attributes<Order>): Promis
         const { menuItemId, namaMenu, jumlah, hargaSatuan } = baris.get({ plain: true });
         return { menuItemId, namaMenu, jumlah, hargaSatuan };
       });
-      const menu: MenuAktif[] = await ambilMenuDraf(kueri, transaction);
+      const menu = menuUntukDraf(konteks.katalog, draf.data, lama);
       const idMenu = new Map(lama.map(({ namaMenu, menuItemId }) => [samakan(namaMenu), menuItemId]));
       // Baris ganda menu yang sama dihitung satu, sama dengan yang diterapkan. ID yang kosong
       // dilengkapi dulu agar baris tanpa ID tidak terpisah dari baris senamanya.
@@ -287,6 +292,8 @@ export async function putuskanDraf(masukan: MasukanPutusan): Promise<HasilPutusa
   const { sequelize } = getDb();
   const kueri = kueriAkun(accountId);
   return sequelize.transaction<HasilPutusan>(async (transaction) => {
+    // Kunci akun lebih dahulu agar persetujuan menu dan pesanan tidak melewati satu sama lain.
+    await kueri.akun.findOne({ attributes: ["id"], transaction, lock: transaction.LOCK.NO_KEY_UPDATE });
     const where = { id: draftId };
     const baris = await kueri.draf.findOne({ where, transaction, lock: transaction.LOCK.UPDATE });
     if (!baris) return { status: "tidak_ada" };
@@ -329,6 +336,14 @@ export async function putuskanDraf(masukan: MasukanPutusan): Promise<HasilPutusa
     }
 
     const lewatWhatsApp = Boolean(pesanId || masukan.dariTeks || masukan.konteksKartu);
+    if (lewatWhatsApp && draf.data.menuDiperbarui && !masukan.konteksKartu && !masukan.dariTeks) {
+      return { status: "kartu_basi" };
+    }
+    const katalog = draf.data.item.length ? await ambilMenuDraf(kueri, transaction) : [];
+    if (!lewatWhatsApp && (draf.data.menuDiperbarui || masukan.versiMenu !== undefined)
+      && masukan.versiMenu !== versiMenuDraf(draf.data, katalog)) {
+      return { status: "kartu_basi" };
+    }
     const pemeriksaan = draf.pemeriksaan ?? [];
     if (!lewatWhatsApp && masukan.angkaDiperiksa !== undefined && !pesanAngkaBelumDipakai(pemeriksaan)) {
       return belumLengkap("Kartu sudah berubah. Buka kartu terbaru dan periksa kembali angkanya.");
@@ -342,12 +357,12 @@ export async function putuskanDraf(masukan: MasukanPutusan): Promise<HasilPutusa
     const tanya = tanyaSebelumSetujui(wajibDiperiksa);
     if (tanya) {
       if (tanya.includes("Menu yang mana?")) {
-        const pilihan = tanyaMenu(await ambilMenuDraf(kueri, transaction));
+        const pilihan = tanyaMenu(menuUntukDraf(katalog.length ? katalog : await ambilMenuDraf(kueri, transaction), draf.data));
         return belumLengkap(tanya.replace("Menu yang mana?", pilihan));
       }
       return belumLengkap(tanya);
     }
-    const perubahan = await setujuiDraf({ kueri, draf: { ...draf, jenis }, sekarang, transaction });
+    const perubahan = await setujuiDraf({ kueri, draf: { ...draf, jenis }, sekarang, transaction, katalog });
     if ("status" in perubahan) return perubahan;
     await kueri.riwayatPesanan.create({
       ...perubahan, draftId, keterangan: KETERANGAN[jenis],

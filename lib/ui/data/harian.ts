@@ -58,7 +58,7 @@ export async function ambilMenuCek(signal?: AbortSignal): Promise<Menu[]> {
   const pilihan = HARIAN_MEMAKAI_CONTOH
     ? structuredClone(menu)
     : DaftarMenuSchema.parse(await apiWeb("menu", { signal })).baris;
-  return pilihan.filter(({ aktif }) => aktif);
+  return pilihan;
 }
 
 export function kekuranganDraf(draf: Draf) {
@@ -183,10 +183,10 @@ function pesananDariDraf(draf: Draf, id: string, tanggalKirim: string): PesananR
   };
 }
 
-export async function setujuiDraf(id: string, angkaDiperiksa?: string): Promise<DrafDisetujui> {
+export async function setujuiDraf(id: string, angkaDiperiksa?: string, versiMenu?: string): Promise<DrafDisetujui> {
   if (!HARIAN_MEMAKAI_CONTOH) {
     const hasil = DrafDisetujuiSchema.parse(await apiWeb(`draf/${encodeURIComponent(id)}/setujui`, {
-      metode: "POST", isi: angkaDiperiksa ? { angkaDiperiksa } : undefined,
+      metode: "POST", isi: angkaDiperiksa || versiMenu ? { angkaDiperiksa, versiMenu } : undefined,
     }));
     kabariPerubahan();
     return hasil;

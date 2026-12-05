@@ -16,13 +16,14 @@ const kelasTombol = "h-touch w-full md:h-9 md:w-auto";
 const kelasFokusDialog = "[&_button:focus]:outline-2 [&_button:focus]:outline-solid [&_button:focus]:outline-offset-2 [&_button:focus]:outline-ring";
 export const kelasFokusPutusan = "focus:outline-2 focus:outline-solid focus:outline-offset-2 focus:outline-ring";
 
-export function KonfirmasiSetujui({ pesan, deskripsi, onSetujui, open, onOpenChange, perubahanUsaha = false }: {
+export function KonfirmasiSetujui({ pesan, deskripsi, onSetujui, open, onOpenChange, perubahanUsaha = false, judul }: {
   pesan: string[];
   deskripsi: string;
   onSetujui: () => void;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   perubahanUsaha?: boolean;
+  judul?: string;
 }) {
   const kelasAksi = cn(kelasTombol, "h-auto min-h-touch min-w-0 py-2 md:h-auto md:min-h-9");
   const kelasLabel = "min-w-0 whitespace-normal wrap-anywhere";
@@ -36,7 +37,7 @@ export function KonfirmasiSetujui({ pesan, deskripsi, onSetujui, open, onOpenCha
           <TriangleAlert aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-perlu-cek" />
           <div className="min-w-0">
             <AlertDialogTitle className="text-section font-bold wrap-anywhere">
-              {perubahanUsaha ? "Setujui harga menu?" : `Setujui dengan ${pesan.length} kolom belum dicek?`}
+              {judul ?? (perubahanUsaha ? "Setujui harga menu?" : `Setujui dengan ${pesan.length} kolom belum dicek?`)}
             </AlertDialogTitle>
             <AlertDialogDescription className="mt-1 text-tinta-700 wrap-anywhere">
               {deskripsi}
