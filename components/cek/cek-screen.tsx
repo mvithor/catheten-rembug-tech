@@ -9,7 +9,7 @@ import { EmptyState, ErrorState, LoadingState, PageTitle } from "@/components/da
 import { StatusChip } from "@/components/dashboard/status-chip";
 import { Button } from "@/components/ui/button";
 import { useData } from "@/hooks/use-data";
-import { usePerubahanHarian } from "@/hooks/use-harian";
+import { INTERVAL_HARIAN_MS, usePerubahanHarian } from "@/hooks/use-harian";
 import { usePutusanDraf, type PutusanDraf } from "@/hooks/use-putusan-draf";
 import type { Draf } from "@/lib/kontrak";
 import { HARIAN_MEMAKAI_CONTOH, ambilDraf, ambilMenuCek, labelSumber } from "@/lib/ui/data/harian";
@@ -153,7 +153,7 @@ export function CekScreen() {
   const { data, galat, memuat, muatUlang } = useData(async (signal) => {
     const [antrean, menu] = await Promise.all([ambilDraf(signal), ambilMenuCek(signal)]);
     return { draf: antrean.draf, menu };
-  }, { kunci: "antrean-draf", segarkanMs: 10_000 });
+  }, { kunci: "antrean-draf", segarkanMs: INTERVAL_HARIAN_MS });
   usePerubahanHarian(muatUlang);
 
   const antrean = data?.draf.filter(({ id, status }) => status === "menunggu" && !diputus.has(id)) ?? [];

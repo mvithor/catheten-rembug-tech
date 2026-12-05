@@ -30,7 +30,7 @@ import {
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useData } from "@/hooks/use-data";
 import { Wordmark } from "./wordmark";
-import { usePerubahanHarian } from "@/hooks/use-harian";
+import { INTERVAL_HARIAN_MS, usePerubahanHarian } from "@/hooks/use-harian";
 import { ambilRingkas, HARIAN_MEMAKAI_CONTOH } from "@/lib/ui/data/harian";
 import { Toaster } from "@/components/ui/sonner";
 import { MobileNavigation } from "./mobile-navigation";
@@ -215,7 +215,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
   const isMobile = useIsMobile();
   const layarHarian = pathname === "/" || halamanAktif(pathname, perluDicek.href);
   const dataContoh = !layarHarian || HARIAN_MEMAKAI_CONTOH;
-  const { data: ringkas, muatUlang } = useData(ambilRingkas, { kunci: "ringkas", segarkanMs: 10_000 });
+  const { data: ringkas, muatUlang } = useData(ambilRingkas, { kunci: "ringkas", segarkanMs: INTERVAL_HARIAN_MS });
   usePerubahanHarian(muatUlang);
   return (
     <SidebarProvider

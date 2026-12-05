@@ -56,9 +56,10 @@ export function useData<T>(
 
       try {
         const data = await pemuatRef.current(signal);
-        if (!signal.aborted) ubah(() => ({ kunci, data, galat: undefined, memuat: false }));
+        // Permintaan yang dimulai sebelum penyegaran manual bisa membawa data lama.
+        if (!muatUlangTertunda) ubah(() => ({ kunci, data, galat: undefined, memuat: false }));
       } catch (sebab) {
-        if (!signal.aborted) {
+        if (!muatUlangTertunda) {
           const galat = sebab instanceof Error ? sebab : new Error("Data belum bisa dimuat.");
           ubah((sebelum) => ({ ...sebelum, galat, memuat: false }));
         }
