@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { cn } from "cn";
 import { EmptyState, ErrorState, LoadingState } from "@/components/dashboard/states";
 import { OwnerAvatar } from "@/components/dashboard/shell";
+import { Wordmark } from "@/components/dashboard/wordmark";
 import { Button } from "@/components/ui/button";
 import { useData } from "@/hooks/use-data";
 import { usePerubahanHarian } from "@/hooks/use-harian";
@@ -103,6 +104,7 @@ export function HariIniScreen() {
     <div className="hari-screen grid gap-7 md:gap-5">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div>
+          <Wordmark className="mb-1 w-22 md:hidden print:hidden" />
           <h1 className="hari-judul text-mobile-title font-bold md:text-title">{hari}</h1>
           <p className="text-caption text-muted-foreground md:hidden">Dapur Bu Sari · Data contoh</p>
           {data && (

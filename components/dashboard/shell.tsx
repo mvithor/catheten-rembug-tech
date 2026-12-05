@@ -29,6 +29,7 @@ import {
 } from "@/components/ui/sidebar";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useData } from "@/hooks/use-data";
+import { Wordmark } from "./wordmark";
 import { usePerubahanHarian } from "@/hooks/use-harian";
 import { ambilRingkas } from "@/lib/ui/data/harian";
 import { Toaster } from "@/components/ui/sonner";
@@ -63,8 +64,8 @@ function DesktopMenu({ pathname, menunggu }: { pathname: string; menunggu?: numb
     <Sidebar variant="inset" className="py-5 [&_[data-slot=sidebar-inner]]:gap-2">
       <SidebarHeader className="gap-4 px-3">
         <div className="px-2">
-          <p className="text-base font-bold text-foreground">CATHETEN</p>
-          <p className="text-caption text-muted-foreground">{demo.usaha}</p>
+          <Wordmark className="w-36" />
+          <p className="mt-1 text-caption text-muted-foreground">{demo.usaha}</p>
         </div>
         <Button
           asChild
@@ -157,6 +158,7 @@ function DashboardHeader({ pathname, menunggu }: { pathname: string; menunggu?: 
   return (
     <header>
       <div className="hidden min-h-13 flex-wrap items-center gap-3 border-b px-6 py-2 md:flex">
+        <Wordmark className="order-last ml-auto w-26" />
         <Breadcrumb aria-label="Jejak halaman">
           <BreadcrumbList>
             {induk && induk !== hariIni && (
@@ -192,6 +194,7 @@ function DashboardHeader({ pathname, menunggu }: { pathname: string; menunggu?: 
           </Button>
         )}
         <div className="min-w-0 flex-1">
+          <Wordmark className="mb-1 w-22" />
           <p aria-hidden="true" className={induk && !diCek ? "text-detail-title font-bold" : "text-mobile-title font-bold"}>{diCek ? perluDicek.label : judul}</p>
           <p className="text-caption text-muted-foreground">{diCek && menunggu !== undefined ? menunggu + " pesanan" : demo.usaha} · Data contoh</p>
         </div>

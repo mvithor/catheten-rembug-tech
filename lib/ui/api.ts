@@ -32,11 +32,18 @@ export async function masukDemo(kode: string): Promise<void> {
   } catch {
     throw new Error("Server belum bisa dihubungi. Coba lagi.");
   }
-  if (respons.ok) return;
+  if (respons.status === 401) throw new ApiWebError("Kode tidak cocok.", 401, "kode_salah");
+
   if (respons.status === 404 || respons.status === 405) {
-    throw new Error("Layanan masuk demo belum tersedia. Buka dasbor contoh untuk melanjutkan.");
+    throw new Error("Layanan masuk demo belum tersedia. Coba lagi nanti.");
   }
-  const hasil = GalatApiSchema.safeParse(await respons.json().catch(() => null));
+  const muatan: unknown = await respons.json().catch(() => null);
+  if (respons.ok) {
+    if (muatan && typeof muatan === "object" && "ok" in muatan && muatan.ok === true) return;
+    throw new ApiWebError("Balasan masuk demo tidak bisa dibaca.", respons.status);
+  }
+
+  const hasil = GalatApiSchema.safeParse(muatan);
   throw new ApiWebError(
     hasil.success ? hasil.data.pesan : "Masuk belum berhasil. Periksa kode dan coba lagi.",
     respons.status,

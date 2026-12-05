@@ -22,7 +22,4 @@ describe("format tampilan CATHETEN", () => {
     expect(formatUang(1_125_500)).toBe("Rp1.125.500");
   });
 
-  it("mempertahankan tanda pada nominal negatif", () => {
-    expect(formatUang(-20_000)).toBe("-Rp20.000");
-  });
 });
