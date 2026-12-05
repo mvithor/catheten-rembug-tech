@@ -146,6 +146,12 @@
   background-size: 22px 22px;
 }
 
+/* MOTION 1: panel samping berpindah lebar tanpa animasi. */
+[data-slot="sidebar-gap"],
+[data-slot="sidebar-container"] {
+  transition: none;
+}
+
 [data-slot="sidebar-menu-button"] {
   transition: background-color 150ms, color 150ms;
 }

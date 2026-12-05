@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
-import type { ReactNode } from "react";
+import { useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -26,6 +26,7 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarProvider,
+  useSidebar,
 } from "@/components/ui/sidebar";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useData } from "@/hooks/use-data";
@@ -33,6 +34,11 @@ import { Wordmark } from "./wordmark";
 import { INTERVAL_HARIAN_MS, usePerubahanHarian } from "@/hooks/use-harian";
 import { ambilRingkas, HARIAN_MEMAKAI_CONTOH } from "@/lib/ui/data/harian";
 import { Toaster } from "@/components/ui/sonner";
+import { PengaturanSchema } from "@/lib/kontrak";
+import { apiWeb } from "@/lib/ui/api";
+import { LAYAR_PANEL_CIUT, panelTerbuka } from "./panel";
+import { Rel } from "./rel";
+import { TombolPanel } from "./tombol-panel";
 import { MobileNavigation } from "./mobile-navigation";
 import { TombolKeluar } from "./tombol-keluar";
 import {
@@ -59,11 +65,39 @@ export function OwnerAvatar() {
   );
 }
 
-function DesktopMenu({ pathname, menunggu, dataContoh }: { pathname: string; menunggu?: number; dataContoh: boolean }) {
+async function ambilPengaturanRangka(signal: AbortSignal) {
+  return PengaturanSchema.parse(await apiWeb("pengaturan", { signal }));
+}
+
+function pantauLayar(ubah: () => void) {
+  const layar = window.matchMedia(LAYAR_PANEL_CIUT);
+  layar.addEventListener("change", ubah);
+  return () => layar.removeEventListener("change", ubah);
+}
+
+function DesktopMenu({ pathname, menunggu, dataContoh, whatsapp }: {
+  pathname: string;
+  menunggu?: number;
+  dataContoh: boolean;
+  whatsapp?: boolean;
+}) {
+  const { state } = useSidebar();
   const addActive = halamanAktif(pathname, tambah.href);
   const settingsActive = halamanAktif(pathname, pengaturan.href);
   return (
-    <Sidebar variant="inset" className="py-5 [&_[data-slot=sidebar-inner]]:gap-2">
+    <Sidebar
+      variant="inset"
+      collapsible="icon"
+      className="py-5 group-data-[collapsible=icon]:w-22 group-data-[collapsible=icon]:px-0 [&_[data-slot=sidebar-inner]]:gap-2"
+    >
+      {state === "collapsed" ? (
+        <Rel
+          pathname={pathname}
+          menunggu={menunggu}
+          whatsapp={whatsapp}
+          akun={dataContoh && <OwnerAvatar />}
+        />
+      ) : (<>
       <SidebarHeader className="gap-4 px-3">
         <div className="px-2">
           <Wordmark className="w-36" />
@@ -155,6 +189,7 @@ function DesktopMenu({ pathname, menunggu, dataContoh }: { pathname: string; men
           </div>
         )}
       </SidebarFooter>
+      </>)}
     </Sidebar>
   );
 }
@@ -166,6 +201,8 @@ function DashboardHeader({ pathname, menunggu, dataContoh }: { pathname: string;
     <header>
       <div className="hidden min-h-13 flex-wrap items-center gap-3 border-b px-6 py-2 md:flex">
         <Wordmark className="order-last ml-auto w-26" />
+        <TombolPanel />
+        <span aria-hidden="true" className="h-5 w-px bg-border" />
         <Breadcrumb aria-label="Jejak halaman">
           <BreadcrumbList>
             {induk && induk !== hariIni && (
@@ -215,7 +252,7 @@ function DashboardHeader({ pathname, menunggu, dataContoh }: { pathname: string;
   );
 }
 
-export function DashboardShell({ children }: { children: ReactNode }) {
+export function DashboardShell({ children, pilihanPanel }: { children: ReactNode; pilihanPanel?: boolean }) {
   const pathname = usePathname();
   const isMobile = useIsMobile();
   const layarHarian = pathname === "/" || halamanAktif(pathname, perluDicek.href);
@@ -224,12 +261,18 @@ export function DashboardShell({ children }: { children: ReactNode }) {
     : !halamanAktif(pathname, pesanan.href);
   const { data: ringkas, muatUlang } = useData(ambilRingkas, { kunci: "ringkas", segarkanMs: INTERVAL_HARIAN_MS });
   usePerubahanHarian(muatUlang);
+  const { data: akun } = useData(ambilPengaturanRangka, { kunci: "rangka-pengaturan", segarkanMs: 60_000 });
+  const [pilihan, setPilihan] = useState(pilihanPanel);
+  const layarSempit = useSyncExternalStore(pantauLayar, () => window.matchMedia(LAYAR_PANEL_CIUT).matches, () => false);
   return (
     <SidebarProvider
-      open
-      keyboardShortcut={false}
+      open={panelTerbuka(pilihan, layarSempit)}
+      onOpenChange={setPilihan}
+      style={{ "--sidebar-width-icon": "4.5rem" } as CSSProperties}
     >
-      {!isMobile && <DesktopMenu pathname={pathname} menunggu={ringkas?.menunggu} dataContoh={dataContoh} />}
+      {!isMobile && (
+        <DesktopMenu pathname={pathname} menunggu={ringkas?.menunggu} dataContoh={dataContoh} whatsapp={akun?.sambungan.whatsapp} />
+      )}
       <SidebarInset className="min-w-0 bg-background md:rounded-inset md:bg-card md:shadow-panel">
         <DashboardHeader pathname={pathname} menunggu={ringkas?.menunggu} dataContoh={dataContoh} />
         <div className={pathname === "/" ? "px-5 pt-6 pb-[calc(var(--bottom-bar-height)+1.75rem)] md:p-6" : "px-5 pb-[calc(var(--bottom-bar-height)+1.75rem)] md:p-6"}>
