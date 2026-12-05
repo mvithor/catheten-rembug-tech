@@ -93,12 +93,29 @@ export function ringkasSasaran(p: PesananAktif, pakaiJam = false) {
 export const teksSaranSasaran = (daftar: PesananAktif[]) =>
   `Maksudnya ${daftar.slice(0, 3).map((p) => ringkasSasaran(p).slice(0, 135)).join(" atau ")}?`;
 
-export function cariSasaran(masukan: {
+type MasukanSasaran = {
   ekstraksi: EkstraksiV1;
   teks?: string | null;
   pesananAktif: PesananAktif[];
   sekarang: Date;
-}): PesananAktif[] {
+};
+
+/**
+ * Kabar bayar tidak ditujukan ke pesanan yang sudah lunas selama masih ada calon yang punya sisa.
+ * Tanpa ini, pesanan lama yang sudah lunas ikut jadi pilihan dan pemilik ditanya "pesanan yang mana?".
+ */
+export function cariSasaran(masukan: MasukanSasaran): PesananAktif[] {
+  const calon = cariSasaranMentah(masukan);
+  if (masukan.ekstraksi.intent !== "info_bayar" || calon.length < 2) return calon;
+  const belumLunas = calon.filter((p) => p.dibayar == null || p.dibayar < p.total);
+  if (belumLunas.length) return belumLunas;
+  // Semua sudah lunas: yang dimaksud pesanan yang masih berjalan, bukan riwayat.
+  const hariIni = tanggalJakarta(masukan.sekarang);
+  const berjalan = calon.filter((p) => p.tanggalKirim >= hariIni);
+  return berjalan.length ? berjalan : calon;
+}
+
+function cariSasaranMentah(masukan: MasukanSasaran): PesananAktif[] {
   const { ekstraksi, teks, pesananAktif, sekarang } = masukan;
   const nama = ekstraksi.pelanggan.nama;
   if (!nama || !rapikan(nama)) return [];

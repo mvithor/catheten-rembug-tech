@@ -62,6 +62,8 @@ export async function simpanPesanWhatsApp(accountId: string, eventId: string, pe
         ? (pesan.konteksWamid ? `${AWALAN_KONTEKS}${pesan.konteksWamid}` : null)
         : pesan.diteruskan ? tambahPenanda(pesan.mediaUrl, PENANDA_DITERUSKAN) : pesan.mediaUrl,
       nomorPengirim: pesan.from,
+      // Balasan (geser) pada pesan bot. Tombol menyimpan konteksnya di media_url seperti sebelumnya.
+      konteksWaId: pesan.tipe === "tombol" ? null : pesan.konteksWamid ?? null,
       diterimaPada,
       status: "baru",
     });
@@ -74,7 +76,11 @@ export async function simpanPesanWhatsApp(accountId: string, eventId: string, pe
 
 export type PesanDiklaim = Pick<Attributes<InboxMessage>,
   "id" | "eventId" | "waMessageId" | "tipe" | "isi" | "mediaUrl" | "diterimaPada" | "percobaan">
-  & { draftId?: string | null };
+  & {
+    draftId?: string | null;
+    /** Draf yang kartunya dibalas (geser) pemilik, versi kartu mana pun. Null bila bukan balasan ke kartu. */
+    drafKonteks?: { id: string; status: string } | null;
+  };
 
 /** Satu kelompok = pesan satu akun dari satu nomor pengirim. */
 export type KelompokPesan = {
@@ -97,7 +103,7 @@ type BarisKlaim = Omit<PesanDiklaim, "draftId"> & {
 } & (
   | { draftId: string; drafDibuatPada: Date; pertanyaan: string[] }
   | { draftId: null; drafDibuatPada: null; pertanyaan: null }
-) & { jumlahMenunggu: number };
+) & { jumlahMenunggu: number; drafKonteksId: string | null; drafKonteksStatus: string | null };
 
 export const MAKS_PERCOBAAN_PESAN = 3;
 
@@ -154,15 +160,24 @@ export async function klaimPesanMasuk(): Promise<KelompokPesan[]> {
            pesan.media_url AS "mediaUrl", pesan.draft_id AS "drafTertautId",
            pesan.diterima_pada AS "diterimaPada", pesan.percobaan,
            akun.account_id AS "accountId", akun.nomor_balas AS "nomorWa", akun.draft_id AS "draftId",
-           akun.created_at AS "drafDibuatPada", akun.pertanyaan, akun.jumlah::int AS "jumlahMenunggu"
+           akun.created_at AS "drafDibuatPada", akun.pertanyaan, akun.jumlah::int AS "jumlahMenunggu",
+           rujuk.id AS "drafKonteksId", rujuk.status AS "drafKonteksStatus"
     FROM klaim AS pesan
     JOIN konteks AS akun ON akun.account_id = pesan.account_id AND akun.nomor_balas = pesan.nomor_balas
+    LEFT JOIN LATERAL (
+      SELECT draf.id, draf.status FROM public.drafts AS draf
+      WHERE pesan.konteks_wa_id IS NOT NULL AND draf.account_id = pesan.account_id
+        AND draf.nomor_wa = pesan.nomor_balas
+        AND (draf.kartu_wa_id = pesan.konteks_wa_id OR pesan.konteks_wa_id = ANY(draf.kartu_wa_lama))
+      ORDER BY draf.created_at DESC, draf.id DESC LIMIT 1
+    ) AS rujuk ON TRUE
     WHERE pesan.status = 'diproses'
     ORDER BY pesan.account_id, pesan.nomor_balas, pesan.diterima_pada, pesan.created_at, pesan.id
   `, { type: QueryTypes.SELECT, bind: { maks: MAKS_PERCOBAAN_PESAN } });
 
   const kelompok = new Map<string, KelompokPesan>();
-  for (const { accountId, nomorWa, draftId, drafTertautId, drafDibuatPada, pertanyaan, jumlahMenunggu, ...pesan } of baris) {
+  for (const { accountId, nomorWa, draftId, drafTertautId, drafDibuatPada, pertanyaan, jumlahMenunggu, drafKonteksId, drafKonteksStatus, ...mentah } of baris) {
+    const pesan = drafKonteksId && drafKonteksStatus ? { ...mentah, drafKonteks: { id: drafKonteksId, status: drafKonteksStatus } } : mentah;
     const kunci = `${accountId}:${nomorWa}`;
     let akun = kelompok.get(kunci);
     if (!akun) {

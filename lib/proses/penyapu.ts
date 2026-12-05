@@ -50,7 +50,8 @@ function rencanaKelompok(kelompok: KelompokPesan, sekarang: Date): Pekerjaan[] {
     if (rute.jenis === "jawaban_draf" || rute.jenis === "draf_baru") {
       // Kelompok yang pernah disimpan hanya mengulang pengiriman kartunya.
       // Pesan baru tidak boleh ikut dianggap telah disimpan dalam draf itu.
-      const kunci = `${rute.jenis}:${pesan.draftId ?? ""}:${pesan.percobaan}`;
+      // Jawaban untuk kartu yang berbeda (balasan geser) tidak digabung dalam satu pekerjaan.
+      const kunci = `${rute.jenis}:${rute.jenis === "jawaban_draf" ? rute.draftId : ""}:${pesan.draftId ?? ""}:${pesan.percobaan}`;
       if (kunci === kunciLama) daftar.at(-1)!.pesan.push(pesan);
       else daftar.push({ rute, pesan: [pesan] });
       kunciLama = kunci;

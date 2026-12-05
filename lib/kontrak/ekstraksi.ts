@@ -56,6 +56,8 @@ export const EkstraksiV1Schema = z.strictObject({
   /** Hanya untuk intent "tanya_pesanan". Opsional agar data draf lama tetap sah. */
   tanya: TanyaPesananSchema.nullable().optional(),
   perubahan_usaha: IsianDataUsahaSchema.nullable().optional(),
+  /** True bila SATU pesan memuat beberapa pesanan yang berdiri sendiri. Program lalu meminta dikirim satu per satu. */
+  banyak_pesanan: z.boolean().optional(),
 }).refine(({ intent, tanya }) => intent !== "tanya_pesanan" || Boolean(tanya), {
   path: ["tanya"], error: "Intent tanya_pesanan wajib berisi tanya.",
 }).refine(({ intent, perubahan_usaha }) => perubahan_usaha

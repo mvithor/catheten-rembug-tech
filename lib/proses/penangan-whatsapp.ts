@@ -12,7 +12,8 @@ import {
 } from "@/lib/wa";
 import { teksTautanMasuk } from "@/lib/wa/teks-jawab";
 import { ambilDrafLama, teksKartuLama, teksUsahaTersimpan } from "./balasan-draf";
-import { buatDrafDariWhatsApp, kirimUlangKartu } from "./buat-draf";
+import { buatDrafDariWhatsApp, kirimUlangKartu, unduhLampiran } from "./buat-draf";
+import { pilahKelompok } from "./pilah-kelompok";
 import { TEKS_FORMAT_PESAN, TEKS_PERIKSA_KARTU_TERBARU, TEKS_PUTUSAN_DITUNDA, teksKartuAmbigu } from "@/lib/wa/teks";
 import { putuskanDraf } from "./setujui";
 import { teksSelesaiTersimpan } from "@/lib/wa/teks-selesai";
@@ -196,17 +197,26 @@ async function buatDanPutuskan(kelompok: KelompokPesan, draftAktifId?: string) {
   // Suara yang datang setelah pesan baru, atau saat beberapa kartu menunggu, tidak menunjuk kartu mana.
   if (aksi.ditunda) await balas(kelompok, TEKS_PUTUSAN_DITUNDA, `putusan-ditunda:${id}`);
   // Pesan yang sudah tertaut draf adalah percobaan ulang putusan: balasannya tetap diulang.
-  else if ((kelompok.drafAktif?.jumlahMenunggu ?? 1) > 1 && !kelompok.pesan[0].draftId) {
+  // Suara yang membalas (geser) satu kartu menunjuk kartu itu, jadi tidak ambigu.
+  else if ((kelompok.drafAktif?.jumlahMenunggu ?? 1) > 1 && !kelompok.pesan[0].draftId
+    && kelompok.pesan[0].drafKonteks?.status !== "menunggu") {
     await balas(kelompok, teksKartuAmbigu(kelompok.drafAktif!.jumlahMenunggu!), `aksi-ambigu:${id}`);
   } else await aksiDraf(kelompok, { jenis: "aksi_draf", aksi: aksi.aksi, draftId: aksi.draftId });
+}
+
+/** Pesan dalam satu jendela dipilah per urusan dulu; tiap kelompok mendapat kartunya sendiri. */
+async function buatPerUrusan(kelompok: KelompokPesan, draftAktifId?: string) {
+  for (const pesan of await pilahKelompok(kelompok, unduhLampiran)) {
+    await buatDanPutuskan({ ...kelompok, pesan }, draftAktifId);
+  }
 }
 
 export const penanganWhatsApp: PenanganPesan = {
   gagal_terakhir: (kelompok, galat) => galat instanceof GagalJawabTanya
     ? balasGagalJawab(kelompok) : balas(kelompok, TEKS_GAGAL_BACA, `gagal-pesan:${kelompok.pesan[0].id}`),
   jenis_tidak_didukung: (kelompok) => balas(kelompok, TEKS_FORMAT_PESAN, `format-pesan:${kelompok.pesan[0].id}`),
-  draf_baru: (kelompok) => denganBatasAi(kelompok, () => buatDanPutuskan(kelompok)),
-  jawaban_draf: (kelompok, { draftId }) => denganBatasAi(kelompok, () => buatDanPutuskan(kelompok, draftId)),
+  draf_baru: (kelompok) => denganBatasAi(kelompok, () => buatPerUrusan(kelompok)),
+  jawaban_draf: (kelompok, { draftId }) => denganBatasAi(kelompok, () => buatPerUrusan(kelompok, draftId)),
   aksi_draf: aksiDraf,
   aksi_ambigu: (kelompok, { jumlah }) => balas(kelompok, teksKartuAmbigu(jumlah), `aksi-ambigu:${kelompok.pesan[0].id}`),
   putusan_ditunda: (kelompok) => balas(kelompok, TEKS_PUTUSAN_DITUNDA, `putusan-ditunda:${kelompok.pesan[0].id}`),
