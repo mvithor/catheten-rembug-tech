@@ -1,4 +1,5 @@
 const path = require("path");
+require("tsx/cjs");
 
 module.exports = {
   config: path.resolve("db", "config.js"),
