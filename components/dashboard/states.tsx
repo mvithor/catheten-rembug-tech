@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { cn } from "cn";
 import { TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -21,13 +22,21 @@ export function EmptyState({ title, description, action }: {
   );
 }
 
-export function LoadingState({ message = "Memuat halaman…" }: { message?: string }) {
+export function LoadingState({ message = "Memuat halaman…", className, children }: {
+  message?: string;
+  className?: string;
+  children?: ReactNode;
+}) {
   return (
-    <div role="status" className="rounded-2xl bg-card p-5 md:rounded-xl md:bg-muted md:p-6">
+    <div role="status" className={cn("rounded-2xl bg-card p-5 md:rounded-xl md:bg-muted md:p-6", className)}>
       <p className="mb-4 font-semibold">{message}</p>
-      <div aria-hidden="true" className="grid gap-2">
-        <Skeleton className="h-4 w-48 max-w-full animate-none bg-secondary md:bg-card" />
-        <Skeleton className="h-4 w-72 max-w-full animate-none bg-secondary md:bg-card" />
+      <div aria-hidden="true">
+        {children ?? (
+          <div className="grid gap-2">
+            <Skeleton className="h-4 w-48 max-w-full animate-none bg-secondary md:bg-card" />
+            <Skeleton className="h-4 w-72 max-w-full animate-none bg-secondary md:bg-card" />
+          </div>
+        )}
       </div>
     </div>
   );

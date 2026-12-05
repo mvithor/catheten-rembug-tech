@@ -9,6 +9,7 @@ import { EmptyState, ErrorState, LoadingState } from "@/components/dashboard/sta
 import { OwnerAvatar } from "@/components/dashboard/shell";
 import { Wordmark } from "@/components/dashboard/wordmark";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { useData } from "@/hooks/use-data";
 import { usePerubahanHarian } from "@/hooks/use-harian";
 import type { HariIni, PesananRingkas } from "@/lib/kontrak";
@@ -105,8 +106,12 @@ export function HariIniScreen() {
   usePerubahanHarian(muatUlang);
   const hari = tanggal ?? data?.tanggal ?? (HARIAN_MEMAKAI_CONTOH ? tanggalDemo : undefined);
   const judul = hari ? formatTanggal(hari) : "Hari ini";
-  const hariIni = HARIAN_MEMAKAI_CONTOH ? tanggalDemo : waktuWib(new Date().toISOString()).tanggal;
+  const sekarang = waktuWib(new Date().toISOString());
+  const hariIni = HARIAN_MEMAKAI_CONTOH ? tanggalDemo : sekarang.tanggal;
   const pertama = data?.jadwal.find(({ cara, jamKirim }) => cara === "diantar" && jamKirim);
+  const berikutnya = hari && hari >= hariIni ? data?.jadwal.find(({ status, jamKirim }) =>
+    status === "aktif" && jamKirim && (HARIAN_MEMAKAI_CONTOH || hari > hariIni || jamKirim >= sekarang.jam),
+  ) : undefined;
   const jumlahBox = data?.daftarMasak.reduce((total, item) => total + item.jumlah, 0);
 
   return (
@@ -127,7 +132,22 @@ export function HariIniScreen() {
         {HARIAN_MEMAKAI_CONTOH && <div className="md:hidden print:hidden"><OwnerAvatar /></div>}
         {data && data.jadwal.length > 0 && <AlatDapur className="hidden flex-wrap gap-2 md:flex print:hidden" />}
       </header>
-      {memuat && <LoadingState message={hari ? "Memuat jadwal " + judul + "…" : "Memuat jadwal…"} />}
+      {memuat && (
+        <LoadingState className="bg-transparent p-0 md:bg-transparent md:p-0" message={hari ? "Memuat jadwal " + judul + "…" : "Memuat jadwal…"}>
+          <div className="grid grid-cols-4 gap-2 md:max-w-md">
+            {[0, 1, 2, 3].map((posisi) => <Skeleton key={posisi} className="h-16 animate-none rounded-tab bg-card md:bg-muted" />)}
+          </div>
+          <div className="mt-7 grid gap-3 rounded-2xl bg-card p-5 md:bg-muted">
+            <Skeleton className="h-3 w-32 animate-none bg-secondary md:bg-card" />
+            <Skeleton className="h-8 w-40 animate-none bg-secondary md:bg-card" />
+            <Skeleton className="h-3 w-4/5 animate-none bg-secondary md:bg-card" />
+          </div>
+          <div className="mt-7 grid gap-3 rounded-2xl bg-card p-5 md:bg-muted">
+            <Skeleton className="h-3 w-3/5 animate-none bg-secondary md:bg-card" />
+            <Skeleton className="h-3 w-2/5 animate-none bg-secondary md:bg-card" />
+          </div>
+        </LoadingState>
+      )}
       {galat && <ErrorState message="Jadwal belum bisa dimuat. Periksa sambungan lalu coba lagi." onRetry={muatUlang} />}
       {galat && data?.daftarMasak.length ? (
         <>
@@ -166,7 +186,7 @@ export function HariIniScreen() {
             <div className="grid items-start gap-7 xl:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)] xl:gap-6">
               <div className="contents xl:grid xl:gap-6">
                 <PerluTindakan data={data} gantiTanggal={gantiTanggal} />
-                <div className="order-2 xl:order-none"><JadwalHarian jadwal={data.jadwal} /></div>
+                <div className="order-2 xl:order-none"><JadwalHarian jadwal={data.jadwal} berikutnyaId={berikutnya?.id} /></div>
               </div>
               <div className="contents xl:grid xl:gap-4">
                 <div className="order-1 xl:order-none"><DaftarMasak daftar={data.daftarMasak} alat /></div>

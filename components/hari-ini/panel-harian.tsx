@@ -19,7 +19,7 @@ function CaraPesanan({ pesanan }: { pesanan: PesananRingkas }) {
   return "Cara pengiriman belum disebut";
 }
 
-export function JadwalHarian({ jadwal }: { jadwal: HariIni["jadwal"] }) {
+export function JadwalHarian({ jadwal, berikutnyaId }: { jadwal: HariIni["jadwal"]; berikutnyaId?: string }) {
   return (
     <section aria-labelledby="judul-jadwal" className="min-w-0">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-x-3">
@@ -31,11 +31,11 @@ export function JadwalHarian({ jadwal }: { jadwal: HariIni["jadwal"] }) {
         )}
       </div>
       <ul className="divide-y rounded-2xl bg-card px-4 lg:hidden">
-        {jadwal.map((pesanan, indeks) => (
+        {jadwal.map((pesanan) => (
           <li key={pesanan.id} className="grid min-h-16 grid-cols-[3.6rem_minmax(0,1fr)_auto] items-center gap-2 py-3">
             <div className="font-bold">
               {pesanan.jamKirim ? formatJam(pesanan.jamKirim) : "Belum ada"}
-              {indeks === 0 && pesanan.jamKirim && <p className="text-xs font-semibold text-primary">berikutnya</p>}
+              {pesanan.id === berikutnyaId && <p className="text-xs font-semibold text-primary">berikutnya</p>}
             </div>
             <div className="min-w-0 wrap-anywhere">
               <p className="font-semibold">{pesanan.namaTampil}</p>
@@ -55,11 +55,11 @@ export function JadwalHarian({ jadwal }: { jadwal: HariIni["jadwal"] }) {
           <th scope="col" className="px-3 py-2">Asal</th>
         </tr></thead>
         <tbody className="divide-y border-b">
-          {jadwal.map((pesanan, indeks) => (
+          {jadwal.map((pesanan) => (
             <tr className="hover:bg-santan-50" key={pesanan.id}>
               <td className="px-3 py-2.5 font-bold">
                 {pesanan.jamKirim ? formatJam(pesanan.jamKirim) : "Belum ada"}
-                {indeks === 0 && pesanan.jamKirim && <p className="text-caption font-semibold text-primary">berikutnya</p>}
+                {pesanan.id === berikutnyaId && <p className="text-caption font-semibold text-primary">berikutnya</p>}
               </td>
               <td className="px-3 py-2.5 wrap-anywhere">
                 <p className="font-semibold">{pesanan.namaTampil}</p>

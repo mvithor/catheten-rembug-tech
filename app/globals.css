@@ -232,23 +232,16 @@
 }
 
 @media print {
-  body:has(.hari-masak) * {
-    visibility: hidden;
+  body:has(.hari-masak) :not(:has(.hari-masak), :has(.hari-judul), .hari-judul, .hari-masak, .hari-masak *) {
+    display: none;
   }
 
-  body:has(.hari-masak) :is(.hari-judul, .hari-masak, .hari-masak *) {
-    visibility: visible;
-  }
-
-  .hari-judul {
-    position: absolute;
-    top: 0;
-    left: 0;
+  body:has(.hari-masak) .hari-screen {
+    display: block;
   }
 
   body:has(.hari-masak) .hari-masak {
-    position: absolute;
-    inset: 2.5rem 0 auto;
+    padding-inline: 0;
     background: white;
   }
 }
