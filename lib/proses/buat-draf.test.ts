@@ -175,6 +175,14 @@ describe("buat draf WhatsApp", () => {
     expect(kirimKartu).toHaveBeenCalledExactlyOnceWith(milikUji.nomorWa,
       expect.stringContaining("Snack Box x 25"), "draf-1", expect.any(String));
     expect(kueri.draf.update).toHaveBeenCalledExactlyOnceWith({ kartuWaId: "wamid.kartu" }, expect.any(Object));
+    // Postgres menyimpan mikrodetik; syarat versi harus rentang satu milidetik, bukan kesamaan persis.
+    const where = vi.mocked(kueri.draf.update).mock.calls[0][1].where as { updatedAt?: unknown };
+    if (where.updatedAt !== undefined) {
+      expect(where.updatedAt).not.toBeInstanceOf(Date);
+      const rentang = where.updatedAt as Record<symbol, Date>;
+      const [dari, sampai] = Object.getOwnPropertySymbols(rentang).map((kunci) => rentang[kunci].getTime());
+      expect(sampai - dari).toBe(1);
+    }
   });
 
   it("membawa angka tertinggal antarbalasan WA dan menghapusnya setelah koreksi angka", async () => {
