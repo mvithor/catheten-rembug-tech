@@ -313,9 +313,20 @@ describe("tanya ke bot", () => {
     expect(kirimKartu).not.toHaveBeenCalled();
     expect(kirimTeks).toHaveBeenCalledExactlyOnceWith(
       milikUji.nomorWa,
-      `Dicari: Bu Rina; Jumat, 4 Des.\n${TEKS_TANYA_KOSONG}\nBuka dasbor: https://contoh.invalid/masuk?t=uji`,
+      `Dicari: Bu Rina; Jumat, 4 Des.\n${TEKS_TANYA_KOSONG}\nLihat daftar pesanan: https://contoh.invalid/masuk?t=uji`,
       "tanya-pesanan:p0",
     );
+    expect(buatTautanMasuk).toHaveBeenCalledExactlyOnceWith("akun-a", { tujuan: "/pesanan" });
+  });
+
+  it("satu hasil menaut ke /pesanan/<id>, banyak hasil ke /pesanan", async () => {
+    const id = "30000000-0000-4000-8000-000000000000";
+    const satu = { id, namaTampil: "Bu Rina", tanggalKirim: "2026-12-04", jamKirim: null, cara: null, item: [], total: 0, dibayar: 0, sisa: 0, statusBayar: "lunas" };
+    cariPesananTanya.mockResolvedValueOnce({ saring, pesanan: [satu], total: 1 });
+    await buatDrafDariWhatsApp(pertanyaan, SEKARANG);
+    cariPesananTanya.mockResolvedValueOnce({ saring, pesanan: [satu], total: 3 });
+    await buatDrafDariWhatsApp(pertanyaan, SEKARANG);
+    expect(buatTautanMasuk.mock.calls).toEqual([["akun-a", { tujuan: `/pesanan/${id}` }], ["akun-a", { tujuan: "/pesanan" }]]);
   });
 
   it("pertanyaan saat ada draf aktif tidak mengubah draf itu", async () => {

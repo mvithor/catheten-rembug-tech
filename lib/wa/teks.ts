@@ -208,7 +208,7 @@ export function teksTersimpan(masukan: {
     const item = pelanggan.item.map((i) => `${i.namaMenu} ${i.jumlah} ${i.satuan ?? "box"}`).join(" dan ");
     baris.push(`Teks untuk pelanggan: "${sapa}, pesanan ${item} untuk ${tanggal.replace(",", "")} sudah kami catat."`);
   }
-  baris.push(`Lihat jadwal: ${tautan}`);
+  baris.push(`Lihat pesanan: ${tautan}`);
   return baris.join("\n");
 }
 
@@ -279,7 +279,7 @@ function bayarRingkas(p: JawabanTanya["pesanan"][number]): string {
   return `${p.statusBayar === "dp" ? "DP, sisa" : "belum bayar"} ${formatUang(p.sisa)}`;
 }
 
-/** Jawaban pertanyaan pemilik, paling panjang 1024 karakter. Tautan dasbor selalu utuh. */
+/** Jawaban pertanyaan pemilik, paling panjang 1024 karakter. Tautan selalu utuh. */
 export function teksJawabanTanya({ saring, pesanan, total, tautan }: JawabanTanya): string {
   const baris: string[] = [];
   const dicari = barisDicari(saring);
@@ -308,7 +308,9 @@ export function teksJawabanTanya({ saring, pesanan, total, tautan }: JawabanTany
     if (total > pesanan.length) baris.push(`dan ${total - pesanan.length} lainnya.`);
   }
 
-  const penutup = `Buka dasbor: ${tautan}`;
+  // Satu hasil menaut ke pesanan itu, selain itu ke daftar pesanan.
+  const satuHasil = pesanan.length === 1 && total === 1;
+  const penutup = `${satuHasil ? "Buka pesanan" : "Lihat daftar pesanan"}: ${tautan}`;
   const ruang = BATAS_JAWABAN - penutup.length - 1;
   const isi = baris.join("\n");
   return `${isi.length > ruang ? `${isi.slice(0, ruang - 3)}...` : isi}\n${penutup}`;

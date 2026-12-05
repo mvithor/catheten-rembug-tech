@@ -184,7 +184,7 @@ describe("templat jawaban tanya", () => {
 
   it("nol hasil", () => {
     expect(teksJawabanTanya({ saring, pesanan: [], total: 0, tautan: TAUTAN }))
-      .toBe(`${TEKS_TANYA_KOSONG}\nBuka dasbor: ${TAUTAN}`);
+      .toBe(`${TEKS_TANYA_KOSONG}\nLihat daftar pesanan: ${TAUTAN}`);
   });
 
   it("satu hasil: nama, waktu, item, total, dibayar, sisa, status", () => {
@@ -201,7 +201,7 @@ describe("templat jawaban tanya", () => {
       "Dibayar: Rp200.000",
       "Sisa: Rp500.000",
       "Status: DP",
-      `Buka dasbor: ${TAUTAN}`,
+      `Buka pesanan: ${TAUTAN}`,
     ].join("\n"));
   });
 
@@ -220,7 +220,7 @@ describe("templat jawaban tanya", () => {
       "- Minggu, 6 Des 10.00 Pelanggan 1: Paket A 20; belum bayar Rp700.000",
       "- Minggu, 6 Des Pelanggan 2: Paket A 20; DP, sisa Rp500.000",
       "dan 5 lainnya.",
-      `Buka dasbor: ${TAUTAN}`,
+      `Lihat daftar pesanan: ${TAUTAN}`,
     ]);
   });
 
@@ -228,6 +228,6 @@ describe("templat jawaban tanya", () => {
     const panjang = ringkas(1, { namaTampil: "N".repeat(300), item: Array.from({ length: 20 }, () => ({ namaMenu: "M".repeat(30), jumlah: 1, hargaSatuan: 1 })) });
     const teks = teksJawabanTanya({ saring, pesanan: Array(5).fill(panjang), total: 9, tautan: TAUTAN });
     expect(teks.length).toBeLessThanOrEqual(1024);
-    expect(teks.endsWith(`Buka dasbor: ${TAUTAN}`)).toBe(true);
+    expect(teks.endsWith(`Lihat daftar pesanan: ${TAUTAN}`)).toBe(true);
   });
 });

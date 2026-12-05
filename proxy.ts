@@ -18,6 +18,9 @@ export function proxy(permintaan: NextRequest) {
   if (token) {
     const tautan = new URL("/api/masuk/tautan", permintaan.url);
     tautan.searchParams.set("t", token);
+    // Tujuan diteruskan apa adanya; route tautan yang memeriksanya.
+    const ke = searchParams.get("ke");
+    if (ke) tautan.searchParams.set("ke", ke);
     return NextResponse.redirect(tautan);
   }
 
