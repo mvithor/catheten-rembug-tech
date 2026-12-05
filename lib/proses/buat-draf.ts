@@ -10,6 +10,7 @@ import {
 import { teksTanyaPelanggan } from "@/lib/layanan/teks-tanya";
 import type { KelompokPesan, PesanDiklaim } from "@/lib/layanan/pesan-masuk";
 import { gabungJawaban, periksa, type MenuAktif, type PesananAktif } from "@/lib/periksa";
+import { pesanAngkaBelumDipakai } from "@/lib/periksa/batas";
 import { jawabanUntukDraf, menuKoreksiAmbigu } from "@/lib/periksa/gabung";
 import { buatKlienWa, TEKS_BUKAN_PESANAN, TEKS_JUDUL_TANYA, teksKartu } from "@/lib/wa";
 import { TEKS_TANPA_PERUBAHAN, teksSasaranDraf } from "@/lib/wa/teks";
@@ -177,9 +178,14 @@ async function buatDraf(
       if (menuKoreksiAmbigu(lama.data, jawaban)) return { jenis: "menu" } as const;
       const pesanLama = await ambilPesanDraf(kueri, lama.id, transaction);
       const drafMenunggu = await ambilDrafMenunggu(kueri, transaction);
+      const teksKoreksi = [teks, jawaban.transkrip].filter(Boolean).join("\n");
+      const teksLama = teksPesanDraf(pesanLama) || lama.data.transkrip || "";
+      const teksGabungan = [teksLama, teksKoreksi].filter(Boolean).join("\n");
       const hasilPeriksa = periksa({
         ekstraksi: gabungJawaban(lama.data, jawaban, menu),
-        teks: teksPesanDraf([...pesanLama, ...pesan]),
+        teks: teksGabungan, teksAngka: teksKoreksi,
+        angkaSebelumnya: { teks: teksLama, peringatan: pesanAngkaBelumDipakai(lama.pemeriksaan ?? []) },
+        teksKoreksi: jawaban.bayar.nominal === null ? undefined : teksKoreksi,
         menu, pesananAktif, drafMenunggu, drafId: lama.id, sekarang, janganAlihkan: true,
         sumberMedia: sumberMediaDraf([...pesanLama, ...pesan]),
         sasaranTerpilih: pesananAktif.find(({ id }) => id === lama.orderId),

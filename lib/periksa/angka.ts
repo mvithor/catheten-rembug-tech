@@ -38,6 +38,55 @@ const SKALA: Record<string, number> = {
 // Atom yang sudah memuat skalanya sendiri: "sewu", "sejuta".
 const ATOM_SKALA = new Set(["sewu", "seribu", "sejuta", "sayuta", "sakjuta"]);
 
+type JenisAngkaPesan = "jumlah" | "uang" | "harga" | "bayar" | "total";
+type AngkaPesan = {
+  nilai: number;
+  jenis: JenisAngkaPesan;
+  satuan: string;
+  awal: number;
+  akhir: number;
+};
+
+const KATA_ANGKA = [...ATOM.keys(), "sèket", "setengah", "stgh", "puluh", "dasa", "belas", "welas", "likur", "ratus", "atus"].join("|");
+const DIGIT_ANGKA = "(?:\\d{1,3}(?:\\.\\d{3})+|\\d+(?:[.,]\\d+)?)";
+const ANGKA_DASAR = DIGIT_ANGKA + "|(?:" + KATA_ANGKA + ")(?:[ \\t]+(?:" + KATA_ANGKA + "))*";
+const RIBUAN = Object.keys(SKALA).filter((kata) => SKALA[kata] === 1000).join("|");
+const JUTAAN = "juta|jt";
+const PENGALI_UANG = "(?:" + JUTAAN + ")(?:[ \\t]*(?:(?:" + ANGKA_DASAR + ")[ \\t]*(?:" + RIBUAN + ")|[1-9]00))?|"
+  + RIBUAN;
+const ANGKA_PESAN = new RegExp([
+  "(?<![\\p{L}\\d]|\\d[.:/+-])",
+  "(?<rp>rp\\.?[ \\t]*)?",
+  "(?<angka>" + ANGKA_DASAR + ")",
+  "(?<skala>[ \\t]*(?:" + PENGALI_UANG + "))?",
+  "(?![\\p{L}\\d]|[.:/]\\d)",
+  "(?<satuan>[ \\t]*(?:box|boks|kotak|porsi|pcs|bungkus|dus|pax)\\b)?",
+].join(""), "giu");
+const KONTEKS_NON_UANG = /\b(?:jam|pukul|tanggal|tgl|no|nomor|rumah|rt|rw|blok|km|jalan|jl|gang|gg|kav|hp|wa|telepon|telp|kontak)[.:]?[ \t]*$/i;
+const HARGA = /(?:\bharga(?:\s+satuan)?(?:\s+yang)?|@)\s*[:=]?\s*$/i;
+const BAYAR = /\b(?:dp(?:-ne)?|bayar|pembayaran|transfer|setor|pelunasan|lunas|sisa)(?:[ \t]+(?:lama|lagi|ditambah|tambahan|tambah|nambah|menambah|sudah|sebelumnya|jadi|sebesar|yang))?\s*[:=]?\s*$/i;
+const TOTAL = /\b(?:total(?:\s+pesanan)?|subtotal)\s*[:=]?\s*$/i;
+
+/** Hanya angka dengan satuan atau tanda rupiah. Posisi dipakai untuk membaca koreksi dan selisih. */
+export function bacaAngkaPesan(teks: string): AngkaPesan[] {
+  // Nomor telepon yang dikelompokkan dengan titik bisa menyerupai rupiah.
+  const bersih = teks.replace(/(?<![\w.])(?:\+?62|08)(?:[ .()-]{0,2}\d){7,13}(?!\d)/g, (tel) => " ".repeat(tel.length));
+  const hasil: AngkaPesan[] = [];
+  for (const cocok of bersih.matchAll(ANGKA_PESAN)) {
+    const { rp, angka, skala, satuan } = cocok.groups!;
+    const awalan = bersih.slice(Math.max(0, cocok.index - 50), cocok.index);
+    const uang = rp || skala || ATOM_SKALA.has(angka.toLowerCase()) || /^\d{1,3}(?:\.\d{3})+$/.test(angka);
+    if (!satuan && (!uang || (!rp && KONTEKS_NON_UANG.test(awalan)))) continue;
+    const terbaca = bacaAngka(cocok[0]);
+    if (terbaca.length !== 1 || !Number.isSafeInteger(terbaca[0].nilai)) continue;
+    const jenis = satuan && !rp && !skala ? "jumlah"
+      : HARGA.test(awalan) ? "harga" : BAYAR.test(awalan) ? "bayar" : TOTAL.test(awalan) ? "total" : "uang";
+    hasil.push({ nilai: terbaca[0].nilai, jenis, satuan: satuan?.trim().toLowerCase() ?? "",
+      awal: cocok.index, akhir: cocok.index + cocok[0].length });
+  }
+  return hasil;
+}
+
 function pecah(teks: string): string[] {
   return (
     teks

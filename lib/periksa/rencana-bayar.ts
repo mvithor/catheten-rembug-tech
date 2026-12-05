@@ -1,7 +1,7 @@
 import type { EkstraksiV1 } from "@/lib/kontrak";
 import { formatUang } from "@/lib/format";
 
-const TANDA_SEBELUM_NOMINAL = /\b(?:pelunasan\b|(?:bayar|dp|pembayaran|transfer|setor)\s+(?:lagi|tambah|tambahan)\b|(?:tambah|tambahan)\s+(?=bayar|pembayaran|dp|transfer|setor|rp|\d+\s*(?:rb|ribu|k|[.,]000)\b))/i;
+const TANDA_SEBELUM_NOMINAL = /\b(?:pelunasan\b|(?:bayar|dp|pembayaran|transfer|setor)\s+(?:lagi|tambah|ditambah|nambah|tambahan|menambah)\b|(?:tambah|ditambah|nambah|tambahan|menambah)\s+(?=(?:bayar|pembayaran|dp|transfer|setor)\b|rp\.?\s*\d|\d+\s*(?:rb|ribu|k|[.,]000)\b))/i;
 const TANDA_SESUDAH_NOMINAL = /\b(?:(?:bayar|dp|pembayaran|transfer|setor)\s+(?:rp\.?\s*)?\d[\d.,]*\s*(?:rb|ribu|k)?|\d+\s*(?:rb|ribu|k|[.,]000))\s+lagi\b/i;
 export const adaTandaBayarTambahan = (teks: string) => TANDA_SEBELUM_NOMINAL.test(teks) || TANDA_SESUDAH_NOMINAL.test(teks);
 
@@ -25,7 +25,9 @@ export function rencanaBayarDraf(data: Pick<EkstraksiV1, "intent" | "bayar">, to
       return { jumlah: -1, peringatan: PESAN_LUNAS_KURANG };
     }
   }
-  if (intent === "info_bayar" && nominal > sisa) return { jumlah: -1, peringatan: PESAN_LEBIH_SISA };
+  if ((intent === "info_bayar" || (intent === "ubah" && bayar.tambahan && !bayar.kumulatif)) && nominal > sisa) {
+    return { jumlah: -1, peringatan: PESAN_LEBIH_SISA };
+  }
   if (intent === "ubah" && nominal > 0) {
     if (bayar.kumulatif) {
       if (nominal === dibayar) return { jumlah: 0, catatan: bayar.status === "dp" ? "DP sudah tercatat." : "Pembayaran sudah tercatat." };

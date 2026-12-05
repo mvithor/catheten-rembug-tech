@@ -4,7 +4,7 @@ import { jenisDrafUsaha, type Draf, type EkstraksiV1, type JenisDraf, type Jenis
 import { totalItemDraf, type ItemPesanan, type MenuAktif } from "@/lib/periksa/perubahan";
 import { saranJam, type HasilPeriksa } from "@/lib/periksa/periksa";
 import { ringkasSasaran, teksSaranSasaran, type PesananAktif } from "@/lib/periksa/sasaran";
-import { tanyaSebelumSetujui } from "@/lib/periksa/batas";
+import { pesanAngkaBelumDipakai, tanyaSebelumSetujui } from "@/lib/periksa/batas";
 import { ringkasPerubahanDraf, tulisanPerubahan } from "@/lib/ui/data/perubahan-draf";
 import { BATAS_KARTU_WA, teksKartuDataUsaha } from "./teks-data-usaha";
 
@@ -147,6 +147,7 @@ export function teksKartu(masukan: {
   const namaTampil = `Atas nama: ${namaGagal ? "belum jelas" : data.pelanggan.nama ?? sasaran?.namaTampil ?? "belum disebut"}`;
   // Peringatan ganda menjadi baris paling atas; pemotongan hanya memangkas bagian bawah.
   const ganda = pemeriksaan.find((p) => p.kolom === "ganda" && !p.lulus);
+  const angkaTertinggal = pesanAngkaBelumDipakai(pemeriksaan);
   const judul = jenis === "ubah" && sasaran ? `${JUDUL.ubah} ${sasaran.namaTampil}` : JUDUL[jenis];
   const peringatan = pemeriksaan.filter((p) => !p.lulus && (p.kolom === "media" || p.kolom === "saran.nama"
     || p.kolom === "sasaran.ganda" || p.kolom.startsWith("harga.")));
@@ -154,6 +155,7 @@ export function teksKartu(masukan: {
   const baris: Baris[] = [
     ...(ganda ? [polos(ganda.pesan)] : []),
     polos(judul),
+    ...(angkaTertinggal ? [polos(angkaTertinggal)] : []),
     ...peringatan.map(({ pesan }) => polos(pesan)),
     ...(ringkasan?.catatanBayar ? [polos(ringkasan.catatanBayar)] : []),
   ];
@@ -204,7 +206,9 @@ export function teksKartu(masukan: {
     .filter((label) => label !== null);
   if (belumJelas.length) baris.push(polos(`Belum jelas: ${belumJelas.join(", ")}.`));
 
-  const penutup = belumJelas.length
+  const penutup = angkaTertinggal
+    ? "Balas dengan koreksi angka, atau ketuk Ubah."
+    : belumJelas.length
     ? "Balas dengan jawabannya, atau ketuk tombol."
     : "Periksa, lalu ketuk tombol.";
   const susun = (pakaiKutipan: boolean) =>

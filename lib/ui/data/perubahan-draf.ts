@@ -4,7 +4,7 @@ import {
   gabungItem, hargaBentrok, kunciMenu, lengkapiId, menuDuaHarga, teksHargaBentrok, terapkanPerubahan, totalItem, type MenuAktif,
 } from "@/lib/periksa/perubahan";
 import type { PesananAktif } from "@/lib/periksa/sasaran";
-import { rencanaBayarDraf } from "@/lib/periksa/rencana-bayar";
+import { PESAN_LEBIH_SISA, rencanaBayarDraf } from "@/lib/periksa/rencana-bayar";
 
 const KOSONG = "Belum dicatat";
 const tulisCara = (cara: PesananAktif["cara"]) => cara === "diambil" ? "Ambil sendiri" : cara === "diantar" ? "Kirim" : KOSONG;
@@ -26,6 +26,9 @@ export function ringkasPerubahanDraf(data: EkstraksiV1, sasaran: PesananAktif, m
   const rencana = rencanaBayarDraf(data, total, sudahDibayar);
   const baruBayar = rencana.jumlah > 0
     ? `Tambah pembayaran ${harga(rencana.jumlah)} (total dibayar ${harga(sudahDibayar + rencana.jumlah)})` : lamaBayar;
+  const nominalBaru = data.bayar.nominal;
+  const catatanBayar = rencana.peringatan === PESAN_LEBIH_SISA && data.bayar.tambahan && nominalBaru !== null
+    ? `Tambahan pembayaran ${harga(nominalBaru)} melebihi sisa pembayaran.` : rencana.peringatan ?? rencana.catatan;
 
   function barisMenu(lama: PesananAktif["item"][number] | null, baru: PesananAktif["item"][number] | null) {
     const label = lama?.namaMenu ?? baru!.namaMenu;
@@ -35,7 +38,7 @@ export function ringkasPerubahanDraf(data: EkstraksiV1, sasaran: PesananAktif, m
 
   const lamaGabung = gabungItem(lengkap);
   const bentrok = menuDuaHarga(lengkap) ?? hargaBentrok(lengkap, data.item, menu);
-  const catatan = [data.item.length && bentrok ? teksHargaBentrok(bentrok) : null, rencana.peringatan ?? rencana.catatan]
+  const catatan = [data.item.length && bentrok ? teksHargaBentrok(bentrok) : null, catatanBayar]
     .filter(Boolean).join(" ");
 
   const daftarMenu = lamaGabung.flatMap((lama) => {

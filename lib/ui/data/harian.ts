@@ -183,9 +183,11 @@ function pesananDariDraf(draf: Draf, id: string, tanggalKirim: string): PesananR
   };
 }
 
-export async function setujuiDraf(id: string): Promise<DrafDisetujui> {
+export async function setujuiDraf(id: string, angkaDiperiksa?: string): Promise<DrafDisetujui> {
   if (!HARIAN_MEMAKAI_CONTOH) {
-    const hasil = DrafDisetujuiSchema.parse(await apiWeb(`draf/${encodeURIComponent(id)}/setujui`, { metode: "POST" }));
+    const hasil = DrafDisetujuiSchema.parse(await apiWeb(`draf/${encodeURIComponent(id)}/setujui`, {
+      metode: "POST", isi: angkaDiperiksa ? { angkaDiperiksa } : undefined,
+    }));
     kabariPerubahan();
     return hasil;
   }

@@ -14,6 +14,7 @@ import {
   gabungItem, hargaBentrok, itemSama, lengkapiId, menuDuaHarga, sebutanMenu, tanyaMenu, teksHargaBentrok,
 } from "@/lib/periksa/perubahan";
 import { hargaPesanSah } from "@/lib/periksa/angka";
+import { KOLOM_ANGKA_BELUM_DIPAKAI, pesanAngkaBelumDipakai } from "@/lib/periksa/batas";
 import { rencanaBayarDraf } from "@/lib/periksa/rencana-bayar";
 import { drafMasihBaru } from "./pemilah";
 import { GalatPersetujuanUsaha, setujuiDataUsaha } from "./setujui-data-usaha";
@@ -32,7 +33,7 @@ type MasukanPutusan = {
   konteksKartu?: string | null;
   dariTeks?: boolean;
   sekarang?: Date;
-} & ({ aksi: "setujui" } | { aksi: "tolak"; alasan?: string });
+} & ({ aksi: "setujui"; angkaDiperiksa?: string } | { aksi: "tolak"; alasan?: string });
 
 type Konteks = {
   kueri: ReturnType<typeof kueriAkun>;
@@ -326,11 +327,18 @@ export async function putuskanDraf(masukan: MasukanPutusan): Promise<HasilPutusa
       return pesan ? belumLengkap(pesan) : { status: "disetujui", orderId: null, jenisUsaha: jenis, balas: true };
     }
 
-    // Nama yang gagal diperiksa atau isian yang gagal batas harus dijawab dulu. Hanya di web,
-    // nama kosong boleh disimpan sebagai "Tanpa nama" (Spek 02).
-    const periksaan = draf.pemeriksaan ?? [];
-    const tanya = tanyaSebelumSetujui(pesanId || draf.data.pelanggan.nama
-      ? periksaan : periksaan.filter(({ kolom }) => kolom !== "pelanggan.nama"));
+    const lewatWhatsApp = Boolean(pesanId || masukan.dariTeks || masukan.konteksKartu);
+    const pemeriksaan = draf.pemeriksaan ?? [];
+    if (!lewatWhatsApp && masukan.angkaDiperiksa !== undefined && !pesanAngkaBelumDipakai(pemeriksaan)) {
+      return belumLengkap("Kartu sudah berubah. Buka kartu terbaru dan periksa kembali angkanya.");
+    }
+    const wajibDiperiksa = pemeriksaan.filter(({ kolom, pesan }) => lewatWhatsApp || (
+      // Di web, nama kosong boleh disimpan sebagai "Tanpa nama" (Spek 02).
+      (kolom !== "pelanggan.nama" || draf.data.pelanggan.nama)
+      // Konfirmasi web hanya berlaku pada peringatan yang tampil saat pemilik membukanya.
+      && (kolom !== KOLOM_ANGKA_BELUM_DIPAKAI || pesan !== masukan.angkaDiperiksa)
+    ));
+    const tanya = tanyaSebelumSetujui(wajibDiperiksa);
     if (tanya) {
       if (tanya.includes("Menu yang mana?")) {
         const pilihan = tanyaMenu(await ambilMenuDraf(kueri, transaction));
