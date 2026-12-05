@@ -11,7 +11,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { HARIAN_MEMAKAI_CONTOH, tanggalDemo, kekuranganDraf, ubahDraf } from "@/lib/ui/data/harian";
 import { ringkasPerubahanDraf } from "@/lib/ui/data/perubahan-draf";
-import { cariMenu, samakan, terapkanPerubahan } from "@/lib/periksa/perubahan";
+import { cariMenu, gabungItem, kunciMenu, samakan, sebutanMenu, terapkanPerubahan } from "@/lib/periksa/perubahan";
 import { rencanaBayarDraf } from "@/lib/periksa/rencana-bayar";
 import { judulKartuDraf, namaDitandai, namaTampilDraf, namaUntukKalimat } from "@/lib/ui/data/nama-draf";
 import { tanggalAcuanPesanan } from "@/lib/ui/data/pesanan";
@@ -27,13 +27,19 @@ import { kelasIsian, kelasRagu, PilihanBayar, PilihanJam } from "./pilihan-cek";
 
 type IsianItem = { id: number; menuItemId: string; jumlah: string };
 
-function isianItem(draf: Draf, menu: Menu[]): IsianItem[] {
+export function isianItem(draf: Draf, menu: Menu[]): IsianItem[] {
   const sasaran = draf.jenis === "ubah" ? draf.sasaran : null;
   const hasilUbah = sasaran ? terapkanPerubahan(sasaran.item, draf.data.item, menu) : [];
+  const lamaGabung = sasaran ? gabungItem(sasaran.item) : [];
+  const tunggal = lamaGabung.length === 1 ? lamaGabung[0] : null;
   const item = draf.data.item.map((baris, id) => {
-    const tunggal = sasaran?.item.length === 1 && !baris.menu && !baris.teks ? sasaran.item[0].namaMenu : null;
-    const pilihan = cariMenu(baris.menu ?? baris.teks ?? tunggal, menu);
-    const diusulkan = pilihan && hasilUbah.find((satu) => samakan(satu.namaMenu) === samakan(pilihan.nama));
+    // Aturan cocok sama dengan terapkanPerubahan: ID menu dulu, nama hanya bila tidak ada ID.
+    const pilihan = cariMenu(baris.menu, menu) ?? cariMenu(baris.teks, menu)
+      ?? (tunggal && !sebutanMenu(baris)
+        ? tunggal.menuItemId ? menu.find((satu) => satu.id === tunggal.menuItemId) : cariMenu(tunggal.namaMenu, menu)
+        : undefined);
+    const diusulkan = pilihan && hasilUbah.find((satu) =>
+      kunciMenu(satu) === (satu.menuItemId ? pilihan.id : samakan(pilihan.nama)));
     const jumlah = baris.jumlah ?? (diusulkan ? diusulkan.jumlah : null);
     return { id, menuItemId: pilihan?.id ?? "", jumlah: jumlah !== null ? String(jumlah) : "" };
   });
