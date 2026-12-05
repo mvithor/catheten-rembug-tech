@@ -109,10 +109,14 @@ async function buatDraf(
     if (!baris) return;
     const draf = baris.get({ plain: true });
     if (draf.kartuWaId) return;
-    if (draf.jenis === "pesanan_baru") return kirimKartu(kelompok, kueri, draf, [], []);
     const menu = await ambilMenuDraf(kueri);
-    const pesananAktif = await ambilSasaranDraf(kueri, sekarang);
-    return kirimKartu(kelompok, kueri, draf, menu, pesananAktif);
+    const pesananAktif = draf.jenis === "pesanan_baru" ? [] : await ambilSasaranDraf(kueri, sekarang);
+    await kirimKartu(kelompok, kueri, draf, menu, pesananAktif);
+    // Teks tanya hanya untuk kelompok yang membuat draf, bukan jawaban yang digabung.
+    // Kuncinya sama dengan jalur draf baru, jadi tidak terkirim dua kali.
+    const [awal] = await ambilPesanDraf(kueri, draf.id);
+    if (awal?.id === pertama.id) await kirimTeksTanya(kelompok, draf.jenis, draf.data);
+    return;
   }
 
   const menu = await ambilMenuDraf(kueri);

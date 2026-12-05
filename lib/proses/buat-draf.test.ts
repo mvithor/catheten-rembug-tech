@@ -47,6 +47,7 @@ beforeEach(() => {
   kueri.menu.findAll.mockResolvedValue(MENU.map(model));
   kueri.pesanan.findAll.mockResolvedValue([]);
   kueri.draf.findAll.mockResolvedValue([]);
+  kueri.pesanMasuk.findAll.mockResolvedValue([]);
   ekstrak.mockResolvedValue({ ...catatan, berhasil: true, data, galat: null });
   kueri.draf.create.mockResolvedValue(model({ id: "draf-1" }));
   kirimKartu.mockResolvedValue({ ok: true, wamid: "wamid.kartu" });
@@ -112,6 +113,32 @@ describe("buat draf WhatsApp", () => {
     expect(ekstrak).not.toHaveBeenCalled();
     expect(kueri.draf.create).not.toHaveBeenCalled();
     expect(kirimKartu).toHaveBeenCalledTimes(1);
+  });
+
+  it("pemulihan kartu juga mengirim teks tanya sekali dengan kunci yang sama", async () => {
+    const dataTanya = { ...data, kirim: { ...data.kirim, cara: "diantar" as const } };
+    kueri.draf.findOne.mockResolvedValue(model({
+      id: "draf-1", data: dataTanya, jenis: "pesanan_baru", status: "menunggu", pemeriksaan: [], kartuWaId: null,
+    }));
+    kueri.pesanMasuk.findAll.mockResolvedValue(milikUji.pesan.map(model));
+    await buatDrafDariWhatsApp({
+      ...milikUji, pesan: milikUji.pesan.map((pesan) => ({ ...pesan, draftId: "draf-1" })),
+    }, SEKARANG);
+    expect(kirimKartu).toHaveBeenCalledExactlyOnceWith(milikUji.nomorWa, expect.any(String), "draf-1", "kartu:p0");
+    expect(kirimTeks.mock.calls.map((panggil) => panggil[2])).toEqual(["tanya-judul:p0", "tanya:p0"]);
+  });
+
+  it("pemulihan kartu untuk jawaban yang digabung tidak mengirim teks tanya", async () => {
+    const dataTanya = { ...data, kirim: { ...data.kirim, cara: "diantar" as const } };
+    kueri.draf.findOne.mockResolvedValue(model({
+      id: "draf-1", data: dataTanya, jenis: "pesanan_baru", status: "menunggu", pemeriksaan: [], kartuWaId: null,
+    }));
+    kueri.pesanMasuk.findAll.mockResolvedValue(milikUji.pesan.map(model));
+    await buatDrafDariWhatsApp({
+      ...milikUji, pesan: [{ ...milikUji.pesan[0], id: "jawaban", draftId: "draf-1" }],
+    }, SEKARANG);
+    expect(kirimKartu).toHaveBeenCalledTimes(1);
+    expect(kirimTeks).not.toHaveBeenCalled();
   });
 
   it("menggabungkan jawaban jam memakai bukti dari pesan lama dan mengganti kartu", async () => {
