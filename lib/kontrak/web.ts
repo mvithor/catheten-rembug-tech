@@ -82,7 +82,6 @@ export const DrafSchema = z.strictObject({
     pesan: z.string(),
   })),
   pertanyaan: z.array(z.string()).max(3),
-  teksTanya: z.string().nullable().optional(),
   saran: z.strictObject({ jamKirim: JamSchema.optional() }),
   sasaran: PesananRingkasSchema.nullable(),
   /** Teks tanya untuk pelanggan, dihitung dari data saat ini dan tidak disimpan. */
