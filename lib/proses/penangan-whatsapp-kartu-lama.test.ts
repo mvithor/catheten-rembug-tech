@@ -105,6 +105,13 @@ describe.each(["kirimdev", "meta"] as const)("kartu yang sudah diputus selalu di
     expect(balasanTerkirim(nama)).toEqual([{ ke: NOMOR, teks: harapan }]);
   });
 
+  it.each([`tolak:${DRAF}`, `ubah:${DRAF}`])("%s pada kartu tersimpan menaut ke /pesanan/<id>", async (isi) => {
+    putuskanDraf.mockResolvedValue({ status: "sudah_diputus" });
+    kueri.draf.findOne.mockResolvedValue(drafDisetujui);
+    await jalankan(pesanBaru("tombol", isi));
+    expect(buatTautanMasuk).toHaveBeenCalledExactlyOnceWith("akun-a", { tujuan: `/pesanan/${PESANAN}` });
+  });
+
   it("nama 'Tanpa nama' menjadi 'Pesanan ini'", async () => {
     putuskanDraf.mockResolvedValue({ status: "sudah_diputus" });
     kueri.draf.findOne.mockResolvedValue(drafDisetujui);

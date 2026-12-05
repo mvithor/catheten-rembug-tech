@@ -18,7 +18,13 @@ export function proxy(permintaan: NextRequest) {
   if (token) {
     const tautan = new URL("/api/masuk/tautan", permintaan.url);
     tautan.searchParams.set("t", token);
-    return NextResponse.redirect(tautan);
+    // Tujuan diteruskan apa adanya; route tautan yang memeriksanya.
+    const ke = searchParams.get("ke");
+    if (ke) tautan.searchParams.set("ke", ke);
+    const balasan = NextResponse.redirect(tautan);
+    balasan.headers.set("Cache-Control", "no-store");
+    balasan.headers.set("Referrer-Policy", "no-referrer");
+    return balasan;
   }
 
   if (pathname === "/" && permintaan.method === "GET" && !sesiPermintaan(permintaan)) {

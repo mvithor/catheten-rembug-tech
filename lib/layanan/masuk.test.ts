@@ -7,7 +7,7 @@ const model = { LoginToken: { findOne: vi.fn() }, Account: { findOne: vi.fn() } 
 const kueriAkun = vi.fn(() => ({ token }));
 vi.mock("@/lib/db", () => ({ getDb: () => ({ model }), kueriAkun }));
 
-const { akunDariTautan, buatTautanMasuk, cobaKodeDemo, masukDenganKodeDemo } = await import("./masuk");
+const { akunDariTautan, buatTautanMasuk, cobaKodeDemo, masukDenganKodeDemo, pemilikTautan, tujuanMasuk } = await import("./masuk");
 
 const sekarang = new Date("2026-12-05T10:00:00+07:00");
 const hex = (teks: string) => createHash("sha256").update(teks).digest("hex");
@@ -22,9 +22,10 @@ afterEach(() => vi.unstubAllEnvs());
 
 describe("tautan masuk", () => {
   it("menyimpan hanya hash, berlaku 30 menit, dan menaut ke /masuk", async () => {
-    const tautan = new URL(await buatTautanMasuk("akun-a", sekarang));
+    const tautan = new URL(await buatTautanMasuk("akun-a", { sekarang }));
     const mentah = tautan.searchParams.get("t")!;
     expect(`${tautan.origin}${tautan.pathname}`).toBe("https://contoh.example/masuk");
+    expect(tautan.searchParams.has("ke")).toBe(false);
     expect(kueriAkun).toHaveBeenCalledExactlyOnceWith("akun-a");
     expect(token.create).toHaveBeenCalledExactlyOnceWith({
       tokenHash: hex(mentah),
@@ -35,11 +36,66 @@ describe("tautan masuk", () => {
 
   it("mencari lewat hash dan hanya token yang belum habis", async () => {
     model.LoginToken.findOne.mockResolvedValueOnce(baris("akun-a")).mockResolvedValueOnce(null);
-    expect(await akunDariTautan("abc", sekarang)).toBe("akun-a");
+    expect(await akunDariTautan("abc", "/", sekarang)).toBe("akun-a");
     expect(model.LoginToken.findOne.mock.calls[0][0].where).toEqual({
       tokenHash: hex("abc"), berlakuSampai: { [Op.gt]: sekarang },
     });
-    expect(await akunDariTautan("abc", sekarang)).toBeNull();
+    expect(await akunDariTautan("abc", "/", sekarang)).toBeNull();
+  });
+
+  it("tujuan ikut di URL dan di hash, sehingga tujuan yang diganti tidak cocok", async () => {
+    const tujuan = "/pesanan/30000000-0000-4000-8000-000000000000";
+    const tautan = new URL(await buatTautanMasuk("akun-a", { tujuan, sekarang }));
+    const mentah = tautan.searchParams.get("t")!;
+    expect(tautan.searchParams.get("ke")).toBe(tujuan);
+    const { tokenHash } = token.create.mock.calls[0][0];
+    expect(tokenHash).toBe(hex(`${mentah}\n${tujuan}`));
+    expect(tokenHash).not.toBe(hex(mentah));
+
+    model.LoginToken.findOne.mockResolvedValue(null);
+    await akunDariTautan(mentah, tujuan, sekarang);
+    await akunDariTautan(mentah, "/cek", sekarang);
+    const dicari = model.LoginToken.findOne.mock.calls.map(([q]) => q.where.tokenHash);
+    expect(dicari).toEqual([tokenHash, hex(`${mentah}\n/cek`)]);
+  });
+
+  it("akunDariTautan menormalkan tujuan sendiri", async () => {
+    const id = "30000000-0000-4000-8000-000000000000";
+    model.LoginToken.findOne.mockResolvedValue(null);
+    await akunDariTautan("abc", `/PESANAN/${id}`, sekarang);
+    await akunDariTautan("abc", "https://jahat.example/", sekarang);
+    const dicari = model.LoginToken.findOne.mock.calls.map(([q]) => q.where.tokenHash);
+    expect(dicari).toEqual([hex(`abc\n/pesanan/${id}`), hex("abc")]);
+  });
+
+  it("pemilikTautan mencari lewat hash bertujuan tanpa batas waktu", async () => {
+    model.LoginToken.findOne.mockResolvedValueOnce(baris("akun-a")).mockResolvedValueOnce(null);
+    expect(await pemilikTautan("abc", "/cek")).toBe("akun-a");
+    expect(model.LoginToken.findOne.mock.calls[0][0].where).toEqual({ tokenHash: hex("abc\n/cek") });
+    expect(await pemilikTautan("abc", "//jahat.example")).toBeNull();
+    expect(model.LoginToken.findOne.mock.calls[1][0].where).toEqual({ tokenHash: hex("abc") });
+  });
+
+  it("tujuan di luar daftar diabaikan dan tautan memakai /", async () => {
+    const tautan = new URL(await buatTautanMasuk("akun-a", { tujuan: "https://jahat.example/", sekarang }));
+    expect(tautan.searchParams.has("ke")).toBe(false);
+    expect(token.create.mock.calls[0][0].tokenHash).toBe(hex(tautan.searchParams.get("t")!));
+  });
+});
+
+describe("daftar tujuan masuk", () => {
+  const id = "30000000-0000-4000-8000-00000000abcd";
+  it("menerima jalur internal yang dikenal", () => {
+    for (const jalur of ["/", "/cek", `/cek/${id}`, "/pesanan", `/pesanan/${id}`]) expect(tujuanMasuk(jalur), jalur).toBe(jalur);
+    expect(tujuanMasuk(`/PESANAN/${id.toUpperCase()}`)).toBe(`/pesanan/${id}`);
+  });
+
+  it("menolak tujuan jahat atau tak dikenal", () => {
+    for (const jahat of [
+      null, undefined, "", "//jahat.example", "https://jahat.example/pesanan", "/\\jahat.example",
+      "/pesanan/../menu", "/pesanan/bukan-uuid", `/pesanan/${id}/x`, `/pesanan/${id}?x=1`, "/pesanan/", "/menu",
+      "/cek#x", "javascript:alert(1)", `/%2F%2Fjahat.example`, "/pengaturan", `/pesanan/${id}\n`,
+    ]) expect(tujuanMasuk(jahat), String(jahat)).toBe("/");
   });
 });
 

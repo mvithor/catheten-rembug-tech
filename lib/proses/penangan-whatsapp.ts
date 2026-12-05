@@ -36,7 +36,7 @@ async function konfirmasi(accountId: string, draftId: string, orderId: string) {
     jumlahPesanan: jadwal.length,
     totalBox: jadwal.reduce((total, satu) => total + satu.totalBox, 0),
     pelanggan: hasilBaru ? { nama: hasilBaru.namaTampil === "Tanpa nama" ? null : hasilBaru.namaTampil, item: hasilBaru.item } : null,
-    tautan: await buatTautanMasuk(accountId),
+    tautan: await buatTautanMasuk(accountId, { tujuan: `/pesanan/${orderId}` }),
   });
 }
 
@@ -59,8 +59,7 @@ async function ambilDrafLama(accountId: string, draftId: string): Promise<DrafLa
 async function teksKartuLama(accountId: string, draf: DrafLama | null, aksi: AksiDraf) {
   if (draf?.status === "ditolak") return teksDrafSudahDitolak(jamJakarta(draf.ditolakPada ?? draf.updatedAt));
   if (draf?.status !== "disetujui" || !draf.orderId) return TEKS_KARTU_TIDAK_BERLAKU;
-  // Tautan masuk belum mendukung tujuan halaman, jadi yang dikirim tautan masuk biasa.
-  const tautan = await buatTautanMasuk(accountId);
+  const tautan = await buatTautanMasuk(accountId, { tujuan: `/pesanan/${draf.orderId}` });
   if (aksi === "ubah") return teksUbahSudahTersimpan(tautan);
   const pesanan = await kueriAkun(accountId).pesanan.findOne({
     where: { id: draf.orderId }, attributes: ["namaTampil"],
@@ -88,7 +87,7 @@ const aksiDraf: NonNullable<PenanganPesan["aksi_draf"]> = async (kelompok, { aks
   if (aksi === "ubah") {
     const draf = await ambilDrafLama(accountId, draftId);
     const teks = draf?.status === "menunggu"
-      ? teksUbah(await buatTautanMasuk(accountId))
+      ? teksUbah(await buatTautanMasuk(accountId, { tujuan: `/cek/${draftId}` }))
       : await teksKartuLama(accountId, draf, aksi);
     await balas(kelompok, teks, kunci);
     return;
