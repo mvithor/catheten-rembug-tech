@@ -80,6 +80,8 @@ export type PesanDiklaim = Pick<Attributes<InboxMessage>,
     draftId?: string | null;
     /** Draf yang kartunya dibalas (geser) pemilik, versi kartu mana pun. Null bila bukan balasan ke kartu. */
     drafKonteks?: { id: string; status: string } | null;
+    /** wamid pesan bot yang dibalas (context.id) untuk teks, suara, dan foto. */
+    konteksWaId?: string | null;
   };
 
 /** Satu kelompok = pesan satu akun dari satu nomor pengirim. */
@@ -157,7 +159,7 @@ export async function klaimPesanMasuk(): Promise<KelompokPesan[]> {
       ) AS draf ON TRUE
     )
     SELECT pesan.id, pesan.event_id AS "eventId", pesan.wa_message_id AS "waMessageId", pesan.tipe, pesan.isi,
-           pesan.media_url AS "mediaUrl", pesan.draft_id AS "drafTertautId",
+           pesan.media_url AS "mediaUrl", pesan.draft_id AS "drafTertautId", pesan.konteks_wa_id AS "konteksWaId",
            pesan.diterima_pada AS "diterimaPada", pesan.percobaan,
            akun.account_id AS "accountId", akun.nomor_balas AS "nomorWa", akun.draft_id AS "draftId",
            akun.created_at AS "drafDibuatPada", akun.pertanyaan, akun.jumlah::int AS "jumlahMenunggu",

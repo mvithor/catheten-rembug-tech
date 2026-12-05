@@ -407,9 +407,16 @@ async function buatDraf(
       // Info bayar juga boleh menunjuk pesanan selesai; ubah dan batal tidak.
       hasil.data.intent === "info_bayar" ? ambilSasaranKartu(kueri, "info_bayar", sekarang, transaction) : null,
     ]);
+    // Perubahan tanpa nama yang membalas (geser) kartu yang sudah disetujui ditujukan ke pesanan kartu itu.
+    const drafDibalas = kelompok && pertama.drafKonteks?.status === "disetujui" && !hasil.data.pelanggan.nama
+      && (hasil.data.intent === "ubah" || hasil.data.intent === "batal" || hasil.data.intent === "info_bayar")
+      ? await kueri.draf.findOne({ where: { id: pertama.drafKonteks.id, nomorWa: kelompok.nomorWa }, attributes: ["orderId"], transaction })
+      : null;
+    const idDibalas = drafDibalas?.getDataValue("orderId");
+    const sasaranTerpilih = idDibalas ? (sasaranBayar ?? pesananAktif).find(({ id }) => id === idDibalas) : undefined;
     const cek = periksa({
       ekstraksi: hasil.data, teks, menu: katalog, pesananAktif: sasaranBayar ?? pesananAktif, drafMenunggu, sekarang,
-      sumberMedia: sumberMediaDraf(pesan), pelanggan, kapasitas,
+      sumberMedia: sumberMediaDraf(pesan), pelanggan, kapasitas, ...(sasaranTerpilih ? { sasaranTerpilih } : {}),
     });
     const { data, pemeriksaan, pertanyaan, orderId } = cek;
     const jenis = data.intent;
