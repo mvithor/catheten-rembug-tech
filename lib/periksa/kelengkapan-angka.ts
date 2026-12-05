@@ -105,7 +105,10 @@ export function peringatanKelengkapanAngka(
     if (satu.awal < teksLama.length && !lamaTertunda.has(labelAngka(satu))) continue;
     const { nilai } = satu;
     const akhiran = teks.slice(satu.akhir, satu.akhir + 8);
-    let dipakai = nilaiPerJenis[satu.jenis].has(nilai) || bagianJumlah.has(satu);
+    // Jawaban harga tanpa kata "harga" ("30rb") terbaca sebagai uang; dipakai bila dikutip sebagai harga item.
+    const kutipanHarga = item.some((i) => i.harga_satuan === nilai && i.bukti_harga
+      && i.bukti_harga.toLowerCase().replace(/\s+/g, "").includes(teks.slice(satu.awal, satu.akhir).toLowerCase().replace(/\s+/g, "")));
+    let dipakai = nilaiPerJenis[satu.jenis].has(nilai) || bagianJumlah.has(satu) || kutipanHarga;
     if (intent === "ubah" && satu.jenis === "jumlah" && !PENANDA_JUMLAH_UTUH.test(awalan)
       && (PERINTAH_SELISIH.test(awalan) || /^[ \t]+lagi\b/i.test(akhiran))) {
       // Tambahan 35 harus menambah 35 sekalipun pesanan lama kebetulan juga berisi 35.

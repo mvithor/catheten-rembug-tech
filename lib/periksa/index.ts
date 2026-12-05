@@ -7,3 +7,5 @@ export * from "./perubahan";
 export * from "./sasaran";
 export * from "./setujui";
 export * from "./tanggal";
+export * from "./menu-lain";
+export * from "./pelanggan-sama";

@@ -4,7 +4,7 @@ import { Op } from "sequelize";
 import type { ModelDb } from "@/db/models";
 import type { PesananRingkas, StatusBayarTanya } from "@/lib/kontrak";
 import { kueriAkun } from "@/lib/db";
-import { cariMenu, samakan } from "@/lib/periksa/perubahan";
+import { cariMenu, kunciRekapMenu } from "@/lib/periksa/perubahan";
 import { tanggalJakarta } from "@/lib/periksa/tanggal";
 import { ambilHariIni } from "../hari-ini";
 import { daftarMenu } from "../menu";
@@ -37,18 +37,25 @@ async function semuaPesanan({ accountId, sekarang, model }: Konteks, dari: strin
 
 type SaringMenu = { nama: string | null; muat: (pesanan: PesananRingkas) => boolean };
 
+// Nama menu dinormalkan, sama dengan kelompok rekap: menu di luar daftar ditulis bebas.
+const menuSama = (a: string, b: string) => kunciRekapMenu(a) === kunciRekapMenu(b);
 const berisi = (menu: string) => (pesanan: PesananRingkas) =>
-  pesanan.item.some((item) => samakan(item.namaMenu) === samakan(menu));
+  pesanan.item.some((item) => menuSama(item.namaMenu, menu));
 
 /** Menu yang disebut, dicocokkan lewat nama atau alias. Yang tidak jelas tidak ditebak. */
 export async function saringMenu(
-  { accountId, model }: Konteks,
+  konteks: Konteks,
   sebutan: string | null,
 ): Promise<{ jawaban: Jawaban } | ({ jawaban?: undefined } & SaringMenu)> {
   if (!sebutan) return { nama: null, muat: () => true };
+  const { accountId, model } = konteks;
   const semua = await daftarMenu(accountId, model);
   const tepat = cariMenu(sebutan, semua.filter((satu) => satu.aktif)) ?? cariMenu(sebutan, semua);
   if (tepat) return { nama: tepat.nama, muat: berisi(tepat.nama) };
+  // Menu di luar daftar ("siapa pesan nasi liwet?") dicari di nama menu pesanan.
+  const tercatat = (await semuaPesanan(konteks, null, null)).flatMap((satu) => satu.item)
+    .find((item) => menuSama(item.namaMenu, sebutan));
+  if (tercatat) return { nama: tercatat.namaMenu, muat: berisi(tercatat.namaMenu) };
 
   const namaDari = (satu: (typeof semua)[number]) => [satu.nama, ...satu.alias];
   const sebagian = semua.filter((satu) => namaCocok(sebutan, namaDari(satu)));
@@ -161,7 +168,7 @@ export async function jawabJadwal(konteks: Konteks, formulir: Formulir): Promise
   const menu = await saringMenu(konteks, formulir.menu);
   if (menu.jawaban) return menu.jawaban;
   const jadwal = (await ambilHariIni(accountId, tanggal, model)).jadwal.filter(menu.muat);
-  const dihitung = (item: PesananRingkas["item"][number]) => !menu.nama || samakan(item.namaMenu) === samakan(menu.nama);
+  const dihitung = (item: PesananRingkas["item"][number]) => !menu.nama || menuSama(item.namaMenu, menu.nama);
   return {
     jenis: "jadwal",
     tanggal,
@@ -185,7 +192,7 @@ export async function jawabDaftarMasak(konteks: Konteks, formulir: Formulir): Pr
   const menu = await saringMenu(konteks, formulir.menu);
   if (menu.jawaban) return menu.jawaban;
   const daftar = (await ambilHariIni(accountId, tanggal, model)).daftarMasak
-    .filter((satu) => !menu.nama || samakan(satu.namaMenu) === samakan(menu.nama))
+    .filter((satu) => !menu.nama || menuSama(satu.namaMenu, menu.nama))
     // Urutan sama dengan halaman Hari ini: jumlah terbanyak dulu.
     .sort((a, b) => b.jumlah - a.jumlah);
   return {

@@ -10,6 +10,7 @@ import { penanganWhatsApp } from "./penangan-whatsapp";
 const { kueri, ekstrak, transaksi, transaction, kirimKartu, kirimTeks, unduhMedia } = vi.hoisted(() => ({
   kueri: {
     menu: { findAll: vi.fn() },
+    pelanggan: { findAll: vi.fn() },
     pesanan: { findAll: vi.fn(), findOne: vi.fn() },
     pembayaran: { findAll: vi.fn() },
     draf: { create: vi.fn(), update: vi.fn(), findOne: vi.fn(), findAll: vi.fn() },
@@ -52,6 +53,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   transaksi.mockImplementation((lakukan) => lakukan(transaction));
   kueri.menu.findAll.mockResolvedValue(MENU.map(model));
+  kueri.pelanggan.findAll.mockResolvedValue([]);
   kueri.pesanan.findAll.mockResolvedValue([]);
   kueri.pembayaran.findAll.mockResolvedValue([]);
   kueri.draf.findAll.mockResolvedValue([]);

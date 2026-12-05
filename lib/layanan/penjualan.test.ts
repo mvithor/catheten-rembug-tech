@@ -39,6 +39,15 @@ describe("penjualan", () => {
     ]);
   });
 
+  it("butir 10 menu terlaris mengelompokkan nama menu lain yang dinormalkan", () => {
+    const satu = (id: string, namaMenu: string): PesananRingkas => ({ ...contoh[0], id, tanggalKirim: "2026-12-06",
+      item: [{ namaMenu, jumlah: 10, hargaSatuan: 30000 }] });
+    const hasil = susunPenjualan("2026-12", [satu("a", "Nasi Liwet"), satu("b", "nasi  liwet.")]);
+    expect(hasil.menuTerlaris.filter(({ namaMenu }) => /liwet/i.test(namaMenu))).toEqual([
+      expect.objectContaining({ namaMenu: "Nasi Liwet", jumlah: 20 }),
+    ]);
+  });
+
   it("memakai satu kueri pesanan milik akun, tanpa yang batal, untuk enam bulan", async () => {
     const sequelize = new Sequelize(opsiKoneksi("postgresql://fixture@invalid.example/contoh"));
     const sql: string[] = [];

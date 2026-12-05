@@ -1,14 +1,19 @@
 // Pemeriksaan program setelah AI (Spek 03, nomor 2 sampai 8). Fungsi murni.
 import type { BagianHari, Draf, EkstraksiV1 } from "@/lib/kontrak";
 import { formatUang } from "@/lib/format";
-import { bacaAngka, hargaPesanSah } from "./angka";
+import { bacaAngka, hargaJawabanSah, hargaPesanSah } from "./angka";
 import { KOLOM_ANGKA_BELUM_DIPAKAI, periksaBatas } from "./batas";
 import { cariGanda, PERINGATAN_SASARAN_GANDA, type DrafMenunggu } from "./ganda";
 import { peringatanKelengkapanAngka, PESAN_ANGKA_COCOK, type AngkaSebelumnya } from "./kelengkapan-angka";
-import { cariMenu, gabungItem, itemSama, sebutanMenu, terapkanPerubahan, totalItem, totalItemDraf, type MenuAktif } from "./perubahan";
+import { cariMenu, gabungItem, itemSama, samakan, sebutanMenu, terapkanPerubahan, totalItem, totalItemDraf, type MenuAktif } from "./perubahan";
 import { adaTandaBayarTambahan, PESAN_LEBIH_SISA, rencanaBayarDraf } from "./rencana-bayar";
 import { cariSasaran, namaDalamBukti, saranSasaran, sasaranPesananLengkap, teksSaranSasaran, type PesananAktif } from "./sasaran";
 import { hariDari, hariDisebut, tanggalJakarta } from "./tanggal";
+import {
+  buktiHargaManual, KOLOM_MENU_LAIN, menuMirip, namaMenuLain, peringatanMenuLain, pesanMenuLainTanpaHarga, tanyaHargaMenuLain,
+  tanyaMenuMirip,
+} from "./menu-lain";
+import { KOLOM_SARAN_PELANGGAN, saranPelangganSama, type PelangganTersimpan } from "./pelanggan-sama";
 
 export type Pemeriksaan = Draf["pemeriksaan"][number];
 
@@ -34,6 +39,8 @@ export type MasukanPeriksa = {
   sasaranTerpilih?: PesananAktif;
   itemManual?: boolean;
   namaManual?: boolean;
+  /** Pelanggan tersimpan, untuk saran pembeda bila nama sama tetapi alamat/telepon beda. */
+  pelanggan?: PelangganTersimpan[];
   sekarang: Date;
 };
 
@@ -94,7 +101,9 @@ export function periksa(masukan: MasukanPeriksa): HasilPeriksa {
   if (hasil.pemeriksaan.some(({ kolom, lulus }) => !lulus && (
     kolom === "pelanggan.nama" || kolom === "kirim" || kolom === "bayar"
     || (kolom === "kirim.tanggal" && (masukan.ekstraksi.kirim.tanggal || masukan.ekstraksi.kirim.frasa_tanggal))
-    || /^item\.\d+\.(menu|jumlah|bukti)$/.test(kolom)
+    || /^item\.\d+\.(menu|jumlah|bukti)$/.test(kolom) || kolom.startsWith(`${KOLOM_MENU_LAIN}.`)
+    // Nama sama tetapi alamat/telepon beda: bisa orang lain, jadi tidak dialihkan ke pesanannya.
+    || kolom === KOLOM_SARAN_PELANGGAN
   ))) return hasil;
   const calon = sasaranPesananLengkap(nama, data.kirim.tanggal, masukan.pesananAktif, masukan.sekarang);
   if (!calon.length) {
@@ -203,8 +212,20 @@ function periksaIsian(masukan: MasukanPeriksa): HasilPeriksa {
       item.teks = sebutan;
       // Pada "ubah", item tanpa sebutan menu merujuk item tunggal di pesanan lama.
       const merujukLama = ubah && !sebutan;
+      // Salah ketik satu huruf dari menu daftar disarankan, bukan dianggap menu lain.
+      const mirip = !cocok && sebutan ? menuMirip(sebutan, menu) : null;
+      // Pesanan baru boleh memuat menu di luar daftar; harganya diperiksa di bawah.
+      const menuLain = baru && !cocok && !mirip && sebutan ? namaMenuLain(item) : null;
+      if (menuLain) item.teks = menuLain;
+      // Perubahan boleh menyebut menu di luar daftar yang sudah tercatat di pesanan aktif.
+      const barisLain = ubah && !cocok && sebutan && (masukan.sasaranTerpilih ? [masukan.sasaranTerpilih] : pesananAktif)
+        .some((p) => p.item.some((r) => !r.menuItemId && samakan(r.namaMenu) === samakan(sebutan)));
       if (cocok) lulus(`item.${i}.menu`, "Menu ada di daftar.");
-      else if (!merujukLama) {
+      else if (barisLain) lulus(`item.${i}.menu`, "Menu ada di pesanan.");
+      else if (mirip) {
+        gagal(`item.${i}.menu`, tanyaMenuMirip(mirip));
+        bertanya(URUTAN.item, tanyaMenuMirip(mirip));
+      } else if (!merujukLama && !menuLain) {
         gagal(`item.${i}.menu`, sebutan ? "Menu tidak ada di daftar." : "Menu belum disebut.");
         bertanya(URUTAN.item, sebutan ? `"${sebutan}" itu menu yang mana?` : "Menu yang mana?");
       }
@@ -212,13 +233,25 @@ function periksaIsian(masukan: MasukanPeriksa): HasilPeriksa {
       if (item.harga_satuan != null) {
         const harga = item.harga_satuan;
         const kutipan = item.bukti_harga;
-        const buktiHarga = hargaPesanSah(item) && (masukan.itemManual || (kutipan && sumber.some((s) => s.includes(padatkan(kutipan)))));
+        // Harga isian web tetap berlaku pada PATCH berikutnya, seperti nama manual.
+        const hargaManual = Boolean(masukan.drafId && item.harga_manual && kutipan === buktiHargaManual(harga));
+        const buktiHarga = (hargaPesanSah(item) || Boolean(menuLain && hargaJawabanSah(item)))
+          && (masukan.itemManual || hargaManual || (kutipan && sumber.some((s) => s.includes(padatkan(kutipan)))));
         if (!buktiHarga) {
           item.harga_satuan = null;
           item.bukti_harga = null;
+          delete item.harga_manual;
           gagal(`item.${i}.harga_satuan`, harga < 1000 ? "Harga satuan kurang dari Rp1.000." : "Harga satuan tidak terbukti dari kutipan harga.");
         } else if (cocok && cocok.harga !== harga) {
           gagal(`harga.${i}`, `${cocok.nama}: harga beda dari daftar menu (${formatUang(cocok.harga)}).`);
+        }
+      }
+      if (menuLain) {
+        // Harga sah: peringatan saja. Tanpa harga: ditanyakan, tidak disimpan Rp0.
+        if (item.harga_satuan != null) gagal(`${KOLOM_MENU_LAIN}.${i}`, peringatanMenuLain(menuLain, item.harga_satuan));
+        else {
+          gagal(`item.${i}.menu`, pesanMenuLainTanpaHarga(menuLain));
+          bertanya(URUTAN.item, tanyaHargaMenuLain(menuLain));
         }
       }
 
@@ -226,7 +259,7 @@ function periksaIsian(masukan: MasukanPeriksa): HasilPeriksa {
       const adaSelisih = ubah && item.selisih !== null && item.selisih !== 0;
       if (item.jumlah === null && !adaSelisih) {
         gagal(`item.${i}.jumlah`, "Jumlah belum jelas.");
-        const label = cocok?.nama ?? sebutan ?? "Pesanannya";
+        const label = cocok?.nama ?? menuLain ?? sebutan ?? "Pesanannya";
         bertanya(URUTAN.item, `${label} berapa ${cocok?.satuan ?? "box"}?`);
       } else {
         cekAngka(`item.${i}.jumlah`, item.bukti, item.jumlah ?? item.selisih);
@@ -400,10 +433,14 @@ function periksaIsian(masukan: MasukanPeriksa): HasilPeriksa {
     const ganda = !namaBelumTerbukti && cariGanda({ data: { ...data, pelanggan: { ...data.pelanggan, nama } },
       pesananAktif, drafMenunggu: masukan.drafMenunggu, drafId: masukan.drafId });
     if (ganda) gagal("ganda", ganda);
+    const saranPelanggan = !namaBelumTerbukti && saranPelangganSama({
+      data, teks: gabungSumber(masukan.teks, masukan.transkrip, data.transkrip), pelanggan: masukan.pelanggan });
+    if (saranPelanggan) gagal(saranPelanggan.kolom, saranPelanggan.pesan);
   }
 
   // Keraguan dari AI ikut ditampilkan, kecuali kolomnya sudah gagal.
-  data.ragu = data.ragu.filter(({ kolom }) => !["ganda", "media", "sasaran", "sasaran.ganda", "bayar.rencana", "saran.nama", KOLOM_ANGKA_BELUM_DIPAKAI].includes(kolom) && !kolom.startsWith("harga."));
+  data.ragu = data.ragu.filter(({ kolom }) => !["ganda", "media", "sasaran", "sasaran.ganda", "bayar.rencana", "saran.nama", KOLOM_ANGKA_BELUM_DIPAKAI, KOLOM_SARAN_PELANGGAN].includes(kolom)
+    && !kolom.startsWith("harga.") && !kolom.startsWith(`${KOLOM_MENU_LAIN}.`));
   for (const r of data.ragu) gagal(r.kolom, r.alasan);
 
   const sumberMedia = [...new Set(masukan.sumberMedia)];

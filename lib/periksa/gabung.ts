@@ -1,5 +1,6 @@
 // Menggabungkan jawaban pemilik (menjawab_draf) ke data draf. Hanya kolom terisi yang menimpa.
 import type { EkstraksiV1 } from "@/lib/kontrak";
+import { menuMirip, namaMenuLain } from "./menu-lain";
 import { cariMenu, samakan, sebutanMenu, type MenuAktif } from "./perubahan";
 import { cariSasaran, namaCocok, namaDalamBukti, tanpaSapaan, type PesananAktif } from "./sasaran";
 import { hariDari, hariDisebut, tanggalAngkaDisebut, tanggalCocok, tanggalJakarta } from "./tanggal";
@@ -18,24 +19,48 @@ function timpa<T extends object>(lama: T, baru: T): T {
 const namaItem = (item: Item) => [sebutanMenu(item), sebutanMenu({ menu: item.teks, teks: null })]
   .filter((n): n is string => Boolean(n)).map(samakan);
 
-function gabungItem(lama: Item[], jawaban: Item[], menu: MenuAktif[]): Item[] {
+/** Item di luar daftar menu yang sah namanya: tidak ditimpa nama menu lain dari balasan. */
+const itemMenuLain = (item: Item, menu: MenuAktif[]) => item.menu === null && !cariMenu(item.teks, menu)
+  && !menuMirip(sebutanMenu(item), menu) && Boolean(namaMenuLain(item));
+
+function gabungItem(lama: Item[], jawabanAi: Item[], menu: MenuAktif[], baru = false): Item[] {
   const hasil = lama.map((item) => ({ ...item }));
+  // Tanda harga isian web hanya disetel program, tidak dari keluaran AI.
+  const jawaban = jawabanAi.map((item) => {
+    const salinan: Item = { ...item };
+    delete salinan.harga_manual;
+    return salinan;
+  });
   for (const j of jawaban) {
     const cocok = cariMenu(j.menu, menu) ?? cariMenu(j.teks, menu);
     const nama = namaItem(cocok ? { ...j, menu: cocok.nama } : j);
+    const tanpaJumlah = j.jumlah === null && j.selisih === null;
     let posisi = hasil.findIndex((h) => namaItem(h).some((n) => nama.includes(n)));
     if (posisi < 0) {
       // Jawaban tanpa nama menu ("25") atau nama baru untuk menu yang tadinya tidak dikenal.
+      // Menu di luar daftar tidak diganti nama menu lain ("tambah Snack Box 5").
       const kurang = hasil
         .map((h, i) => ({ h, i }))
-        .filter(({ h }) => (nama.length ? h.menu === null : h.jumlah === null && h.selisih === null));
-      if (kurang.length === 1) posisi = kurang[0].i;
+        .filter(({ h }) => (nama.length ? h.menu === null && !itemMenuLain(h, menu) : h.jumlah === null && h.selisih === null));
+      // Jawaban harga tanpa nama ("30000") untuk menu di luar daftar yang belum berharga.
+      const tanpaHarga = !nama.length && j.harga_satuan != null
+        ? hasil.flatMap((h, i) => itemMenuLain(h, menu) && h.harga_satuan == null ? [i] : []) : [];
+      if (tanpaHarga.length === 1 && tanpaJumlah) posisi = tanpaHarga[0];
+      else if (kurang.length === 1) posisi = kurang[0].i;
       else if (!nama.length && hasil.length === 1) posisi = 0;
     }
-    if (posisi < 0) hasil.push({ ...j });
-    else {
+    if (posisi < 0) {
+      // Jawaban tanpa nama menu dan tanpa jumlah tidak menjadi item kosong.
+      // Pada pesanan baru, "tambah Snack Box 5" untuk menu yang belum ada berarti 5.
+      if (baru && j.jumlah === null && j.selisih !== null && j.selisih > 0) hasil.push({ ...j, jumlah: j.selisih, selisih: null });
+      else if (nama.length || !tanpaJumlah) hasil.push({ ...j });
+    } else {
       const awal = hasil[posisi];
-      const akhir = timpa(awal, nama.length ? j : { ...j, menu: null, teks: null });
+      // Nama menu berganti: harga milik sebutan lama tidak diwarisi.
+      const gantiMenu = nama.length > 0 && !namaItem(awal).some((n) => nama.includes(n));
+      const dasar = gantiMenu ? { ...awal, harga_satuan: null, bukti_harga: null } : awal;
+      if (gantiMenu) delete dasar.harga_manual;
+      const akhir = timpa(dasar, nama.length ? j : { ...j, menu: null, teks: null });
       // Jawaban tanpa angka jumlah tidak mengganti kutipan jumlah.
       if (j.jumlah === null && j.selisih === null && (awal.jumlah !== null || awal.selisih !== null)) akhir.bukti = awal.bukti ?? j.bukti;
       if (j.jumlah !== null) akhir.selisih = null;
@@ -43,9 +68,12 @@ function gabungItem(lama: Item[], jawaban: Item[], menu: MenuAktif[]): Item[] {
         akhir.jumlah = awal.jumlah + j.selisih;
         akhir.selisih = null;
       }
-      // Kutipan harga lama tetap dipakai meski kutipan jumlah diganti.
-      if (j.harga_satuan != null) akhir.bukti_harga = j.bukti_harga ?? j.bukti;
-      else if (awal.harga_satuan != null) akhir.bukti_harga = awal.bukti_harga ?? awal.bukti;
+      // Kutipan harga lama tetap dipakai meski kutipan jumlah diganti. Harga baru dari balasan
+      // menggantikan harga isian web.
+      if (j.harga_satuan != null) {
+        akhir.bukti_harga = j.bukti_harga ?? j.bukti;
+        delete akhir.harga_manual;
+      } else if (dasar.harga_satuan != null) akhir.bukti_harga = dasar.bukti_harga ?? dasar.bukti;
       hasil[posisi] = akhir;
     }
   }
@@ -68,6 +96,10 @@ export function gabungJawaban(lama: EkstraksiV1, jawaban: EkstraksiV1, menu: Men
     delete bayar.kumulatif;
   }
 
+  const pelanggan = timpa(lama.pelanggan, jawaban.pelanggan);
+  // Pilihan "sama/baru" milik nama lama; nama baru dibandingkan ulang.
+  if (jawaban.pelanggan.nama && samakan(jawaban.pelanggan.nama) !== samakan(lama.pelanggan.nama ?? "")) delete pelanggan.pilihan;
+
   const terjawab = new Set<string>();
   if (jawaban.pelanggan.nama) terjawab.add("pelanggan.nama");
   for (const kunci of ["tanggal", "jam", "cara", "alamat"] as const) {
@@ -86,8 +118,8 @@ export function gabungJawaban(lama: EkstraksiV1, jawaban: EkstraksiV1, menu: Men
     transkrip: [lama.transkrip, jawaban.transkrip].filter(Boolean).join("\n") || null,
     intent: lama.intent,
     menjawab_draf: false,
-    pelanggan: timpa(lama.pelanggan, jawaban.pelanggan),
-    item: gabungItem(lama.item, jawaban.item, menu),
+    pelanggan,
+    item: gabungItem(lama.item, jawaban.item, menu, lama.intent === "pesanan_baru"),
     kirim,
     bayar,
     ragu: [...lama.ragu.filter((r) => !terjawab.has(r.kolom)), ...jawaban.ragu],
@@ -127,7 +159,9 @@ export function jawabanUntukDraf(lama: EkstraksiV1, jawaban: EkstraksiV1, teks: 
   // Nama berbeda hanya diterima sebagai koreksi nama yang terang. Draf tanpa nama boleh dijawab dengan nama.
   const namaBeda = Boolean(namaJawaban && namaLama && !namaCocok(namaJawaban, [namaLama]));
   const koreksiNama = namaBeda && !berisiPesanan && (/\bnamanya\b|\b(?:ganti|ubah|revisi|koreksi|ralat)\s+nama\b/i.test(isi)
-    || new RegExp(`\\bbukan\\s+(?:(?:bu|ibu|pak|mbak|mas|kak)\\s+)?${tanpaSapaan(namaLama!)}\\b`, "i").test(isi));
+    || new RegExp(`\\bbukan\\s+(?:(?:bu|ibu|pak|mbak|mas|kak)\\s+)?${tanpaSapaan(namaLama!)}\\b`, "i").test(isi)
+    // Pembeda untuk nama yang sama dengan pelanggan lama: "Bu Rina Kaliurang" untuk draf "Bu Rina".
+    || (jawaban.menjawab_draf && tanpaSapaan(namaJawaban!).startsWith(`${tanpaSapaan(namaLama!)} `)));
   if (namaBeda && !koreksiNama) return false;
   const namaDiPesan = konteks.pesananAktif.flatMap((p) => [p.namaTampil, ...(p.namaLain ?? [])])
     .map((n) => namaDalamBukti(n, isi)).filter((n): n is string => Boolean(n));

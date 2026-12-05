@@ -7,39 +7,53 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useData } from "@/hooks/use-data";
-import { UbahPesananSchema, type PesananDetail, type UbahPesanan } from "@/lib/kontrak";
+import { MAKS_NAMA_MENU_LAIN, UbahPesananSchema, type PesananDetail, type UbahPesanan } from "@/lib/kontrak";
 import { formatUang } from "@/lib/format";
 import { ambilMenu } from "@/lib/ui/data/usaha";
 import { tombolKedua } from "./bersama";
 
 type ItemRiwayat = PesananDetail["item"];
-type BarisIsian = { kunci: number; menuItemId: string; jumlah: string };
+/** Nilai pilihan untuk menu di luar daftar; nama dan harganya diisi pemilik. */
+const MENU_LAIN = "menu-lain";
+type BarisIsian = { kunci: number; menuItemId: string; jumlah: string; namaLain?: string; hargaLain?: string };
 const batasJumlah = 2_147_483_647;
 
+// Baris tanpa ID menu adalah menu di luar daftar: identitasnya nama dan harga.
+const kunciBaris = (baris: Pick<BarisIsian, "menuItemId" | "namaLain" | "hargaLain">) => baris.menuItemId === MENU_LAIN
+  ? `${MENU_LAIN}:${baris.namaLain?.trim().toLowerCase()}:${Number(baris.hargaLain)}` : baris.menuItemId;
+
 export function siapkanItemPesanan(item: ItemRiwayat): BarisIsian[] {
-  return item.map(({ menuItemId, jumlah }, kunci) => ({ kunci, menuItemId: menuItemId ?? "", jumlah: String(jumlah) }));
+  return item.map(({ menuItemId, namaMenu, hargaSatuan, jumlah }, kunci) => menuItemId
+    ? { kunci, menuItemId, jumlah: String(jumlah) }
+    : { kunci, menuItemId: MENU_LAIN, jumlah: String(jumlah), namaLain: namaMenu, hargaLain: String(hargaSatuan) });
 }
 
 export function alasanKunciItem(riwayat: ItemRiwayat) {
-  const id = riwayat.map(({ menuItemId }) => menuItemId);
-  if (id.some((menuItemId) => !menuItemId)) return "Ada item yang belum tertaut ke menu.";
+  const id = riwayat.flatMap(({ menuItemId }) => menuItemId ? [menuItemId] : []);
   if (new Set(id).size !== id.length) return "Ada item yang memakai menu yang sama.";
 }
 
 export function bacaPerubahanItem(riwayat: ItemRiwayat, isian: BarisIsian[]): { item?: UbahPesanan["item"]; galat?: string } {
   if (alasanKunciItem(riwayat)) return {};
-  const jumlahAwal = new Map(riwayat.map(({ menuItemId, jumlah }) => [menuItemId, jumlah]));
-  const calon = isian.map(({ menuItemId, jumlah }) => ({ menuItemId, jumlah: Number(jumlah) }));
-  const id = new Set(calon.map(({ menuItemId }) => menuItemId));
-  if (jumlahAwal.size === calon.length && id.size === calon.length
-    && calon.every(({ menuItemId, jumlah }) => jumlahAwal.get(menuItemId) === jumlah)) return {};
+  const jumlahAwal = new Map(siapkanItemPesanan(riwayat).map((baris) => [kunciBaris(baris), Number(baris.jumlah)]));
+  const kunci = new Set(isian.map(kunciBaris));
+  if (jumlahAwal.size === isian.length && kunci.size === isian.length
+    && isian.every((baris) => jumlahAwal.get(kunciBaris(baris)) === Number(baris.jumlah))) return {};
 
-  if (!calon.length) return { galat: "Sisakan setidaknya satu menu dalam pesanan." };
-  if (id.has("")) return { galat: "Pilih menu untuk setiap item." };
-  if (id.size !== calon.length) return { galat: "Tiap menu cukup ditulis satu kali." };
+  if (!isian.length) return { galat: "Sisakan setidaknya satu menu dalam pesanan." };
+  if (isian.some(({ menuItemId }) => !menuItemId)) return { galat: "Pilih menu untuk setiap item." };
+  const lain = isian.filter(({ menuItemId }) => menuItemId === MENU_LAIN);
+  if (lain.some(({ namaLain, hargaLain }) => !namaLain?.trim() || !(Number(hargaLain) >= 1000))) {
+    return { galat: "Isi nama dan harga (minimal Rp1.000) untuk menu lain." };
+  }
+  const nama = isian.map((baris) => baris.menuItemId === MENU_LAIN ? `${MENU_LAIN}:${baris.namaLain?.trim().toLowerCase()}` : baris.menuItemId);
+  if (new Set(nama).size !== isian.length) return { galat: "Tiap menu cukup ditulis satu kali." };
+  const calon = isian.map(({ menuItemId, jumlah, namaLain, hargaLain }) => menuItemId === MENU_LAIN
+    ? { menuItemId: null, namaMenu: namaLain?.trim() ?? "", hargaSatuan: Number(hargaLain), jumlah: Number(jumlah) }
+    : { menuItemId, jumlah: Number(jumlah) });
   const hasil = UbahPesananSchema.shape.item.safeParse(calon);
   if (!hasil.success || calon.some(({ jumlah }) => jumlah > batasJumlah)) {
-    return { galat: "Isi jumlah dengan angka bulat lebih dari nol dan periksa jumlah yang terlalu besar." };
+    return { galat: "Isi jumlah dan harga dengan angka bulat lebih dari nol dan periksa angka yang terlalu besar." };
   }
   return { item: hasil.data };
 }
@@ -69,7 +83,8 @@ export function IsianItemPesanan({ riwayat, item, onUbah, sibuk }: {
   }
 
   const terpakai = new Set(item.map(({ menuItemId }) => menuItemId));
-  const bisaTambah = !terpakai.has("") && [...pilihan.keys()].some((menuItemId) => !terpakai.has(menuItemId));
+  // Menu lain selalu bisa ditambah, jadi baris baru tetap mungkin walau semua menu terpakai.
+  const bisaTambah = !terpakai.has("");
 
   return (
     <>
@@ -86,8 +101,10 @@ export function IsianItemPesanan({ riwayat, item, onUbah, sibuk }: {
         </p>
       )}
       <ul className="grid min-w-0 gap-2">
-        {item.map(({ kunci, menuItemId, jumlah }, indeks) => {
-          const menu = pilihan.get(menuItemId);
+        {item.map(({ kunci, menuItemId, jumlah, namaLain, hargaLain }, indeks) => {
+          const lain = menuItemId === MENU_LAIN;
+          const menu = lain ? (Number(hargaLain) > 0 ? { nama: namaLain?.trim() || "Menu lain", harga: Number(hargaLain) } : undefined)
+            : pilihan.get(menuItemId);
           const label = menu?.nama ?? `item ${indeks + 1}`;
           const subtotal = menu && menu.harga * Number(jumlah);
           return (
@@ -106,8 +123,26 @@ export function IsianItemPesanan({ riwayat, item, onUbah, sibuk }: {
                         <span className="wrap-anywhere">{opsi.nama}</span>
                       </SelectItem>
                     ))}
+                    <SelectItem value={MENU_LAIN} className="min-h-touch md:min-h-9">Menu lain (di luar daftar)</SelectItem>
                   </SelectContent>
                 </Select>
+                {lain && (
+                  <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_9rem]">
+                    <div className="grid min-w-0 gap-1.5">
+                      <Label htmlFor={`${id}-nama-lain-${kunci}`}>Nama menu</Label>
+                      <Input id={`${id}-nama-lain-${kunci}`} required maxLength={MAKS_NAMA_MENU_LAIN} value={namaLain ?? ""}
+                        placeholder="Misalnya Nasi Liwet" className={gayaKontrol} disabled={sibuk}
+                        onChange={(event) => ubah(kunci, { namaLain: event.target.value })} />
+                    </div>
+                    <div className="grid min-w-0 gap-1.5">
+                      <Label htmlFor={`${id}-harga-lain-${kunci}`}>Harga per satuan</Label>
+                      <Input id={`${id}-harga-lain-${kunci}`} required inputMode="numeric" value={hargaLain ?? ""}
+                        aria-describedby={`${id}-harga-lain-${kunci}-petunjuk`} className={gayaKontrol} disabled={sibuk}
+                        onChange={(event) => ubah(kunci, { hargaLain: event.target.value.replace(/\D/g, "") })} />
+                      <p id={`${id}-harga-lain-${kunci}-petunjuk`} className="text-caption text-muted-foreground">Minimal Rp1.000.</p>
+                    </div>
+                  </div>
+                )}
               </div>
               <div className="grid max-w-28 min-w-0 gap-1.5">
                 <Label htmlFor={`${id}-jumlah-${kunci}`}>Jumlah <span className="sr-only">{label}</span></Label>

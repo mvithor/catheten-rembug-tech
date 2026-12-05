@@ -17,7 +17,7 @@ import { rencanaBayarDraf } from "@/lib/periksa/rencana-bayar";
 import { judulKartuDraf, namaDitandai, namaTampilDraf, namaUntukKalimat } from "@/lib/ui/data/nama-draf";
 import { tanggalAcuanPesanan } from "@/lib/ui/data/pesanan";
 import { usePutusanDraf, type PutusanDraf } from "@/hooks/use-putusan-draf";
-import { CaraKirimSchema, type Draf, type Menu, type UbahDraf } from "@/lib/kontrak";
+import { CaraKirimSchema, MAKS_HARGA_MENU_LAIN, MAKS_NAMA_MENU_LAIN, type Draf, type Menu, type UbahDraf } from "@/lib/kontrak";
 import { formatTanggal, formatUang } from "@/lib/ui/format";
 import { toast } from "sonner";
 import { KutipanDraf, PemeriksaanDraf } from "./bukti-cek";
@@ -25,8 +25,19 @@ import { bukanGanda, PeringatanGanda, SalinTeksTanya } from "./ganda-tanya";
 import { KonfirmasiSetujui, KonfirmasiTolak } from "./konfirmasi-cek";
 import { KutipanIsian } from "./kutipan-isian";
 import { kelasIsian, kelasRagu, PilihanBayar, PilihanJam } from "./pilihan-cek";
+import { KOLOM_MENU_LAIN } from "@/lib/periksa/menu-lain";
+import { KOLOM_SARAN_PELANGGAN } from "@/lib/periksa/pelanggan-sama";
 
-type IsianItem = { id: number; menuItemId: string; jumlah: string };
+/** Nilai pilihan untuk menu di luar daftar; nama dan harganya diisi pemilik. */
+export const MENU_LAIN = "menu-lain";
+type IsianItem = { id: number; menuItemId: string; jumlah: string; namaLain?: string; hargaLain?: string };
+
+const hargaLainSah = (harga?: string) => {
+  const nilai = Number(harga);
+  return Number.isSafeInteger(nilai) && nilai >= 1000 && nilai <= MAKS_HARGA_MENU_LAIN;
+};
+export const itemLainSah = ({ menuItemId, namaLain, hargaLain }: IsianItem) =>
+  menuItemId === MENU_LAIN && Boolean(namaLain?.trim()) && (namaLain?.trim().length ?? 0) <= MAKS_NAMA_MENU_LAIN && hargaLainSah(hargaLain);
 
 export function isianItem(draf: Draf, menu: Menu[]): IsianItem[] {
   const sasaran = draf.jenis === "ubah" ? draf.sasaran : null;
@@ -42,6 +53,11 @@ export function isianItem(draf: Draf, menu: Menu[]): IsianItem[] {
     const diusulkan = pilihan && hasilUbah.find((satu) =>
       kunciMenu(satu) === (satu.menuItemId ? pilihan.id : samakan(pilihan.nama)));
     const jumlah = baris.jumlah ?? (diusulkan ? diusulkan.jumlah : null);
+    // Pesanan baru dengan sebutan yang tidak ada di daftar menjadi "Menu lain".
+    if (!pilihan && !sasaran && draf.jenis === "pesanan_baru" && baris.teks) {
+      return { id, menuItemId: MENU_LAIN, jumlah: jumlah !== null ? String(jumlah) : "",
+        namaLain: baris.teks, hargaLain: baris.harga_satuan != null ? String(baris.harga_satuan) : "" };
+    }
     return { id, menuItemId: pilihan?.id ?? "", jumlah: jumlah !== null ? String(jumlah) : "" };
   });
   if (sasaran) return item;
@@ -131,11 +147,12 @@ export function KartuKeputusan({ draf, menu, judul, deskripsi, posisi, selesai, 
   const alamat = ubah.alamat ?? data.kirim.alamat ?? jadwalLama?.alamat ?? "";
   const statusBayar = ubah.statusBayar ?? data.bayar.status;
   const nominal = ubah.nominal === undefined ? data.bayar.nominal : ubah.nominal;
-  const itemsValid = items.length > 0 && items.every(({ jumlah, menuItemId }) => {
-    const banyak = Number(jumlah);
-    return menu.some(({ id }) => id === menuItemId) && Number.isSafeInteger(banyak) && banyak > 0;
+  const itemsValid = items.length > 0 && items.every((baris) => {
+    const banyak = Number(baris.jumlah);
+    return (menu.some(({ id }) => id === baris.menuItemId) || itemLainSah(baris)) && Number.isSafeInteger(banyak) && banyak > 0;
   });
-  const totalItem = items.reduce((subtotal, { id, menuItemId, jumlah }) => {
+  const totalItem = items.reduce((subtotal, { id, menuItemId, jumlah, hargaLain }) => {
+    if (menuItemId === MENU_LAIN) return subtotal + (hargaLainSah(hargaLain) ? Number(hargaLain) : 0) * Number(jumlah);
     const menuTerpilih = menu.find((satu) => satu.id === menuItemId);
     const itemLama = data.item[id];
     const hargaKhusus = itemLama?.menu === menuTerpilih?.nama ? itemLama?.harga_satuan : null;
@@ -168,7 +185,9 @@ export function KartuKeputusan({ draf, menu, judul, deskripsi, posisi, selesai, 
   async function simpan() {
     if (!adaPerubahan) return asal;
     const patch: UbahDraf = { ...ubah };
-    if (itemDiubah) patch.item = items.map(({ menuItemId, jumlah }) => ({ menuItemId, jumlah: Number(jumlah) }));
+    if (itemDiubah) patch.item = items.map(({ menuItemId, jumlah, namaLain, hargaLain }) => menuItemId === MENU_LAIN
+      ? { menuItemId: null, namaMenu: namaLain?.trim() ?? "", hargaSatuan: Number(hargaLain), jumlah: Number(jumlah) }
+      : { menuItemId, jumlah: Number(jumlah) });
     const tersimpan = await ubahDraf(asal.id, patch);
     setAsal(tersimpan);
     setDrafTerakhir(draf);
@@ -197,7 +216,7 @@ export function KartuKeputusan({ draf, menu, judul, deskripsi, posisi, selesai, 
     void kerjakan(async () => {
       const simpanan = await simpan();
       if (kekuranganDraf(simpanan).length) {
-        setGalat("Lengkapi menu, jumlah, dan tanggal kirim sebelum menyetujui.");
+        setGalat("Lengkapi menu, harga menu di luar daftar, jumlah, dan tanggal kirim sebelum menyetujui.");
         return;
       }
       const masihRagu = pesanRagu(simpanan);
@@ -212,6 +231,9 @@ export function KartuKeputusan({ draf, menu, judul, deskripsi, posisi, selesai, 
   const kirimDiubah = [ubah.tanggalKirim, ubah.jamKirim, ubah.cara, ubah.alamat].some((isi) => isi !== undefined);
   const bayarDiubah = ubah.statusBayar !== undefined || ubah.nominal !== undefined;
   const raguNama = ubah.namaPelanggan === undefined ? raguPada(asal, "pelanggan.nama") : undefined;
+  // Nama sama dengan pelanggan lama, alamat/telepon beda: pemilik memilih sama atau baru.
+  const saranPelanggan = raguPada(asal, KOLOM_SARAN_PELANGGAN);
+  const pilihanPelanggan = ubah.pelangganPilihan ?? data.pelanggan.pilihan;
   const raguTanggal = ubah.tanggalKirim === undefined ? raguPada(asal, "kirim.tanggal") : undefined;
   const raguJam = ubah.jamKirim === undefined ? raguPada(asal, "kirim.jam") : undefined;
   const raguCara = ubah.cara === undefined ? raguPada(asal, "kirim.cara") : undefined;
@@ -286,10 +308,29 @@ export function KartuKeputusan({ draf, menu, judul, deskripsi, posisi, selesai, 
               <Input id="nama-cek" className={cn(kelasIsian, raguNama && kelasRagu)} value={nama}
                 aria-describedby={raguNama ? "nama-cek-ragu" : undefined}
                 onChange={(event) => kolomDiubah({ namaPelanggan: event.target.value })} />
+              {(saranPelanggan || pilihanPelanggan) && (
+                <div role="group" aria-labelledby="pilihan-pelanggan-cek" className="grid gap-2">
+                  <p id="pilihan-pelanggan-cek" className="text-caption wrap-anywhere">
+                    {saranPelanggan ?? (pilihanPelanggan === "baru" ? "Dicatat sebagai pelanggan baru." : "Dicatat sebagai pelanggan yang sama.")}
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    <Button type="button" variant={pilihanPelanggan === "sama" ? "default" : "secondary"} aria-pressed={pilihanPelanggan === "sama"}
+                      className="h-touch md:h-9" onClick={() => kolomDiubah({ pelangganPilihan: "sama" })}>Pelanggan yang sama</Button>
+                    <Button type="button" variant={pilihanPelanggan === "baru" ? "default" : "secondary"} aria-pressed={pilihanPelanggan === "baru"}
+                      className="h-touch md:h-9" onClick={() => kolomDiubah({ pelangganPilihan: "baru" })}>Pelanggan baru</Button>
+                  </div>
+                  {pilihanPelanggan === "baru" && (
+                    <p className="text-caption text-muted-foreground">Tambahkan pembeda pada nama di atas agar mudah dibedakan.</p>
+                  )}
+                </div>
+              )}
             </Kolom>}
             {items.map((item, indeks) => {
               const pilihan = menu.find(({ id }) => id === item.menuItemId);
-              const raguMenu = !itemDiubah ? raguPada(asal, "item") ?? raguPada(asal, "item." + indeks + ".menu") : undefined;
+              const raguMenu = !itemDiubah ? raguPada(asal, "item") ?? raguPada(asal, "item." + indeks + ".menu")
+                ?? raguPada(asal, KOLOM_MENU_LAIN + "." + indeks) : undefined;
+              const lain = item.menuItemId === MENU_LAIN;
+              const ubahBaris = (isi: Partial<IsianItem>) => itemBerubah(items.map((baris) => baris.id === item.id ? { ...baris, ...isi } : baris));
               const raguJumlah = !itemDiubah ? raguPada(asal, "item." + indeks + ".jumlah") : undefined;
               const namaMenu = "menu-cek-" + item.id;
               const idJumlah = "jumlah-cek-" + item.id;
@@ -299,8 +340,27 @@ export function KartuKeputusan({ draf, menu, judul, deskripsi, posisi, selesai, 
                     <Select value={item.menuItemId} onValueChange={(menuItemId) => itemBerubah(items.map((baris) => baris.id === item.id ? { ...baris, menuItemId } : baris))}>
                       <SelectTrigger id={namaMenu} className={cn(kelasIsian, "data-[size=default]:h-touch md:data-[size=default]:h-10", raguMenu && kelasRagu)}
                         aria-describedby={raguMenu ? namaMenu + "-ragu" : undefined}><SelectValue placeholder="Pilih menu" /></SelectTrigger>
-                      <SelectContent>{menu.map(({ id, nama }) => <SelectItem value={id} key={id} className="min-h-touch md:min-h-9">{nama}</SelectItem>)}</SelectContent>
+                      <SelectContent>
+                        {menu.map(({ id, nama }) => <SelectItem value={id} key={id} className="min-h-touch md:min-h-9">{nama}</SelectItem>)}
+                        {asal.jenis === "pesanan_baru" && <SelectItem value={MENU_LAIN} className="min-h-touch md:min-h-9">Menu lain (di luar daftar)</SelectItem>}
+                      </SelectContent>
                     </Select>
+                    {lain && (
+                      <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_9rem]">
+                        <div className="grid min-w-0 gap-1">
+                          <Label htmlFor={namaMenu + "-nama"}>Nama menu</Label>
+                          <Input id={namaMenu + "-nama"} className={kelasIsian} maxLength={MAKS_NAMA_MENU_LAIN} value={item.namaLain ?? ""}
+                            placeholder="Misalnya Nasi Liwet" onChange={(event) => ubahBaris({ namaLain: event.target.value })} />
+                        </div>
+                        <div className="grid min-w-0 gap-1">
+                          <Label htmlFor={namaMenu + "-harga"}>Harga per satuan</Label>
+                          <Input id={namaMenu + "-harga"} className={kelasIsian} inputMode="numeric" value={item.hargaLain ?? ""}
+                            aria-describedby={namaMenu + "-harga-petunjuk"}
+                            onChange={(event) => ubahBaris({ hargaLain: event.target.value.replace(/\D/g, "") })} />
+                          <p id={namaMenu + "-harga-petunjuk"} className="text-caption text-muted-foreground">Minimal Rp1.000.</p>
+                        </div>
+                      </div>
+                    )}
                   </Kolom>
                   <Kolom id={idJumlah} label="Jumlah" ragu={raguJumlah} className={cn("order-2", indeks === 0 && "md:order-3")}>
                     <div className="relative">

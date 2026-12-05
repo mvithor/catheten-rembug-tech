@@ -4,7 +4,7 @@ import { tambahMenu, ubahMenu } from "./menu";
 
 const { kueri, transaction } = vi.hoisted(() => ({
   kueri: {
-    pesanan: { findOne: vi.fn(), update: vi.fn() },
+    pesanan: { findOne: vi.fn(), update: vi.fn(), findAll: vi.fn() },
     itemPesanan: { findAll: vi.fn(), destroy: vi.fn(), bulkCreate: vi.fn() },
     menu: { findAll: vi.fn(), create: vi.fn(), update: vi.fn() },
     pembayaran: { findAll: vi.fn() },
@@ -29,6 +29,7 @@ beforeEach(() => {
   kueri.itemPesanan.findAll.mockResolvedValue([model({ menuItemId: "m2", namaMenu: "Snack Box", jumlah: 25, hargaSatuan: 12000 })]);
   kueri.menu.findAll.mockResolvedValue([model({ id: "m2", nama: "Snack Box", harga: 12000 })]);
   kueri.pembayaran.findAll.mockResolvedValue([model({ jumlah: 100000 })]);
+  kueri.pesanan.findAll.mockResolvedValue([]);
 });
 
 describe("ubah pesanan dari web", () => {
@@ -46,6 +47,18 @@ describe("ubah pesanan dari web", () => {
     expect(kueri.menu.update).not.toHaveBeenCalled();
     expect(kueri.pesanan.update).not.toHaveBeenCalled();
     expect(kueri.itemPesanan.bulkCreate).not.toHaveBeenCalled();
+  });
+
+  it("menambah menu di luar daftar dengan nama dan harga dari pemilik, ID menu kosong", async () => {
+    // Ringkasan sesudah simpan tidak diuji di sini.
+    await ubahPesanan("akun-a", "pesanan-1", { item: [
+      { menuItemId: "m2", jumlah: 25 }, { menuItemId: null, namaMenu: " Nasi Liwet ", hargaSatuan: 30000, jumlah: 20 },
+    ], alasan: "Uji" }, db).catch(() => undefined);
+    expect(kueri.itemPesanan.bulkCreate).toHaveBeenCalledWith([
+      { menuItemId: "m2", namaMenu: "Snack Box", jumlah: 25, hargaSatuan: 12000, orderId: "pesanan-1" },
+      { menuItemId: null, namaMenu: "Nasi Liwet", jumlah: 20, hargaSatuan: 30000, orderId: "pesanan-1" },
+    ], { transaction });
+    expect(kueri.pesanan.update).toHaveBeenCalledWith(expect.objectContaining({ total: 25 * 12000 + 20 * 30000 }), expect.anything());
   });
 
   it("menolak total baru di bawah uang yang sudah dibayar dengan 409", async () => {

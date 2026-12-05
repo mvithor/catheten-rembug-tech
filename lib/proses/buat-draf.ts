@@ -4,7 +4,7 @@ import type { Draft } from "@/db/models";
 import { ekstrak, type BerkasAI, type HasilEkstrak } from "@/lib/ai";
 import { getDb, kueriAkun } from "@/lib/db";
 import {
-  ambilDrafMenunggu, ambilMenuDraf, ambilPesanDraf, ambilSasaranDraf, sumberMediaDraf, teksPesanDraf,
+  ambilDrafMenunggu, ambilMenuDraf, ambilPelangganDraf, ambilPesanDraf, ambilSasaranDraf, sumberMediaDraf, teksPesanDraf,
 } from "@/lib/layanan/konteks-draf";
 import { teksTanyaPelanggan } from "@/lib/layanan/teks-tanya";
 import type { KelompokPesan, PesanDiklaim } from "@/lib/layanan/pesan-masuk";
@@ -173,6 +173,7 @@ async function buatDraf(
       if (menuKoreksiAmbigu(lama.data, jawaban)) return { jenis: "menu" } as const;
       const pesanLama = await ambilPesanDraf(kueri, lama.id, transaction);
       const drafMenunggu = await ambilDrafMenunggu(kueri, transaction);
+      const pelanggan = lama.jenis === "pesanan_baru" ? await ambilPelangganDraf(kueri, transaction) : [];
       const teksKoreksi = [teks, jawaban.transkrip].filter(Boolean).join("\n");
       const teksLama = teksPesanDraf(pesanLama) || lama.data.transkrip || "";
       const teksGabungan = [teksLama, teksKoreksi].filter(Boolean).join("\n");
@@ -183,7 +184,7 @@ async function buatDraf(
         teksKoreksi: jawaban.bayar.nominal === null ? undefined : teksKoreksi,
         menu, pesananAktif, drafMenunggu, drafId: lama.id, sekarang, janganAlihkan: true,
         sumberMedia: sumberMediaDraf([...pesanLama, ...pesan]),
-        sasaranTerpilih: pesananAktif.find(({ id }) => id === lama.orderId),
+        sasaranTerpilih: pesananAktif.find(({ id }) => id === lama.orderId), pelanggan,
       });
       const { data, pemeriksaan, pertanyaan, orderId } = hasilPeriksa;
       const updatedAt = new Date(Math.max(Date.now(), (lama.updatedAt?.getTime() ?? 0) + 1));
@@ -212,8 +213,9 @@ async function buatDraf(
   }
 
   const drafMenunggu = await ambilDrafMenunggu(kueri);
+  const pelanggan = hasil.data.intent === "pesanan_baru" ? await ambilPelangganDraf(kueri) : [];
   const cek = periksa({
-    ekstraksi: hasil.data, teks, menu, pesananAktif, drafMenunggu, sekarang, sumberMedia: sumberMediaDraf(pesan),
+    ekstraksi: hasil.data, teks, menu, pesananAktif, drafMenunggu, sekarang, sumberMedia: sumberMediaDraf(pesan), pelanggan,
   });
   const { data, pemeriksaan, pertanyaan, orderId } = cek;
   const jenis = data.intent;

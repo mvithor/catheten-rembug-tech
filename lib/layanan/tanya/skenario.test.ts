@@ -423,6 +423,25 @@ describe("B8 menu", () => {
   });
 });
 
+describe("butir 10 menu di luar daftar", () => {
+  const liwet = [
+    ...PESANAN,
+    pesanan(6, 2, { menu: "Nasi Liwet", jumlah: 20, harga: 30000 }),
+    pesanan(7, 1, { menu: "nasi liwet.", jumlah: 5, harga: 30000 }),
+  ];
+  it("'siapa pesan nasi liwet?' mencari di nama menu pesanan", async () => {
+    const { jawaban } = await jawab({ jenis: "pesanan", menu: "nasi liwet" }, { pesanan: liwet });
+    expect(jawaban).toMatchObject({ jenis: "pesanan", total: 2 });
+    if (jawaban.jenis !== "pesanan") throw new Error(jawaban.jenis);
+    expect(jawaban.pesanan.map((satu) => satu.namaTampil).sort()).toEqual(["Bu Sari", "Pak Sari"]);
+  });
+  it("daftar masak mengelompokkan nama menu lain yang dinormalkan", async () => {
+    const { jawaban } = await jawab({ jenis: "daftar_masak", ...hari("2026-12-06") }, { pesanan: liwet });
+    if (jawaban.jenis !== "daftar_masak") throw new Error(jawaban.jenis);
+    expect(jawaban.daftar).toContainEqual({ namaMenu: "Nasi Liwet", jumlah: 25 });
+  });
+});
+
 describe("B9 belum dicek", () => {
   it("draf menunggu yang sama dengan halaman Perlu dicek", async () => {
     const { baris, jawaban, model } = await jawab({ jenis: "belum_dicek" });
