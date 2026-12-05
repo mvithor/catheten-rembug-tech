@@ -2,7 +2,7 @@ import { Op } from "sequelize";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ekstraksi, item, kirim, MENU, pesanan, SEKARANG } from "@/lib/periksa/contoh";
 import type { KelompokPesan } from "@/lib/layanan/pesan-masuk";
-import { TEKS_BUKAN_PESANAN } from "@/lib/wa/teks";
+import { TEKS_BUKAN_PESANAN, TEKS_KARTU_TANPA_PERUBAHAN } from "@/lib/wa/teks";
 import { pesanAngkaBelumDipakai } from "@/lib/periksa/batas";
 import { TEKS_TANYA_KOSONG } from "@/lib/wa/teks-jawab";
 import { buatDrafDariWeb, buatDrafDariWhatsApp } from "./buat-draf";
@@ -16,7 +16,7 @@ const { kueri, ekstrak, transaksi, transaction, kirimKartu, kirimTeks, unduhMedi
     pesanan: { findAll: vi.fn(), findOne: vi.fn() },
     pembayaran: { findAll: vi.fn() },
     draf: { create: vi.fn(), update: vi.fn(), findOne: vi.fn(), findAll: vi.fn() },
-    pesanMasuk: { update: vi.fn(), findAll: vi.fn() },
+    pesanMasuk: { update: vi.fn(), findAll: vi.fn(), findOne: vi.fn() },
     panggilanAi: { create: vi.fn() },
   },
   ekstrak: vi.fn(), transaksi: vi.fn(), transaction: { LOCK: { UPDATE: "UPDATE", NO_KEY_UPDATE: "NO KEY UPDATE" } },
@@ -606,5 +606,72 @@ describe("tanya ke bot", () => {
     expect(cariJawaban).not.toHaveBeenCalled();
     expect(kueri.draf.create).not.toHaveBeenCalled();
     expect(kueri.panggilanAi.create).toHaveBeenCalledOnce();
+  });
+});
+
+describe("balasan satu kata dan jawaban tanpa perubahan", () => {
+  const dataLengkap = { ...data, kirim: kirim({ tanggal: "2026-12-08", jam: "17:00", cara: "diambil", bukti: "8 Des jam 5 sore" }) };
+  const aktif = (lain: object = {}) => ({ id: "draf-1", jenis: "pesanan_baru", status: "menunggu", data: dataLengkap,
+    pertanyaan: [], orderId: null, pemeriksaan: [], kartuWaId: "wamid.lama", createdAt: SEKARANG, updatedAt: SEKARANG, ...lain });
+  const suara = { ...milikUji, pesan: [{ ...milikUji.pesan[0], tipe: "suara" as const, isi: null }] };
+  const transkrip = (teks: string) =>
+    ekstrak.mockResolvedValue({ ...catatan, berhasil: true, galat: null, data: ekstraksi({ menjawab_draf: true, transkrip: teks }) });
+
+  beforeEach(() => unduhMedia.mockResolvedValue({ ok: true, data: new Uint8Array([1]), mimeType: "audio/ogg" }));
+
+  it.each([["Satujui", "setujui"], ["Tolak.", "tolak"]])("suara %j atas kartu aktif menjadi aksi %s tanpa mengubah draf", async (teks, aksi) => {
+    kueri.draf.findOne.mockResolvedValue(model(aktif()));
+    transkrip(teks);
+    await expect(buatDrafDariWhatsApp(suara, SEKARANG, "draf-1")).resolves.toEqual({ status: "aksi", aksi, draftId: "draf-1" });
+    expect(kueri.pesanMasuk.update).toHaveBeenCalledExactlyOnceWith({ transkrip: teks }, { where: { id: "p0" } });
+    expect(kueri.panggilanAi.create).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ draftId: "draf-1" }));
+    expect(kueri.draf.update).not.toHaveBeenCalled();
+    expect(kirimKartu).not.toHaveBeenCalled();
+    expect(kirimTeks).not.toHaveBeenCalled();
+  });
+
+  it("suara kalimat panjang tetap jawaban, dan suara satu kata tanpa draf aktif bukan aksi", async () => {
+    kueri.draf.findOne.mockResolvedValue(model(aktif()));
+    transkrip("setujui tapi jamnya 6");
+    await expect(buatDrafDariWhatsApp(suara, SEKARANG, "draf-1")).resolves.toBeUndefined();
+    transkrip("Satujui");
+    await expect(buatDrafDariWhatsApp(suara, SEKARANG)).resolves.toBeUndefined();
+  });
+
+  it("percobaan ulang suara yang sudah memutus draf mengulang aksi tanpa AI", async () => {
+    kueri.pesanMasuk.findOne.mockResolvedValue(model({ transkrip: "Satujui" }));
+    const ulang = { ...suara, pesan: [{ ...suara.pesan[0], draftId: "draf-1" }] };
+    await expect(buatDrafDariWhatsApp(ulang, SEKARANG)).resolves.toEqual({ status: "aksi", aksi: "setujui", draftId: "draf-1" });
+    expect(ekstrak).not.toHaveBeenCalled();
+  });
+
+  it("jawaban yang tidak mengubah kartu dibalas penjelasan, kartu tidak dikirim ulang", async () => {
+    // Alur nyata: kartu diperbarui oleh "jam 5 sore", terkirim, lalu pemilik membalas tanpa isi baru.
+    const draf = aktif({ data: { ...dataLengkap, kirim: { ...dataLengkap.kirim, jam: null } } });
+    kueri.draf.findOne.mockImplementation(() => model(draf));
+    kueri.draf.update.mockImplementation((patch) => Object.assign(draf, patch));
+    // Pesan yang sudah tertaut draf, termasuk "jam 5 sore" setelah disimpan.
+    kueri.pesanMasuk.findAll.mockResolvedValue(["Bu Uji 25 Snack Box, ambil 8 Des, DP Rp50.000", "jam 5 sore"]
+      .map((isi, i) => model({ ...milikUji.pesan[0], id: `lama-${i}`, isi })));
+    const jawab = async (id: string, isi: string, hasil: ReturnType<typeof ekstraksi>) => {
+      ekstrak.mockResolvedValueOnce({ ...catatan, berhasil: true, galat: null, data: hasil });
+      await buatDrafDariWhatsApp({ ...milikUji, pesan: [{ ...milikUji.pesan[0], id, isi }] }, SEKARANG, "draf-1");
+    };
+    await jawab("p-jam", "jam 5 sore", ekstraksi({ menjawab_draf: true, kirim: kirim({ jam: "17:00", bukti: "jam 5 sore" }) }));
+    expect(kirimKartu).toHaveBeenCalledOnce();
+    const versi = kueri.draf.update.mock.calls.length;
+    await jawab("p-oke", "oke", ekstraksi({ menjawab_draf: true }));
+    expect(kirimKartu).toHaveBeenCalledOnce();
+    expect(kueri.draf.update).toHaveBeenCalledTimes(versi);
+    expect(kirimTeks).toHaveBeenCalledExactlyOnceWith(milikUji.nomorWa, TEKS_KARTU_TANPA_PERUBAHAN, "kartu-tetap:p-oke");
+  });
+
+  it("jawaban yang mengubah kartu tetap mengirim kartu baru", async () => {
+    kueri.draf.findOne.mockResolvedValue(model(aktif()));
+    ekstrak.mockResolvedValue({ ...catatan, berhasil: true, galat: null,
+      data: ekstraksi({ menjawab_draf: true, kirim: kirim({ jam: "18:00", bukti: "jam 6" }) }) });
+    await buatDrafDariWhatsApp({ ...milikUji, pesan: [{ ...milikUji.pesan[0], isi: "jam 6" }] }, SEKARANG, "draf-1");
+    expect(kirimKartu).toHaveBeenCalledOnce();
+    expect(kirimTeks).not.toHaveBeenCalledWith(milikUji.nomorWa, TEKS_KARTU_TANPA_PERUBAHAN, expect.anything());
   });
 });

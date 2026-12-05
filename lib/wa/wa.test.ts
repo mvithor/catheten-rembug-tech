@@ -257,18 +257,51 @@ describe("teks bot", () => {
     expect(kartu).toContain("Menu 29 x 1\nKirim:");
   });
 
-  it("menulis balasan tersimpan persis contoh", () => {
-    expect(
-      teksTersimpan({
-        tanggalKirim: "2026-12-08",
-        jumlahPesanan: 1,
-        totalBox: 25,
-        tautan: "<tautan>",
-        pelanggan: { nama: "Mbak Ayu", item: [{ namaMenu: "Snack Box", jumlah: 25 }] },
-      }),
-    ).toBe(
-      'Tersimpan.\nSelasa, 8 Des: 1 pesanan, 25 box.\nTeks untuk pelanggan: "Baik Mbak Ayu, pesanan Snack Box 25 box untuk Selasa 8 Des sudah kami catat."\nLihat pesanan: <tautan>',
-    );
+  it("menulis balasan tersimpan sebagai dua pesan: ringkasan pemilik dan teks pelanggan tanpa tautan", () => {
+    const hasil = teksTersimpan({
+      tanggalKirim: "2026-12-08",
+      jumlahPesanan: 1,
+      itemHarian: [{ namaMenu: "Snack Box", jumlah: 25, satuan: "box" }],
+      tautan: "<tautan>",
+      pesanan: { nama: "Mbak Ayu", item: [{ namaMenu: "Snack Box", jumlah: 25, satuan: "box" }] },
+      untukPelanggan: true,
+    });
+    expect(hasil.pemilik).toBe([
+      "Tersimpan: Mbak Ayu, Snack Box 25 box, Selasa 8 Des.",
+      "",
+      "Total Selasa, 8 Des: 1 pesanan, 25 box",
+      "Lihat pesanan: <tautan>",
+      "Pesan berikut bisa diteruskan ke pelanggan.",
+    ].join("\n"));
+    expect(hasil.pelanggan).toBe("Baik Mbak Ayu, pesanan Snack Box 25 box untuk Selasa 8 Des sudah kami catat.");
+  });
+
+  it("tersimpan memakai satuan item, menjumlah per satuan, dan tanpa nama tetap bisa diteruskan", () => {
+    const hasil = teksTersimpan({
+      tanggalKirim: "2026-12-07",
+      jumlahPesanan: 7,
+      itemHarian: [{ namaMenu: "Paket A", jumlah: 249, satuan: "box" }, { namaMenu: "Tumpeng Mini", jumlah: 10, satuan: "porsi" }],
+      tautan: "<tautan>",
+      pesanan: { nama: null, item: [{ namaMenu: "Tumpeng Mini", jumlah: 10, satuan: "porsi" }] },
+      untukPelanggan: true,
+    });
+    expect(hasil.pemilik).toContain("Tersimpan: Tumpeng Mini 10 porsi, Senin 7 Des.\n\nTotal Senin, 7 Des: 7 pesanan, 249 box, 10 porsi\n");
+    expect(hasil.pelanggan).toBe("Baik, pesanan Tumpeng Mini 10 porsi untuk Senin 7 Des sudah kami catat.");
+    expect(teksTersimpan({ tanggalKirim: "2026-12-07", jumlahPesanan: 1, tautan: "<t>",
+      itemHarian: [{ namaMenu: "Tumpeng Mini", jumlah: 10, satuan: "porsi" }] }).pemilik)
+      .toBe("Tersimpan.\n\nTotal Senin, 7 Des: 1 pesanan, 10 porsi\nLihat pesanan: <t>");
+  });
+
+  it("tersimpan untuk perubahan: ringkasan tanpa teks pelanggan dan tanpa baris teruskan", () => {
+    const hasil = teksTersimpan({
+      tanggalKirim: "2026-12-07", jumlahPesanan: 1, tautan: "<t>",
+      itemHarian: [{ namaMenu: "Paket A", jumlah: 25 }],
+      pesanan: { nama: "Bu Rina", item: [{ namaMenu: "Paket A", jumlah: 25 }] },
+    });
+    expect(hasil).toEqual({
+      pemilik: "Tersimpan: Bu Rina, Paket A 25 box, Senin 7 Des.\n\nTotal Senin, 7 Des: 1 pesanan, 25 box\nLihat pesanan: <t>",
+      pelanggan: null,
+    });
   });
 
   it("menulis jadwal hari ini terurut dan keadaan kosong", () => {

@@ -6,6 +6,8 @@ import { kueriAkun } from "@/lib/db";
 import { formatUang } from "@/lib/format";
 import { kunciRekapMenu } from "@/lib/periksa/perubahan";
 import { tanggalJakarta } from "@/lib/periksa/tanggal";
+import { satuanKapasitas } from "@/lib/periksa/kapasitas";
+import { ambilKapasitas } from "./kapasitas";
 import { ambilPesananRingkas } from "./pesanan-ringkas";
 
 // Pita tanggal: kemarin sampai tujuh hari ke depan.
@@ -104,16 +106,17 @@ export async function ambilHariIni(
   model?: ModelDb,
 ): Promise<HariIni> {
   const kueri = kueriAkun(accountId, model);
-  const [pesanan, draf, riwayat] = await Promise.all([
+  const [pesanan, draf, riwayat, kapasitas] = await Promise.all([
     ambilPesananRingkas(accountId, {
       status: { [Op.ne]: "batal" },
       tanggalKirim: { [Op.between]: [geserHari(tanggal, -PITA_SEBELUM), geserHari(tanggal, PITA_SESUDAH)] },
     }, model),
     kueri.draf.findAll({ where: { status: "menunggu" }, order: [["createdAt", "ASC"]] }),
     kueri.riwayatPesanan.findAll({ order: [["createdAt", "DESC"]], limit: BANYAK_PERUBAHAN }),
+    ambilKapasitas(kueri, { dari: tanggal, sampai: tanggal }),
   ]);
 
-  return susunHariIni(
+  const hasil = susunHariIni(
     tanggal,
     pesanan,
     draf.map((satu) => satu.get({ plain: true })),
@@ -122,4 +125,10 @@ export async function ambilHariIni(
       waktu: satu.getDataValue("createdAt").toISOString(),
     })),
   );
+  return {
+    ...hasil,
+    kapasitasBoxHarian: kapasitas?.batas ?? null,
+    // Kapasitas menghitung semua item; label "box" hanya bila semua item hari itu box.
+    kapasitasSatuan: satuanKapasitas(kapasitas?.satuanLainPerTanggal?.[tanggal]),
+  };
 }

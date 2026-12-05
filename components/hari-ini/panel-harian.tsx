@@ -1,4 +1,4 @@
-import { Printer } from "lucide-react";
+import { Printer, TriangleAlert } from "lucide-react";
 import Link from "next/link";
 import { DialogUnduhExcel } from "@/components/pesanan/dialog-unduh-excel";
 import { Button } from "@/components/ui/button";
@@ -93,15 +93,38 @@ export function AlatDapur({ className, tanggal }: { className: string; tanggal: 
   );
 }
 
-export function DaftarMasak({ daftar, tanggalAlat }: { daftar: HariIni["daftarMasak"]; tanggalAlat?: string }) {
+export function DaftarMasak({ daftar, tanggalAlat, kapasitas, satuan = "box" }: {
+  daftar: HariIni["daftarMasak"];
+  tanggalAlat?: string;
+  /** Batas masak per hari; kosong berarti tidak dipakai. */
+  kapasitas?: number | null;
+  /** "box/porsi" bila ada item bersatuan selain box hari itu. */
+  satuan?: HariIni["kapasitasSatuan"];
+}) {
   const jumlahBox = daftar.reduce((total, item) => total + item.jumlah, 0);
+  const lewat = kapasitas ? jumlahBox - kapasitas : 0;
   return (
     <section aria-labelledby="judul-masak" className="hari-masak rounded-2xl bg-card p-5 md:rounded-xl md:bg-muted">
       <div className="flex flex-wrap items-baseline justify-between gap-x-2">
         <h2 id="judul-masak" className="text-section font-bold">Daftar masak</h2>
         <span className="text-caption text-muted-foreground">yang disetujui</span>
       </div>
-      <p className="mt-1 mb-4 text-focus font-bold">{jumlahBox} box</p>
+      {kapasitas ? (
+        <div className="mt-1 mb-4">
+          {/* Total box tetap fokus layar; batas ditulis lebih kecil agar muat di layar HP. */}
+          <p className="font-bold wrap-anywhere">
+            <span className="text-focus">{jumlahBox}</span>
+            <span className="text-section text-tinta-700"> / {kapasitas} {satuan}</span>
+            <span className="sr-only"> dari kapasitas masak per hari</span>
+          </p>
+          {lewat > 0 ? (
+            <p role="note" className="mt-2 flex items-start gap-2 rounded-lg bg-perlu-cek-bg px-3 py-2 font-semibold text-perlu-cek wrap-anywhere">
+              <TriangleAlert aria-hidden="true" strokeWidth={1.75} className="mt-0.5 size-4 shrink-0" />
+              <span><span className="sr-only">Perlu dicek. </span>Lewat kapasitas {lewat} {satuan}.</span>
+            </p>
+          ) : <p className="text-caption text-muted-foreground">kapasitas masak per hari</p>}
+        </div>
+      ) : <p className="mt-1 mb-4 text-focus font-bold">{jumlahBox} box</p>}
       <ul className="grid gap-3">
         {daftar.map(({ namaMenu, jumlah }) => (
           <li key={namaMenu}>

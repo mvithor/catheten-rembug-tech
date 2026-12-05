@@ -26,6 +26,15 @@ describe("alur pesanan demo", () => {
     expect((await ambilHariIni("2026-12-08")).jadwal).toEqual([]);
   });
 
+  it("mode contoh memakai kapasitas 200 seperti akun demo, label sesuai satuan menu hari itu", async () => {
+    const { ambilHariIni } = await demo();
+    const hari = HariIniSchema.parse(await ambilHariIni());
+    expect(hari.kapasitasBoxHarian).toBe(200);
+    expect(hari.kapasitasSatuan).toBe(hari.jadwal.some(({ item }) => item.some(({ namaMenu }) => namaMenu === "Tumpeng Mini"))
+      ? "box/porsi" : "box");
+    expect((await ambilHariIni("2026-12-08")).kapasitasSatuan).toBe("box");
+  });
+
   it("memindahkan pesanan ke jadwal sekali dan memperbarui pita serta lencana", async () => {
     const { ambilDraf, ambilHariIni, ambilRingkas, setujuiDraf, ubahDraf } = await demo();
     const [ayu] = (await ambilDraf()).draf;

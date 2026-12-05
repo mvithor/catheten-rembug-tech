@@ -7,6 +7,7 @@ import { ringkasSasaran, teksSaranSasaran, type PesananAktif } from "@/lib/perik
 import { pesanAngkaBelumDipakai, tanyaSebelumSetujui } from "@/lib/periksa/batas";
 import { KOLOM_MENU_LAIN, pesanMenuLainTanpaHarga, tanyaHargaMenuLain } from "@/lib/periksa/menu-lain";
 import { KOLOM_SARAN_PELANGGAN } from "@/lib/periksa/pelanggan-sama";
+import { KOLOM_KAPASITAS } from "@/lib/periksa/kapasitas";
 import { tanyaTanggalKirim } from "@/lib/periksa/tanggal";
 import { ringkasPerubahanDraf, tulisanPerubahan } from "@/lib/ui/data/perubahan-draf";
 import { BATAS_KARTU_WA, teksKartuDataUsaha } from "./teks-data-usaha";
@@ -18,6 +19,8 @@ export const TEKS_BUKAN_PESANAN =
 export const TEKS_BATAS_PEMAKAIAN = "Batas 60 pesan per jam tercapai. Coba lagi nanti.";
 export const TEKS_GAGAL_BACA = "Maaf, pesan belum berhasil dibaca. Coba kirim ulang.";
 export const TEKS_TANPA_PERUBAHAN = "Tidak ada yang berubah pada pesanan.";
+export const TEKS_KARTU_TANPA_PERUBAHAN =
+  "Tidak ada yang berubah pada kartu. Ketuk Setujui untuk menyimpan, atau tulis perubahannya.";
 export const TEKS_FORMAT_PESAN = "Kirim teks, voice note, atau foto pesanan.";
 export const TEKS_HARI_INI_KOSONG = "Hari ini belum ada kiriman.";
 export const TEKS_JUDUL_TANYA = "Teruskan pesan berikut ke pelanggan:";
@@ -158,7 +161,7 @@ export function teksKartu(masukan: {
   const judul = jenis === "ubah" && sasaran ? `${JUDUL.ubah} ${sasaran.namaTampil}` : JUDUL[jenis];
   const peringatan = pemeriksaan.filter((p) => !p.lulus && (p.kolom === "media" || p.kolom === "saran.nama"
     || p.kolom === "sasaran.ganda" || p.kolom.startsWith("harga.") || p.kolom === KOLOM_SARAN_PELANGGAN
-    || p.kolom.startsWith(`${KOLOM_MENU_LAIN}.`)));
+    || p.kolom.startsWith(`${KOLOM_MENU_LAIN}.`) || p.kolom === KOLOM_KAPASITAS));
   // Menu di luar daftar tanpa harga: harga ditanyakan, tidak disimpan Rp0.
   const tanyaHarga = data.item.flatMap((i, indeks) => i.teks && pemeriksaan.some((p) => !p.lulus
     && p.kolom === `item.${indeks}.menu` && p.pesan === pesanMenuLainTanpaHarga(i.teks!)) ? [tanyaHargaMenuLain(i.teks)] : []);
@@ -238,24 +241,46 @@ export function teksKartu(masukan: {
   return `${isi.length > sisaRuang ? `${isi.slice(0, sisaRuang - 3)}...` : isi}\n${penutup}`;
 }
 
-/** Balasan setelah Setujui. `pelanggan` hanya diisi untuk pesanan baru. */
+type ItemTersimpan = { namaMenu: string; jumlah: number; satuan?: string };
+const tulisItem = (item: ItemTersimpan[]) => item.map((i) => `${i.namaMenu} ${i.jumlah} ${i.satuan ?? "box"}`).join(" dan ");
+
+/** "249 box, 10 porsi": jumlah per satuan, box lebih dulu. */
+export function tulisJumlahSatuan(item: ItemTersimpan[]): string {
+  const total = new Map<string, number>([["box", 0]]);
+  for (const i of item) total.set(i.satuan ?? "box", (total.get(i.satuan ?? "box") ?? 0) + i.jumlah);
+  const bagian = [...total].filter(([satuan, jumlah]) => jumlah > 0 || (satuan === "box" && total.size === 1));
+  return bagian.map(([satuan, jumlah]) => `${jumlah} ${satuan}`).join(", ");
+}
+
+/**
+ * Balasan setelah Setujui, dua pesan. `pemilik` memuat tautan masuk; `pelanggan` hanya teks siap
+ * diteruskan, tanpa tautan (tautan masuk memberi akses dasbor). `pesanan` diisi bila pesanannya
+ * masih aktif; `untukPelanggan` hanya untuk pesanan baru.
+ */
 export function teksTersimpan(masukan: {
   tanggalKirim: string;
   jumlahPesanan: number;
-  totalBox: number;
+  /** Semua item pesanan aktif pada tanggal kirim. */
+  itemHarian: ItemTersimpan[];
   tautan: string;
-  pelanggan?: { nama: string | null; item: { namaMenu: string; jumlah: number; satuan?: string }[] } | null;
-}): string {
-  const { tanggalKirim, jumlahPesanan, totalBox, tautan, pelanggan } = masukan;
+  pesanan?: { nama: string | null; item: ItemTersimpan[] } | null;
+  untukPelanggan?: boolean;
+}): { pemilik: string; pelanggan: string | null } {
+  const { tanggalKirim, jumlahPesanan, itemHarian, tautan, pesanan } = masukan;
   const tanggal = formatTanggal(tanggalKirim);
-  const baris = ["Tersimpan.", `${tanggal}: ${jumlahPesanan} pesanan, ${totalBox} box.`];
-  if (pelanggan) {
-    const sapa = pelanggan.nama ? `Baik ${pelanggan.nama}` : "Baik";
-    const item = pelanggan.item.map((i) => `${i.namaMenu} ${i.jumlah} ${i.satuan ?? "box"}`).join(" dan ");
-    baris.push(`Teks untuk pelanggan: "${sapa}, pesanan ${item} untuk ${tanggal.replace(",", "")} sudah kami catat."`);
-  }
-  baris.push(`Lihat pesanan: ${tautan}`);
-  return baris.join("\n");
+  const tanggalSingkat = tanggal.replace(",", "");
+  const ringkas = pesanan ? [pesanan.nama, tulisItem(pesanan.item), tanggalSingkat].filter(Boolean).join(", ") : null;
+  const pelanggan = pesanan && masukan.untukPelanggan
+    ? `${pesanan.nama ? `Baik ${pesanan.nama}` : "Baik"}, pesanan ${tulisItem(pesanan.item)} untuk ${tanggalSingkat} sudah kami catat.`
+    : null;
+  const pemilik = [
+    ringkas ? `Tersimpan: ${ringkas}.` : "Tersimpan.",
+    "",
+    `Total ${tanggal}: ${jumlahPesanan} pesanan, ${tulisJumlahSatuan(itemHarian)}`,
+    `Lihat pesanan: ${tautan}`,
+    ...(pelanggan ? ["Pesan berikut bisa diteruskan ke pelanggan."] : []),
+  ].join("\n");
+  return { pemilik, pelanggan };
 }
 
 export type PesananHariIni = Pick<

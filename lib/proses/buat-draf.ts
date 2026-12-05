@@ -9,6 +9,7 @@ import {
   ambilDrafMenunggu, ambilMenuDraf, ambilPelangganDraf, ambilPesanDraf, ambilSasaranDraf, ambilSasaranKartu, sumberMediaDraf,
   teksPesanDraf,
 } from "@/lib/layanan/konteks-draf";
+import { kapasitasUntuk } from "@/lib/layanan/kapasitas";
 import { teksTanyaPelanggan } from "@/lib/layanan/teks-tanya";
 import type { KelompokPesan, PesanDiklaim } from "@/lib/layanan/pesan-masuk";
 import { gabungJawaban, periksa, type MenuAktif, type PesananAktif } from "@/lib/periksa";
@@ -18,7 +19,8 @@ import { jawabanUntukDraf, menuKoreksiAmbigu } from "@/lib/periksa/gabung";
 import { menuUntukDraf } from "@/lib/periksa/perubahan";
 import { jawabTanggalKirim, masalahTanggalKirim, tanyaTanggalKirim } from "@/lib/periksa/tanggal";
 import { buatKlienWa, TEKS_BUKAN_PESANAN, TEKS_JUDUL_TANYA, teksKartu } from "@/lib/wa";
-import { TEKS_TANPA_PERUBAHAN, teksSasaranDraf } from "@/lib/wa/teks";
+import { TEKS_KARTU_TANPA_PERUBAHAN, TEKS_TANPA_PERUBAHAN, teksSasaranDraf } from "@/lib/wa/teks";
+import { kenaliKataAksi, type KataAksi } from "./kata-aksi";
 import { jawabTanya } from "./jawab-tanya";
 import { teksKartuLama } from "./balasan-draf";
 import { siapkanDrafDataUsaha } from "./buat-draf-data-usaha";
@@ -47,12 +49,16 @@ function catatanAi(hasil: HasilEkstrak, draftId: string | null) {
   return { model, latensiMs, tokenMasuk, tokenKeluar, berhasil, galat, draftId, tujuan: "ekstraksi" as const };
 }
 
+function isiKartu(draf: Omit<IsiKartu, "id" | "updatedAt">, menu: MenuAktif[], pesananAktif: PesananAktif[]) {
+  const sasaran = pesananAktif.find((p) => p.id === draf.orderId);
+  return teksKartu({ jenis: draf.jenis, data: draf.data, pemeriksaan: draf.pemeriksaan,
+    sasaran, menu: menuUntukDraf(menu, draf.data, sasaran?.item) });
+}
+
 async function kirimKartu(
   kelompok: KelompokPesan, kueri: Kueri, draf: IsiKartu, menu: MenuAktif[], pesananAktif: PesananAktif[],
 ) {
-  const sasaran = pesananAktif.find((p) => p.id === draf.orderId);
-  const isi = teksKartu({ jenis: draf.jenis, data: draf.data, pemeriksaan: draf.pemeriksaan,
-    sasaran, menu: menuUntukDraf(menu, draf.data, sasaran?.item) });
+  const isi = isiKartu(draf, menu, pesananAktif);
   // Kunci sama untuk percobaan ulang dari kelompok pesan yang sama.
   const klien = buatKlienWa();
   const kunci = `kartu:${kelompok.pesan[0].id}`;
@@ -124,12 +130,20 @@ async function simpanPesanDraf(
   if (mediaId && transkrip) await kueri.pesanMasuk.update({ transkrip }, { where: { id: mediaId }, transaction });
 }
 
-export async function buatDrafDariWhatsApp(kelompok: KelompokPesan, sekarang = new Date(), draftAktifId?: string) {
+/** Pesan suara satu kata ("setujui", "tolak") atas kartu aktif. Pemanggil memutus draf seperti teks. */
+export type AksiSuara = { status: "aksi"; aksi: KataAksi; draftId: string };
+
+export async function buatDrafDariWhatsApp(
+  kelompok: KelompokPesan, sekarang = new Date(), draftAktifId?: string,
+): Promise<AksiSuara | undefined> {
   const { accountId, pesan } = kelompok;
   const pertama = pesan[0];
   if (!pertama || pertama.tipe === "tombol") return;
-  await buatDraf(kueriAkun(accountId), pesan, sekarang, { kelompok, draftAktifId });
+  const hasil = await buatDraf(kueriAkun(accountId), pesan, sekarang, { kelompok, draftAktifId });
+  return hasil?.status === "aksi" ? hasil : undefined;
 }
+
+const suaraTunggal = (pesan: PesanDiklaim[]) => pesan.length === 1 && pesan[0].tipe === "suara";
 
 /** Berkas web (suara/foto) diteruskan langsung ke AI; tidak diunduh atau disimpan. */
 export function buatDrafDariWeb(kueri: Kueri, pesan: PesanDiklaim, berkas?: BerkasAI) {
@@ -145,6 +159,12 @@ async function buatDraf(
   const draftAktifId = whatsapp?.draftAktifId;
   const tertaut = pertama.draftId;
   if (kelompok && tertaut) {
+    // Percobaan ulang suara "setujui" yang sudah memutus draf: balasan putusan diulang dengan kunci yang sama.
+    if (suaraTunggal(pesan)) {
+      const simpanan = await kueri.pesanMasuk.findOne({ where: { id: pertama.id }, attributes: ["transkrip"] });
+      const aksi = kenaliKataAksi(simpanan?.getDataValue("transkrip"));
+      if (aksi) return { status: "aksi", aksi, draftId: tertaut } as const;
+    }
     const baris = await kueri.draf.findOne({ where: { id: tertaut, status: "menunggu" } });
     if (!baris) return;
     const draf = baris.get({ plain: true });
@@ -187,6 +207,13 @@ async function buatDraf(
     await kueri.panggilanAi.create(catatanAi(hasil, null));
     if (!kelompok) return { status: "gagal_baca" } as const;
     throw new Error("Pesan belum berhasil dibaca.");
+  }
+  // Suara yang seluruhnya satu kata aksi atas kartu aktif diperlakukan seperti teks "setujui"/"tolak".
+  const aksiSuara = kelompok && aktif && hasil && suaraTunggal(pesan) ? kenaliKataAksi(hasil.data.transkrip) : null;
+  if (aktif && hasil && aksiSuara) {
+    await kueri.panggilanAi.create(catatanAi(hasil, aktif.id));
+    await kueri.pesanMasuk.update({ transkrip: hasil.data.transkrip }, { where: { id: pertama.id } });
+    return { status: "aksi", aksi: aksiSuara, draftId: aktif.id } as const;
   }
   if (hasil?.data.intent === "tanya_pesanan") {
     // Tanpa draf. AI hanya mengisi formulir; pencarian dan kalimat jawaban dari program.
@@ -235,10 +262,15 @@ async function buatDraf(
         tanggalSebelumnya: { masalah: tanggalTerbaca ? undefined : masalahTanggalKirim(lama.pemeriksaan ?? []) },
         menu: katalog, itemDrafLama: lama.data, pesananAktif, drafMenunggu, drafId: lama.id, sekarang, janganAlihkan: true,
         sumberMedia: sumberMediaDraf([...pesanLama, ...pesan]),
-        sasaranTerpilih, pelanggan,
+        sasaranTerpilih, pelanggan, kapasitas: await kapasitasUntuk(lama.jenis, kueri, sekarang, transaction),
       });
       const { pemeriksaan, pertanyaan, orderId } = hasilPeriksa;
       const data = { ...hasilPeriksa.data, ...(lama.data.menuDiperbarui && { menuDiperbarui: lama.data.menuDiperbarui }) };
+      // Kartu yang sudah terkirim dan isinya sama tidak dikirim ulang; pemilik diberi penjelasan.
+      if (lama.kartuWaId && orderId === lama.orderId
+        && isiKartu({ ...lama, data, pemeriksaan, orderId }, katalog, pesananAktif) === isiKartu(lama, katalog, pesananAktif)) {
+        return { jenis: "tetap" } as const;
+      }
       const updatedAt = new Date(Math.max(Date.now(), (lama.updatedAt?.getTime() ?? 0) + 1));
       await kueri.draf.update({ data, pemeriksaan, pertanyaan, orderId, kartuWaId: null, updatedAt }, { where, transaction, silent: true });
       await simpanPesanDraf(kueri, pesan, lama.id, jawaban.transkrip, media[0]?.id, transaction);
@@ -246,6 +278,10 @@ async function buatDraf(
     });
     if (kartu.jenis === "kartu") {
       await kirimKartu(kelompok, kueri, kartu.kartu, kartu.katalog, pesananAktif);
+      return;
+    }
+    if (kartu.jenis === "tetap") {
+      await balasTeks(kelompok, TEKS_KARTU_TANPA_PERUBAHAN, "kartu-tetap");
       return;
     }
     if (kartu.jenis === "diputus") {
@@ -301,14 +337,16 @@ async function buatDraf(
   const dibuat = await getDb().sequelize.transaction(async (transaction) => {
     // Harga bisa berganti selama ekstraksi. Periksa katalog terbaru sebelum menyimpan draf.
     await kueri.akun.findOne({ attributes: ["id"], transaction, lock: transaction.LOCK.NO_KEY_UPDATE });
-    const [katalog, drafMenunggu, pelanggan, sasaranBayar] = await Promise.all([
+    const [katalog, drafMenunggu, pelanggan, kapasitas, sasaranBayar] = await Promise.all([
       ambilMenuDraf(kueri, transaction), ambilDrafMenunggu(kueri, transaction),
       hasil.data.intent === "pesanan_baru" ? ambilPelangganDraf(kueri, transaction) : [],
+      kapasitasUntuk(hasil.data.intent, kueri, sekarang, transaction),
       // Info bayar juga boleh menunjuk pesanan selesai; ubah dan batal tidak.
       hasil.data.intent === "info_bayar" ? ambilSasaranKartu(kueri, "info_bayar", sekarang, transaction) : null,
     ]);
     const cek = periksa({
-      ekstraksi: hasil.data, teks, menu: katalog, pesananAktif: sasaranBayar ?? pesananAktif, drafMenunggu, sekarang, sumberMedia: sumberMediaDraf(pesan), pelanggan,
+      ekstraksi: hasil.data, teks, menu: katalog, pesananAktif: sasaranBayar ?? pesananAktif, drafMenunggu, sekarang,
+      sumberMedia: sumberMediaDraf(pesan), pelanggan, kapasitas,
     });
     const { data, pemeriksaan, pertanyaan, orderId } = cek;
     const jenis = data.intent;
