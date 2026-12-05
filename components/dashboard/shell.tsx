@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
-import { useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
+import { createContext, useContext, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -36,13 +36,13 @@ import { ambilRingkas, HARIAN_MEMAKAI_CONTOH } from "@/lib/ui/data/harian";
 import { Toaster } from "@/components/ui/sonner";
 import { PengaturanSchema } from "@/lib/kontrak";
 import { apiWeb } from "@/lib/ui/api";
+import { identitasAkun, tampilDataContoh, type Identitas } from "./akun";
 import { LAYAR_PANEL_CIUT, panelTerbuka } from "./panel";
 import { Rel } from "./rel";
 import { TombolPanel } from "./tombol-panel";
 import { MobileNavigation } from "./mobile-navigation";
 import { TombolKeluar } from "./tombol-keluar";
 import {
-  demo,
   halamanAktif,
   harian,
   hariIni,
@@ -55,11 +55,15 @@ import {
   usaha,
 } from "./navigation";
 
+const IdentitasContext = createContext<Identitas | undefined>(undefined);
+
 export function OwnerAvatar() {
+  const identitas = useContext(IdentitasContext);
+  if (!identitas) return null;
   return (
     <Avatar size="lg" aria-hidden="true" className="after:hidden">
       <AvatarFallback className="bg-primary font-bold text-primary-foreground">
-        {demo.inisial}
+        {identitas.inisial}
       </AvatarFallback>
     </Avatar>
   );
@@ -75,12 +79,12 @@ function pantauLayar(ubah: () => void) {
   return () => layar.removeEventListener("change", ubah);
 }
 
-function DesktopMenu({ pathname, menunggu, dataContoh, whatsapp }: {
+function DesktopMenu({ pathname, menunggu, whatsapp }: {
   pathname: string;
   menunggu?: number;
-  dataContoh: boolean;
   whatsapp?: boolean;
 }) {
+  const identitas = useContext(IdentitasContext);
   const { state } = useSidebar();
   const addActive = halamanAktif(pathname, tambah.href);
   const settingsActive = halamanAktif(pathname, pengaturan.href);
@@ -95,13 +99,13 @@ function DesktopMenu({ pathname, menunggu, dataContoh, whatsapp }: {
           pathname={pathname}
           menunggu={menunggu}
           whatsapp={whatsapp}
-          akun={dataContoh && <OwnerAvatar />}
+          akun={identitas && (<><OwnerAvatar /><span className="sr-only">{identitas.pemilik}, pemilik</span></>)}
         />
       ) : (<>
       <SidebarHeader className="gap-4 px-3">
         <div className="px-2">
           <Wordmark className="w-36" />
-          {dataContoh && <p className="mt-1 text-caption text-muted-foreground">{demo.usaha}</p>}
+          {identitas && <p className="mt-1 truncate text-caption text-muted-foreground">{identitas.usaha}</p>}
         </div>
         <Button
           asChild
@@ -156,9 +160,10 @@ function DesktopMenu({ pathname, menunggu, dataContoh, whatsapp }: {
             <SidebarMenuItem>
               <SidebarMenuButton asChild className="h-10 gap-2 px-2">
                 <Link href={sambunganWhatsApp.href}>
-                  <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-muted-foreground" />
-                  <span className="text-caption whitespace-nowrap">WhatsApp</span>
-                  <span className="ml-auto shrink-0 text-xs text-muted-foreground">Segera</span>
+                  <span aria-hidden="true" className={`size-2 shrink-0 rounded-full ${whatsapp ? "bg-lunas" : "bg-muted-foreground"}`} />
+                  <span className="text-caption">
+                    {whatsapp === undefined ? sambunganWhatsApp.label : whatsapp ? "WhatsApp tersambung" : "WhatsApp belum tersambung"}
+                  </span>
                 </Link>
               </SidebarMenuButton>
             </SidebarMenuItem>
@@ -179,11 +184,11 @@ function DesktopMenu({ pathname, menunggu, dataContoh, whatsapp }: {
             </SidebarMenuItem>
           </SidebarMenu>
         </nav>
-        {dataContoh && (
+        {identitas && (
           <div className="flex items-center gap-2 px-2">
             <OwnerAvatar />
-            <div>
-              <p className="font-bold text-foreground">{demo.pemilik}</p>
+            <div className="min-w-0">
+              <p className="truncate font-bold text-foreground">{identitas.pemilik}</p>
               <p className="text-caption text-muted-foreground">Pemilik</p>
             </div>
           </div>
@@ -195,6 +200,7 @@ function DesktopMenu({ pathname, menunggu, dataContoh, whatsapp }: {
 }
 
 function DashboardHeader({ pathname, menunggu, dataContoh }: { pathname: string; menunggu?: number; dataContoh: boolean }) {
+  const identitas = useContext(IdentitasContext);
   const { judul, induk } = judulHalaman(pathname);
   const diCek = halamanAktif(pathname, perluDicek.href);
   return (
@@ -244,9 +250,13 @@ function DashboardHeader({ pathname, menunggu, dataContoh }: { pathname: string;
           <p aria-hidden="true" className={induk && !diCek ? "text-detail-title font-bold" : "text-mobile-title font-bold"}>{diCek ? perluDicek.label : judul}</p>
           {diCek && menunggu !== undefined ? (
             <p className="text-caption text-muted-foreground">{menunggu} pesanan{dataContoh ? " · Data contoh" : ""}</p>
-          ) : dataContoh ? <p className="text-caption text-muted-foreground">{demo.usaha} · Data contoh</p> : null}
+          ) : identitas || dataContoh ? (
+            <p className="text-caption text-muted-foreground">
+              {[identitas?.usaha, dataContoh && "Data contoh"].filter(Boolean).join(" · ")}
+            </p>
+          ) : null}
         </div>
-        {dataContoh && (!induk || diCek) && <OwnerAvatar />}
+        {(!induk || diCek) && <OwnerAvatar />}
       </div>}
     </header>
   );
@@ -256,22 +266,27 @@ export function DashboardShell({ children, pilihanPanel }: { children: ReactNode
   const pathname = usePathname();
   const isMobile = useIsMobile();
   const layarHarian = pathname === "/" || halamanAktif(pathname, perluDicek.href);
-  const dataContoh = layarHarian || halamanAktif(pathname, tambah.href)
-    ? HARIAN_MEMAKAI_CONTOH
-    : !halamanAktif(pathname, pesanan.href);
+  const layarHarianAtauTambah = layarHarian || halamanAktif(pathname, tambah.href);
   const { data: ringkas, muatUlang } = useData(ambilRingkas, { kunci: "ringkas", segarkanMs: INTERVAL_HARIAN_MS });
   usePerubahanHarian(muatUlang);
   const { data: akun } = useData(ambilPengaturanRangka, { kunci: "rangka-pengaturan", segarkanMs: 60_000 });
+  const identitas = identitasAkun(akun, HARIAN_MEMAKAI_CONTOH);
+  const dataContoh = tampilDataContoh({
+    akunDemo: akun?.demo,
+    contohLokal: layarHarianAtauTambah && HARIAN_MEMAKAI_CONTOH,
+    bawaan: !layarHarianAtauTambah && !halamanAktif(pathname, pesanan.href),
+  });
   const [pilihan, setPilihan] = useState(pilihanPanel);
   const layarSempit = useSyncExternalStore(pantauLayar, () => window.matchMedia(LAYAR_PANEL_CIUT).matches, () => false);
   return (
+    <IdentitasContext value={identitas}>
     <SidebarProvider
       open={panelTerbuka(pilihan, layarSempit)}
       onOpenChange={setPilihan}
       style={{ "--sidebar-width-icon": "4.5rem" } as CSSProperties}
     >
       {!isMobile && (
-        <DesktopMenu pathname={pathname} menunggu={ringkas?.menunggu} dataContoh={dataContoh} whatsapp={akun?.sambungan.whatsapp} />
+        <DesktopMenu pathname={pathname} menunggu={ringkas?.menunggu} whatsapp={akun?.sambungan.whatsapp} />
       )}
       <SidebarInset className="min-w-0 bg-background md:rounded-inset md:bg-card md:shadow-panel">
         <DashboardHeader pathname={pathname} menunggu={ringkas?.menunggu} dataContoh={dataContoh} />
@@ -279,7 +294,12 @@ export function DashboardShell({ children, pilihanPanel }: { children: ReactNode
           {children}
         </div>
       </SidebarInset>
-      <MobileNavigation key={isMobile ? "mobile" : "desktop"} pathname={pathname} menunggu={ringkas?.menunggu} />
+      <MobileNavigation
+        key={isMobile ? "mobile" : "desktop"}
+        pathname={pathname}
+        menunggu={ringkas?.menunggu}
+        whatsapp={akun?.sambungan.whatsapp}
+      />
       <Toaster
         theme="light"
         position="bottom-right"
@@ -288,5 +308,6 @@ export function DashboardShell({ children, pilihanPanel }: { children: ReactNode
         toastOptions={{ className: "notifikasi-dashboard" }}
       />
     </SidebarProvider>
+    </IdentitasContext>
   );
 }

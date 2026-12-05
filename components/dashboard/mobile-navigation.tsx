@@ -28,8 +28,9 @@ import {
 const tabClass = "flex min-h-16 min-w-0 flex-col items-center justify-end gap-1 rounded-tab pb-1 text-center text-xs leading-4 text-tinta-700";
 const iconClass = "relative flex items-center justify-center rounded-full transition-colors duration-150";
 
-function MoreMenu({ pathname, open, setOpen }: {
+function MoreMenu({ pathname, open, setOpen, whatsapp }: {
   pathname: string;
+  whatsapp?: boolean;
   open: boolean;
   setOpen: (open: boolean) => void;
 }) {
@@ -72,7 +73,9 @@ function MoreMenu({ pathname, open, setOpen }: {
                   >
                     <Icon className="size-5 shrink-0 text-primary" aria-hidden="true" strokeWidth={1.75} />
                     <span className="flex-1">{label}</span>
-                    {href === sambunganWhatsApp.href && <span className="text-caption text-muted-foreground">Segera</span>}
+                    {href === sambunganWhatsApp.href && whatsapp !== undefined && (
+                      <span className="text-caption text-muted-foreground">{whatsapp ? "Tersambung" : "Belum tersambung"}</span>
+                    )}
                     <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" strokeWidth={1.75} />
                   </Link>
                 </DrawerClose>
@@ -88,7 +91,11 @@ function MoreMenu({ pathname, open, setOpen }: {
   );
 }
 
-export function MobileNavigation({ pathname, menunggu }: { pathname: string; menunggu?: number }) {
+export function MobileNavigation({ pathname, menunggu, whatsapp }: {
+  pathname: string;
+  menunggu?: number;
+  whatsapp?: boolean;
+}) {
   const [moreOpen, setMoreOpen] = useState(false);
   return (
     <nav
@@ -126,7 +133,7 @@ export function MobileNavigation({ pathname, menunggu }: { pathname: string; men
           </Link>
         );
       })}
-      <MoreMenu pathname={pathname} open={moreOpen} setOpen={setMoreOpen} />
+      <MoreMenu pathname={pathname} open={moreOpen} setOpen={setMoreOpen} whatsapp={whatsapp} />
     </nav>
   );
 }
