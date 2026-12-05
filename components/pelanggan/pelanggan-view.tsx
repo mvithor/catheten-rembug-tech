@@ -187,7 +187,7 @@ export function PelangganView() {
       </div>
 
       {galat ? (
-        <ErrorState message={galat.message} onRetry={muatUlang} />
+        <ErrorState message={`Daftar pelanggan belum bisa dimuat. ${galat.message}`} onRetry={muatUlang} />
       ) : memuat || !data ? (
         <LoadingState message="Memuat daftar pelanggan…" />
       ) : terolah.length === 0 ? (

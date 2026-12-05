@@ -17,7 +17,6 @@ import {
   bulanBerjalan,
   geserBulan,
   muatPenjualan,
-  PILIH_BULAN_TERSEDIA,
   rentangCepat,
 } from "@/lib/ui/data";
 import { GrafikBulanan } from "./grafik-bulanan";
@@ -34,8 +33,7 @@ function PilihBulan({ bulan, onPilih }: { bulan: string; onPilih: (bulan: string
         type="button"
         variant="ghost"
         size="icon"
-        aria-label={PILIH_BULAN_TERSEDIA ? "Bulan sebelumnya" : "Bulan sebelumnya, segera"}
-        disabled={!PILIH_BULAN_TERSEDIA}
+        aria-label="Bulan sebelumnya"
         onClick={() => onPilih(geserBulan(bulan, -1))}
         className={tombol}
       >
@@ -47,7 +45,7 @@ function PilihBulan({ bulan, onPilih }: { bulan: string; onPilih: (bulan: string
         variant="ghost"
         size="icon"
         aria-label="Bulan berikutnya"
-        disabled={!PILIH_BULAN_TERSEDIA || bulan >= bulanBerjalan().bulan}
+        disabled={bulan >= bulanBerjalan().bulan}
         onClick={() => onPilih(geserBulan(bulan, 1))}
         className={tombol}
       >
@@ -230,7 +228,6 @@ export function RingkasanPenjualan() {
         <div>
           <PageTitle>Penjualan</PageTitle>
           <p className="text-muted-foreground md:-mt-3">Dihitung dari pesanan yang disetujui.</p>
-          {!PILIH_BULAN_TERSEDIA && <p className="text-caption text-muted-foreground">Pilihan bulan lain: Segera.</p>}
         </div>
         <div className="flex flex-col gap-3 md:flex-row md:items-center">
           <PilihBulan bulan={bulan} onPilih={setBulan} />
@@ -242,7 +239,7 @@ export function RingkasanPenjualan() {
         <ErrorState message={`Penjualan belum bisa dimuat. ${galat.message}`} onRetry={() => muatUlang()} />
       ) : memuat || data === undefined ? (
         <LoadingState message="Menghitung penjualan…" />
-      ) : data === null || data.jumlahPesanan === 0 ? (
+      ) : data.jumlahPesanan === 0 ? (
         <EmptyState
           title={`Belum ada penjualan ${bulanTahun(bulan)}`}
           description="Belum ada pesanan disetujui dengan tanggal kirim di bulan itu."

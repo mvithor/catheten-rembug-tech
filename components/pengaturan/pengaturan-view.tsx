@@ -29,7 +29,7 @@ export function PengaturanView() {
       </div>
 
       {galat ? (
-        <ErrorState message={galat.message} onRetry={muatUlang} />
+        <ErrorState message={`Pengaturan belum bisa dimuat. ${galat.message}`} onRetry={muatUlang} />
       ) : memuat || !data ? (
         <LoadingState message="Memuat pengaturan usaha…" />
       ) : (

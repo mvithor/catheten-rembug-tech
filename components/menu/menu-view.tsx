@@ -65,7 +65,7 @@ export function MenuView() {
       </div>
 
       {galat ? (
-        <ErrorState message={galat.message} onRetry={muatUlang} />
+        <ErrorState message={`Daftar menu belum bisa dimuat. ${galat.message}`} onRetry={muatUlang} />
       ) : memuat || !data ? (
         <LoadingState message="Memuat daftar menu…" />
       ) : daftarMenu.length === 0 ? (
