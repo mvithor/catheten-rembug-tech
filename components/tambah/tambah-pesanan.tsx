@@ -1,12 +1,14 @@
 "use client";
 
 import { Camera, MessageCircle, Mic, TriangleAlert } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { PageTitle } from "@/components/dashboard/states";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
+import { ApiWebError } from "@/lib/ui/api";
 import { HARIAN_MEMAKAI_CONTOH, kabariPerubahan } from "@/lib/ui/data/harian";
 import { tambahPesanan } from "@/lib/ui/data/pesanan";
 
@@ -20,7 +22,7 @@ const cara = "h-auto min-h-16 flex-col gap-1 rounded-tab px-1 py-2 whitespace-no
 function CaraMasuk({ onTempel }: { onTempel: () => void }) {
   return (
     <div role="group" aria-label="Cara memasukkan pesanan" className="grid grid-cols-3 gap-1 rounded-xl bg-card p-1 md:bg-muted">
-      <Button type="button" variant="ghost" onClick={onTempel} className={`${cara} bg-accent font-bold shadow-current md:bg-card`}>
+      <Button type="button" variant="ghost" onClick={onTempel} aria-pressed="true" disabled={HARIAN_MEMAKAI_CONTOH} className={`${cara} bg-accent font-bold shadow-current md:bg-card`}>
         <MessageCircle aria-hidden="true" strokeWidth={1.75} />
         Tempel teks
       </Button>
@@ -45,6 +47,7 @@ export function TambahPesanan() {
   const router = useRouter();
   const [teks, setTeks] = useState("");
   const [galat, setGalat] = useState<string>();
+  const [gagalBaca, setGagalBaca] = useState(0);
   const [membaca, setMembaca] = useState(false);
   const permintaan = useRef<AbortController>(null);
   const kolom = useRef<HTMLTextAreaElement>(null);
@@ -72,7 +75,13 @@ export function TambahPesanan() {
     } catch (sebab) {
       if (controller.signal.aborted) return;
       permintaan.current = null;
-      setGalat(sebab instanceof Error ? sebab.message : "Pesanan belum bisa dibaca. Coba lagi.");
+      if (sebab instanceof ApiWebError && sebab.galat === "gagal_baca") {
+        const jumlah = gagalBaca + 1;
+        setGagalBaca(jumlah);
+        setGalat(jumlah >= 3 ? "Pesanan belum berhasil dibaca. Coba kirim ulang." : sebab.message);
+      } else {
+        setGalat(sebab instanceof Error ? sebab.message : "Pesanan belum bisa dibaca. Coba lagi.");
+      }
       setMembaca(false);
     }
   }
@@ -94,8 +103,9 @@ export function TambahPesanan() {
             onChange={(e) => {
               setTeks(e.target.value);
               setGalat(undefined);
+              setGagalBaca(0);
             }}
-            readOnly={membaca}
+            readOnly={membaca || HARIAN_MEMAKAI_CONTOH}
             aria-invalid={Boolean(galat)}
             aria-describedby={galat ? "galat-chat bantuan-chat" : "bantuan-chat"}
             className="min-h-52 bg-card md:min-h-60 md:text-base"
@@ -109,11 +119,16 @@ export function TambahPesanan() {
           <p id="bantuan-chat" className="mt-2 text-caption text-muted-foreground">
             Salin isi chat dari WhatsApp lalu tempel di sini.
           </p>
-          {HARIAN_MEMAKAI_CONTOH && <p className="mt-3 text-muted-foreground">Pembacaan teks sedang nonaktif di mode Data contoh.</p>}
           <div className="mt-4 md:flex md:justify-end">
-            <Button type="submit" disabled={membaca || HARIAN_MEMAKAI_CONTOH} className="h-touch w-full px-5 font-bold md:h-10 md:w-auto">
-              {HARIAN_MEMAKAI_CONTOH ? "Baca pesanan · Segera" : membaca ? "Membaca…" : "Baca pesanan"}
-            </Button>
+            {HARIAN_MEMAKAI_CONTOH ? (
+              <Button asChild variant="secondary" className="h-touch w-full md:h-10 md:w-auto">
+                <Link href="/cek">Lihat draf contoh</Link>
+              </Button>
+            ) : (
+              <Button type="submit" disabled={membaca} className="h-touch w-full px-5 font-bold md:h-10 md:w-auto">
+                {membaca ? "Membaca…" : gagalBaca >= 3 ? "Coba kirim ulang" : "Baca pesanan"}
+              </Button>
+            )}
           </div>
         </form>
 
