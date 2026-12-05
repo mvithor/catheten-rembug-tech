@@ -1,3 +1,4 @@
+import Image from "next/image";
 import type { TautanCtaLanding } from "./tautan-wa";
 import { TombolCta } from "./tombol-cta";
 
@@ -13,8 +14,16 @@ export function KakiHalaman({ cta }: { cta: TautanCtaLanding }) {
     <footer className="landing-bintik border-t border-[#89986D]/20 py-10 md:py-12">
       <div className="mx-auto max-w-[1160px] px-5 md:px-8">
         <p className="max-w-[540px] text-[14px] leading-[1.65] text-[#D8DFC8]">
-          <strong className="font-bold text-[#FBF8EC]">CATHETEN.</strong> Mencatat pesanan katering rumahan dari chat
-          WhatsApp. Prototipe Jogja AI Innovation Sprint 2026. Semua contoh di halaman ini adalah data contoh.
+          <Image
+            src="/landing/logo-catheten-terang.svg"
+            alt="CATHETEN"
+            width={350}
+            height={48}
+            unoptimized
+            className="mr-1.5 inline-block h-[18px] w-auto align-[-3px]"
+          />{" "}
+          Mencatat pesanan katering rumahan dari chat WhatsApp. Prototipe Jogja AI Innovation Sprint 2026. Semua contoh
+          di halaman ini adalah data contoh.
         </p>
 
         <nav aria-label="Navigasi kaki halaman" className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-1">

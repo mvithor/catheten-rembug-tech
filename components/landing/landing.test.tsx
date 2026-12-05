@@ -89,6 +89,13 @@ describe("struktur dan aturan konten landing /beranda", () => {
     expect(htmlTerisi).toContain("+62 800 0000 0009");
   });
 
+  it("memakai logo terang di bilah atas dan kaki halaman dengan alt CATHETEN", () => {
+    const html = renderHalaman(undefined);
+    const logoMatches = html.match(/src="\/landing\/logo-catheten-terang\.svg"/g) ?? [];
+    expect(logoMatches).toHaveLength(2);
+    expect(html).toContain('alt="CATHETEN"');
+  });
+
   it("memuat semua jangkar navigasi ke bagian yang nyata ada di halaman", () => {
     const html = renderHalaman(undefined);
     for (const id of ["contoh", "cara-kerja", "rekap", "tanya-jawab"]) {
