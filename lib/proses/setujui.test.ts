@@ -1,0 +1,117 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { EkstraksiV1 } from "@/lib/kontrak";
+import { ekstraksi, item, kirim, MENU, SEKARANG } from "@/lib/periksa/contoh";
+import { putuskanDraf } from "./setujui";
+
+const { kueri, transaksi, transaction } = vi.hoisted(() => {
+  const transaction = { LOCK: { UPDATE: "UPDATE", NO_KEY_UPDATE: "NO KEY UPDATE" } };
+  return {
+    transaction,
+    transaksi: vi.fn(),
+    kueri: {
+      akun: { findOne: vi.fn() },
+      draf: { findOne: vi.fn(), update: vi.fn() },
+      menu: { findAll: vi.fn() },
+      pelanggan: { findAll: vi.fn(), create: vi.fn() },
+      pesanMasuk: { findAll: vi.fn(), update: vi.fn() },
+      pesanan: { create: vi.fn(), findOne: vi.fn(), update: vi.fn() },
+      itemPesanan: { bulkCreate: vi.fn(), findAll: vi.fn(), destroy: vi.fn() },
+      pembayaran: { create: vi.fn(), findAll: vi.fn() },
+      riwayatPesanan: { create: vi.fn() },
+    },
+  };
+});
+
+vi.mock("@/lib/db", () => ({
+  getDb: () => ({ sequelize: { transaction: transaksi } }),
+  kueriAkun: (accountId: string) => {
+    expect(accountId).toBe("akun-a");
+    return kueri;
+  },
+}));
+
+const model = <T extends object>(data: T) => ({
+  get: () => ({ ...data }),
+  getDataValue: (kolom: keyof T) => data[kolom],
+});
+const data = ekstraksi({
+  pelanggan: { nama: "Bu Uji", bukti: "Bu Uji" },
+  item: [item({ menu: "Snack Box", jumlah: 25, bukti: "25 Snack Box" })],
+  kirim: kirim({ tanggal: "2026-12-08", bukti: "8 Des" }),
+  bayar: { status: "dp", nominal: 50000, bukti: "DP 50000" },
+});
+
+let draf: { jenis: EkstraksiV1["intent"]; status: string; orderId: string | null; data: EkstraksiV1 };
+const setujui = { accountId: "akun-a", draftId: "draf-1", aksi: "setujui", sekarang: SEKARANG } as const;
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  let selesai = Promise.resolve();
+  transaksi.mockImplementation((lakukan) => {
+    const hasil = selesai.then(() => lakukan(transaction));
+    selesai = hasil.then(() => undefined, () => undefined);
+    return hasil;
+  });
+  draf = { jenis: "pesanan_baru", status: "menunggu", orderId: null, data };
+  kueri.draf.findOne.mockImplementation(() => model({ id: "draf-1", ...draf }));
+  kueri.draf.update.mockImplementation((ubah) => Object.assign(draf, ubah));
+  kueri.akun.findOne.mockResolvedValue(model({ id: "akun-a" }));
+  kueri.menu.findAll.mockResolvedValue(MENU.map(model));
+  kueri.pelanggan.findAll.mockResolvedValue([model({ id: "pelanggan-lama", nama: "Nama Lain", namaLain: ["BU UJI"] })]);
+  kueri.pesanMasuk.findAll.mockResolvedValue([model({ tipe: "teks", sumber: "whatsapp", isi: "25 Snack Box", transkrip: null })]);
+  kueri.pesanan.create.mockResolvedValue(model({ id: "pesanan-1" }));
+});
+
+describe("putusan draf", () => {
+  it("mengunci draf dan membuat satu pesanan untuk dua permintaan", async () => {
+    await expect(Promise.all([putuskanDraf(setujui), putuskanDraf(setujui)])).resolves.toEqual([
+      { status: "disetujui", orderId: "pesanan-1", balas: true },
+      { status: "disetujui", orderId: "pesanan-1", balas: false },
+    ]);
+    expect(kueri.draf.findOne).toHaveBeenCalledWith({
+      where: { id: "draf-1" }, transaction, lock: transaction.LOCK.UPDATE,
+    });
+    expect(kueri.pesanan.create).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      customerId: "pelanggan-lama", total: 300000, sumber: "chat",
+    }), { transaction });
+    expect(kueri.itemPesanan.bulkCreate).toHaveBeenCalledExactlyOnceWith(
+      [{ orderId: "pesanan-1", menuItemId: "m2", namaMenu: "Snack Box", jumlah: 25, hargaSatuan: 12000 }],
+      { transaction },
+    );
+    expect(kueri.pembayaran.create).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ jumlah: 50000 }), { transaction });
+    expect(kueri.riwayatPesanan.create).toHaveBeenCalledTimes(1);
+
+    for (const tabel of Object.values(kueri)) {
+      for (const metode of Object.values(tabel)) {
+        expect(metode.mock.calls.every((args) => args.at(-1)?.transaction === transaction)).toBe(true);
+      }
+    }
+  });
+
+  it("tidak menulis bila tanggal atau item belum lengkap", async () => {
+    draf.data = ekstraksi();
+    await expect(putuskanDraf(setujui)).resolves.toMatchObject({ status: "belum_lengkap" });
+    expect(kueri.pesanan.create).not.toHaveBeenCalled();
+    expect(kueri.draf.update).not.toHaveBeenCalled();
+  });
+
+  it("memeriksa kembali pesanan sasaran saat dikunci", async () => {
+    draf = { jenis: "batal", status: "menunggu", orderId: "pesanan-lain", data: ekstraksi({ intent: "batal" }) };
+    kueri.pesanan.findOne.mockResolvedValue(null);
+    await expect(putuskanDraf(setujui)).resolves.toMatchObject({ status: "belum_lengkap" });
+    expect(kueri.pesanan.findOne).toHaveBeenCalledWith(expect.objectContaining({
+      transaction, lock: transaction.LOCK.UPDATE,
+    }));
+    expect(kueri.pesanan.update).not.toHaveBeenCalled();
+  });
+
+  it("menolak secara idempoten tanpa membuat pesanan", async () => {
+    const tolak = { ...setujui, aksi: "tolak" as const, alasan: "Uji" };
+    await expect(putuskanDraf(tolak)).resolves.toEqual({ status: "ditolak", balas: true });
+    await expect(putuskanDraf(tolak)).resolves.toEqual({ status: "ditolak", balas: false });
+    expect(kueri.draf.update).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      status: "ditolak", alasanTolak: "Uji", ditolakPada: SEKARANG,
+    }), { where: { id: "draf-1" }, transaction });
+    expect(kueri.pesanan.create).not.toHaveBeenCalled();
+  });
+});

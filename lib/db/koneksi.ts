@@ -20,7 +20,7 @@ export function opsiKoneksi(databaseUrl: string | undefined): Options {
       password: decodeURIComponent(url.password),
       database: decodeURIComponent(url.pathname.slice(1)),
       dialectOptions: { ssl: { require: true, rejectUnauthorized: false } },
-      pool: { min: 0, max: 3, acquire: 10000, idle: 10000 },
+      pool: { min: 0, max: 6, acquire: 60_000, idle: 10_000 },
       logging: false,
     };
   } catch {

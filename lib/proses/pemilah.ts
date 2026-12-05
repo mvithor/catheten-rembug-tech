@@ -17,7 +17,7 @@ export type RutePesan<Jenis extends JenisRute = JenisRute> = {
 }[Jenis];
 
 export function pilahPesan(
-  pesan: { tipe: TipePesanMasuk; isi: string | null },
+  pesan: { tipe: TipePesanMasuk; isi: string | null; draftId?: string | null },
   drafAktif: DrafAktif | null,
   sekarang: Date,
 ): RutePesan {
@@ -30,8 +30,9 @@ export function pilahPesan(
     const teks = pesan.isi?.trim().toLowerCase();
     if (teks === "hari ini") return { jenis: "hari_ini" };
     if (teks === "web" || teks === "rekap") return { jenis: "tautan_masuk" };
-    if (drafAktif && (teks === "ya" || teks === "setujui" || teks === "tolak")) {
-      return { jenis: "aksi_draf", aksi: teks === "tolak" ? "tolak" : "setujui", draftId: drafAktif.id };
+    const draftId = pesan.draftId ?? drafAktif?.id;
+    if (draftId && (teks === "ya" || teks === "setujui" || teks === "tolak")) {
+      return { jenis: "aksi_draf", aksi: teks === "tolak" ? "tolak" : "setujui", draftId };
     }
   }
 

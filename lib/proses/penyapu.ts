@@ -18,16 +18,21 @@ type Pekerjaan = { rute: RutePesan; pesan: PesanDiklaim[] };
 
 function rencanaKelompok(kelompok: KelompokPesan, sekarang: Date): Pekerjaan[] {
   const daftar: Pekerjaan[] = [];
-  let draf: Pekerjaan | undefined;
+  const draf = new Map<string, Pekerjaan>();
 
   for (const pesan of kelompok.pesan) {
     const rute = pilahPesan(pesan, kelompok.drafAktif, sekarang);
     if (rute.jenis === "jawaban_draf" || rute.jenis === "draf_baru") {
-      if (!draf) {
-        draf = { rute, pesan: [] };
-        daftar.push(draf);
+      // Kelompok yang pernah disimpan hanya mengulang pengiriman kartunya.
+      // Pesan baru tidak boleh ikut dianggap telah disimpan dalam draf itu.
+      const kunci = pesan.draftId ?? String(pesan.percobaan);
+      let pekerjaan = draf.get(kunci);
+      if (!pekerjaan) {
+        pekerjaan = { rute, pesan: [] };
+        draf.set(kunci, pekerjaan);
+        daftar.push(pekerjaan);
       }
-      draf.pesan.push(pesan);
+      pekerjaan.pesan.push(pesan);
     } else {
       daftar.push({ rute, pesan: [pesan] });
     }
