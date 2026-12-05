@@ -1,5 +1,5 @@
-// Daftar dan detail pesanan (Spek 05). Status bayar, dibayar, dan sisa berasal dari pesanan-ringkas.ts.
-import { Op, type Attributes, type WhereOptions } from "sequelize";
+// Daftar, detail, dan ubah pesanan (Spek 05). Status bayar, dibayar, dan sisa berasal dari pesanan-ringkas.ts.
+import { Op, type Attributes, type Transaction, type WhereOptions } from "sequelize";
 import type { ModelDb, Order } from "@/db/models";
 import {
   PesananDetailSchema,
@@ -8,9 +8,12 @@ import {
   type PesananRingkas,
   type QueryDaftarPesanan,
   type StatusBayar,
+  type UbahPesanan,
 } from "@/lib/kontrak";
-import { kueriAkun } from "@/lib/db";
+import { getDb, kueriAkun } from "@/lib/db";
 import { formatTanggal, formatUang } from "@/lib/format";
+import { cariAtauBuatPelanggan } from "./pelanggan";
+import { GalatLayanan, kunciPesanan, MAKS_INTEGER, periksaPanjang, ringkasSatu, type DbTulis } from "./pembayaran";
 import { ambilPesananRingkas } from "./pesanan-ringkas";
 
 type Saring = Pick<QueryDaftarPesanan, "status" | "cari" | "hal" | "per">;
@@ -103,4 +106,108 @@ export async function detailPesanan(accountId: string, id: string, model?: Model
     })),
     teksTagihan: teksTagihan(ringkas, satuan),
   };
+}
+
+type ItemSimpan = { menuItemId: string | null; namaMenu: string; jumlah: number; hargaSatuan: number };
+
+const tandaItem = (item: Pick<ItemSimpan, "menuItemId" | "jumlah">[]) =>
+  item.map(({ menuItemId, jumlah }) => `${menuItemId}:${jumlah}`).sort().join("|");
+
+/** Item yang sudah ada memakai nama dan harga saat dicatat; item baru memakai menu sekarang. */
+async function susunItem(
+  kueri: ReturnType<typeof kueriAkun>,
+  lama: ItemSimpan[],
+  diminta: NonNullable<UbahPesanan["item"]>,
+  transaction: Transaction,
+): Promise<ItemSimpan[]> {
+  if (!diminta.length) throw new GalatLayanan(400, "item_kosong", "Pesanan perlu paling sedikit satu menu.");
+  const id = diminta.map(({ menuItemId }) => menuItemId);
+  if (new Set(id).size !== id.length) {
+    throw new GalatLayanan(400, "item_ganda", "Tiap menu cukup ditulis satu kali.");
+  }
+  const menu = new Map((await kueri.menu.findAll({ where: { id: { [Op.in]: id } }, transaction }))
+    .map((baris) => baris.get({ plain: true }))
+    .map((baris) => [baris.id, baris]));
+
+  return diminta.map(({ menuItemId, jumlah }) => {
+    const ada = lama.find((item) => item.menuItemId === menuItemId);
+    if (ada) return { menuItemId, namaMenu: ada.namaMenu, jumlah, hargaSatuan: ada.hargaSatuan };
+    const baru = menu.get(menuItemId);
+    if (!baru) throw new GalatLayanan(400, "menu_tidak_ada", "Menu tidak ditemukan.");
+    return { menuItemId, namaMenu: baru.nama, jumlah, hargaSatuan: baru.harga };
+  });
+}
+
+/** Satu transaksi: pesanan, item, dan satu baris riwayat berisi kolom yang berubah saja. */
+export async function ubahPesanan(
+  accountId: string,
+  id: string,
+  masukan: UbahPesanan,
+  db: DbTulis = getDb(),
+): Promise<PesananRingkas> {
+  if (masukan.statusBayar != null || masukan.nominal != null || masukan.orderId != null) {
+    throw new GalatLayanan(400, "isian_salah", "Pembayaran dicatat lewat Catat pembayaran.");
+  }
+  const kueri = kueriAkun(accountId, db.model);
+
+  await db.sequelize.transaction(async (transaction) => {
+    const pesanan = await kunciPesanan(kueri, id, transaction);
+    const ubah: Partial<Attributes<Order>> = {};
+    const sebelum: Record<string, unknown> = {};
+    const sesudah: Record<string, unknown> = {};
+
+    function ganti<K extends keyof Attributes<Order>>(kolom: K, nilai: Attributes<Order>[K] | undefined) {
+      if (nilai === undefined || nilai === pesanan[kolom]) return;
+      ubah[kolom] = nilai;
+      sebelum[kolom] = pesanan[kolom];
+      sesudah[kolom] = nilai;
+    }
+
+    const nama = masukan.namaPelanggan && periksaPanjang("Nama pelanggan", masukan.namaPelanggan);
+    ganti("namaTampil", nama);
+    ganti("tanggalKirim", masukan.tanggalKirim);
+    // Database menyimpan detik; masukan hanya jam dan menit.
+    if (masukan.jamKirim !== (pesanan.jamKirim?.slice(0, 5) ?? null)) ganti("jamKirim", masukan.jamKirim);
+    ganti("cara", masukan.cara);
+    ganti("alamat", masukan.alamat === undefined ? undefined : masukan.alamat?.trim() || null);
+
+    let item: ItemSimpan[] | undefined;
+    if (masukan.item) {
+      const lama = (await kueri.itemPesanan.findAll({ where: { orderId: id }, transaction })).map((baris) => {
+        const { menuItemId, namaMenu, jumlah, hargaSatuan } = baris.get({ plain: true });
+        return { menuItemId, namaMenu, jumlah, hargaSatuan };
+      });
+      if (tandaItem(lama) !== tandaItem(masukan.item)) {
+        item = await susunItem(kueri, lama, masukan.item, transaction);
+        const total = item.reduce((jumlah, satu) => jumlah + satu.jumlah * satu.hargaSatuan, 0);
+        if (total > MAKS_INTEGER || item.some((satu) => satu.jumlah > MAKS_INTEGER)) {
+          throw new GalatLayanan(400, "jumlah_terlalu_besar", "Periksa jumlah pesanan.");
+        }
+        sebelum.item = lama;
+        sesudah.item = item;
+        ganti("total", total);
+      }
+    }
+
+    // Kirim ulang isian yang sama tidak menambah riwayat.
+    if (!Object.keys(sesudah).length) return;
+    if (ubah.namaTampil !== undefined) {
+      ubah.customerId = await cariAtauBuatPelanggan(kueri, ubah.namaTampil, transaction);
+    }
+    if (Object.keys(ubah).length) await kueri.pesanan.update(ubah, { where: { id }, transaction });
+    if (item) {
+      await kueri.itemPesanan.destroy({ where: { orderId: id }, transaction });
+      await kueri.itemPesanan.bulkCreate(item.map((satu) => ({ ...satu, orderId: id })), { transaction });
+    }
+    await kueri.riwayatPesanan.create({
+      orderId: id,
+      draftId: null,
+      jenis: "ubah",
+      keterangan: `Pesanan diubah. Alasan: ${masukan.alasan}`.slice(0, 255),
+      sebelum,
+      sesudah,
+    }, { transaction });
+  });
+
+  return ringkasSatu(accountId, id, db);
 }

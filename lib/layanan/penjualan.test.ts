@@ -1,0 +1,44 @@
+import { Sequelize } from "sequelize";
+import { describe, expect, it, vi } from "vitest";
+import { siapkanModel } from "@/db/models";
+import { DaftarPesananSchema, PenjualanSchema, type PesananRingkas } from "@/lib/kontrak";
+import { opsiKoneksi } from "@/lib/db/koneksi";
+import mockPenjualan from "@/mock/penjualan.json";
+import mockPesanan from "@/mock/pesanan.json";
+import { ambilPenjualan, susunPenjualan } from "./penjualan";
+
+const akun = "10000000-0000-4000-8000-000000000000";
+const contoh = DaftarPesananSchema.parse(mockPesanan).baris;
+const harapan = PenjualanSchema.parse(mockPenjualan);
+// Lima bulan lampau: satu pesanan lunas senilai bulan itu.
+const lampau: PesananRingkas[] = harapan.grafik.slice(0, -1).map(({ bulan, nilai }) => ({
+  ...contoh[0], tanggalKirim: `${bulan}-10`, total: nilai, dibayar: nilai,
+}));
+
+describe("penjualan", () => {
+  it("sama dengan data contoh untuk bulan Desember", () => {
+    expect(susunPenjualan("2026-12", [...lampau, ...contoh])).toEqual(harapan);
+  });
+
+  it("bulan kosong menghasilkan nol dan grafik melewati batas tahun", () => {
+    const hasil = PenjualanSchema.parse(susunPenjualan("2027-02", contoh));
+    expect(hasil).toMatchObject({ penjualan: 0, uangMasuk: 0, belumDibayar: 0, jumlahPesanan: 0, bulanLalu: 0 });
+    expect(hasil.grafik.map(({ bulan }) => bulan))
+      .toEqual(["2026-09", "2026-10", "2026-11", "2026-12", "2027-01", "2027-02"]);
+  });
+
+  it("memakai satu kueri pesanan milik akun, tanpa yang batal, untuk enam bulan", async () => {
+    const sequelize = new Sequelize(opsiKoneksi("postgresql://fixture@invalid.example/contoh"));
+    const sql: string[] = [];
+    vi.spyOn(sequelize, "query").mockImplementation((async (perintah: string) => {
+      sql.push(perintah);
+      return [];
+    }) as never);
+    await ambilPenjualan(akun, "2026-12", siapkanModel(sequelize));
+    expect(sql).toHaveLength(1);
+    for (const potongan of [`'${akun}'`, "!= 'batal'", ">= '2026-07-01'", "< '2027-01-01'"]) {
+      expect(sql[0]).toContain(potongan);
+    }
+    await sequelize.close();
+  });
+});
