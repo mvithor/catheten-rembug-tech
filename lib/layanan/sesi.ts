@@ -70,7 +70,10 @@ export async function layaniWeb(permintaan: PembawaCookie, ambil: (accountId: st
   const sesi = sesiPermintaan(permintaan);
   if (!sesi) return balasBelumMasuk();
   try {
-    return Response.json(await ambil(sesi.accountId), { headers: { "Cache-Control": "no-store" } });
+    const hasil = await ambil(sesi.accountId);
+    // Galat isian dari route diteruskan apa adanya.
+    if (hasil instanceof Response) return hasil;
+    return Response.json(hasil, { headers: { "Cache-Control": "no-store" } });
   } catch (galat) {
     console.error("api web gagal:", galat instanceof Error ? galat.name : "tidak dikenal");
     return balasGalat(500, "galat_server", "Data belum bisa dimuat. Coba lagi.");
