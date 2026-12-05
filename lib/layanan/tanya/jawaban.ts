@@ -1,5 +1,6 @@
 // Bentuk jawaban pertanyaan pemilik: data saja. Kalimatnya dirangkai lib/wa/teks-jawab.ts.
 import type { Draf, HariIni, Pelanggan, Penjualan, PesananRingkas, Menu, TopikTanya } from "@/lib/kontrak";
+import type { SatuanKapasitas } from "@/lib/periksa/kapasitas";
 import type { SaringTanya } from "./formulir";
 
 export const MAKS_HASIL_TANYA = 5;
@@ -21,11 +22,11 @@ export type IsiJawaban =
   /** Dengan `menu`, `totalBox` hanya box menu itu. `kapasitas` null bila tidak dipakai atau disaring menu. */
   | {
     jenis: "jadwal"; tanggal: string; menu: string | null; pesanan: PesananRingkas[]; total: number; totalBox: number;
-    kapasitas?: number | null;
+    kapasitas?: number | null; kapasitasSatuan?: SatuanKapasitas;
   }
   | {
     jenis: "daftar_masak"; tanggal: string; perHari: boolean; menu: string | null;
-    daftar: HariIni["daftarMasak"]; totalBox: number; kapasitas?: number | null;
+    daftar: HariIni["daftarMasak"]; totalBox: number; kapasitas?: number | null; kapasitasSatuan?: SatuanKapasitas;
   }
   /**
    * `jumlah` menurut tanggal bayar. `kiriman` menurut tanggal kirim, sama dengan halaman Hari ini;

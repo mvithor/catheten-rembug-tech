@@ -51,6 +51,12 @@ describe("daftar masak Hari ini", () => {
     expect(html).toContain("Lewat kapasitas 10 box.");
   });
 
+  it("ada item bersatuan selain box: label box/porsi", () => {
+    const html = renderToStaticMarkup(<DaftarMasak daftar={daftar} kapasitas={150} satuan="box/porsi" />);
+    expect(html.replace(/<[^>]+>/g, "")).toContain("160 / 150 box/porsi dari kapasitas masak per hari");
+    expect(html).toContain("Lewat kapasitas 10 box/porsi.");
+  });
+
   it("di bawah kapasitas tanpa penanda; kapasitas kosong tetap tampilan lama", () => {
     const pas = renderToStaticMarkup(<DaftarMasak daftar={daftar} kapasitas={160} />);
     expect(pas).not.toContain("Lewat kapasitas");

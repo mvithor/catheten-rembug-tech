@@ -89,11 +89,13 @@ export function AlatDapur({ className, tanggal }: { className: string; tanggal: 
   );
 }
 
-export function DaftarMasak({ daftar, tanggalAlat, kapasitas }: {
+export function DaftarMasak({ daftar, tanggalAlat, kapasitas, satuan = "box" }: {
   daftar: HariIni["daftarMasak"];
   tanggalAlat?: string;
   /** Batas masak per hari; kosong berarti tidak dipakai. */
   kapasitas?: number | null;
+  /** "box/porsi" bila ada item bersatuan selain box hari itu. */
+  satuan?: HariIni["kapasitasSatuan"];
 }) {
   const jumlahBox = daftar.reduce((total, item) => total + item.jumlah, 0);
   const lewat = kapasitas ? jumlahBox - kapasitas : 0;
@@ -108,13 +110,13 @@ export function DaftarMasak({ daftar, tanggalAlat, kapasitas }: {
           {/* Total box tetap fokus layar; batas ditulis lebih kecil agar muat di layar HP. */}
           <p className="font-bold wrap-anywhere">
             <span className="text-focus">{jumlahBox}</span>
-            <span className="text-section text-tinta-700"> / {kapasitas} box</span>
+            <span className="text-section text-tinta-700"> / {kapasitas} {satuan}</span>
             <span className="sr-only"> dari kapasitas masak per hari</span>
           </p>
           {lewat > 0 ? (
             <p role="note" className="mt-2 flex items-start gap-2 rounded-lg bg-perlu-cek-bg px-3 py-2 font-semibold text-perlu-cek wrap-anywhere">
               <TriangleAlert aria-hidden="true" strokeWidth={1.75} className="mt-0.5 size-4 shrink-0" />
-              <span><span className="sr-only">Perlu dicek. </span>Lewat kapasitas {lewat} box.</span>
+              <span><span className="sr-only">Perlu dicek. </span>Lewat kapasitas {lewat} {satuan}.</span>
             </p>
           ) : <p className="text-caption text-muted-foreground">kapasitas masak per hari</p>}
         </div>

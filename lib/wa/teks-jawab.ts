@@ -260,7 +260,7 @@ function pesanUtama(j: Jawaban, tautan: string, teruskan: number): string {
       const kepala = j.total
         ? j.menu
           ? `${tanggal}: ${j.total} pesanan berisi ${j.menu}, ${j.totalBox} box ${j.menu}`
-          : `${tanggal}: ${j.total} pesanan, ${teksKapasitas(j.totalBox, j.kapasitas) ?? `${j.totalBox} box`}`
+          : `${tanggal}: ${j.total} pesanan, ${teksKapasitas(j.totalBox, j.kapasitas, j.kapasitasSatuan) ?? `${j.totalBox} box`}`
         : `Belum ada kiriman ${j.menu ? `${j.menu} ` : ""}${tanggal}.`;
       return susun({
         kepala: [kepala],
@@ -275,7 +275,7 @@ function pesanUtama(j: Jawaban, tautan: string, teruskan: number): string {
       const menu = j.menu ? `, ${j.menu}` : "";
       return susun({
         kepala: [j.daftar.length
-          ? `Daftar masak ${tanggal}${menu}: ${teksKapasitas(j.totalBox, j.kapasitas) ?? `${j.totalBox} box`}`
+          ? `Daftar masak ${tanggal}${menu}: ${teksKapasitas(j.totalBox, j.kapasitas, j.kapasitasSatuan) ?? `${j.totalBox} box`}`
           : j.menu
             ? `Belum ada ${j.menu} yang perlu dimasak ${tanggal}.`
             : `Belum ada yang perlu dimasak ${tanggal}. Belum ada pesanan disetujui untuk tanggal itu.`],

@@ -16,7 +16,7 @@ function samarkanNomorPemilik(nomor: string | null | undefined): string | null {
   return `${awal}-${tengah.slice(0, 4)}-${tengah.slice(4)}${akhir}`;
 }
 
-const PESAN_KAPASITAS = `Kapasitas masak per hari diisi bilangan bulat ${KAPASITAS_MIN} sampai ${KAPASITAS_MAKS} box, atau dikosongkan.`;
+const PESAN_KAPASITAS = `Kapasitas masak per hari diisi bilangan bulat ${KAPASITAS_MIN} sampai ${KAPASITAS_MAKS} (box atau porsi), atau dikosongkan.`;
 
 /** Layanan juga dipanggil tanpa route; nilai di luar batas ditolak di sini, bukan hanya di zod. */
 function periksaKapasitas(nilai: number | null): number | null {

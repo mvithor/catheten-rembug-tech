@@ -59,10 +59,56 @@ describe("pemeriksaan kapasitas harian (fungsi murni)", () => {
     expect(periksaKapasitas({ data: { ...baru(500), intent: "batal" }, sasaran: rina, itemAkhir: null, kapasitas: kapasitas({}) })).toBeNull();
   });
 
+  describe("satuan campur: semua item dihitung, label box hanya bila semuanya box", () => {
+    const tumpeng = { id: "m3", nama: "Tumpeng Mini", alias: [], harga: 50000, satuan: "porsi" };
+    const menu = [...MENU, tumpeng];
+    const pesan = (data: ReturnType<typeof ekstraksi>, kap: KapasitasHarian) =>
+      periksaKapasitas({ data, sasaran: data.intent === "ubah" ? rina : null, itemAkhir: null, kapasitas: kap, menu });
+
+    it("draf berisi porsi: box/porsi, jumlahnya tetap ikut", () => {
+      const data = { ...baru(60), item: [item({ menu: "Tumpeng Mini", jumlah: 60, bukti: "Tumpeng Mini 60" })] };
+      expect(pesan(data, kapasitas({ "2026-12-06": 100 }))).toBe("Minggu, 6 Des jadi 160 box/porsi, kapasitas 150.");
+    });
+
+    it("draf box tetapi tanggal itu sudah memuat porsi: box/porsi", () => {
+      const kap = { ...kapasitas({ "2026-12-06": 100 }), satuanLainPerTanggal: { "2026-12-06": true } };
+      expect(pesan(baru(85), kap)).toBe("Minggu, 6 Des jadi 185 box/porsi, kapasitas 150.");
+    });
+
+    it("semua box: tetap box; porsi di tanggal lain tidak memengaruhi", () => {
+      const kap = { ...kapasitas({ "2026-12-06": 100 }), satuanLainPerTanggal: { "2026-12-06": false, "2026-12-07": true } };
+      expect(pesan(baru(85), kap)).toBe("Minggu, 6 Des jadi 185 box, kapasitas 150.");
+    });
+
+    it("perubahan pesanan bersatuan porsi lewat menuItemId", () => {
+      const sasaran = { ...rina, item: [{ namaMenu: "Tumpeng Mini", menuItemId: "m3", jumlah: 100, hargaSatuan: 50000 }] };
+      const data = ubah(null, "2026-12-07");
+      expect(periksaKapasitas({ data, sasaran, itemAkhir: null, kapasitas: kapasitas({ "2026-12-07": 60 }), menu }))
+        .toBe("Senin, 7 Des jadi 160 box/porsi, kapasitas 150.");
+    });
+
+    it("periksa meneruskan katalog menu ke pemeriksaan kapasitas", () => {
+      const data = ekstraksi({
+        pelanggan: { nama: "Bu Sari", bukti: "Bu Sari" },
+        item: [item({ menu: "Tumpeng Mini", jumlah: 60, bukti: "Tumpeng Mini 60" })],
+        kirim: kirim({ tanggal: "2026-12-06", jam: "10:00", cara: "diambil", bukti: "Minggu 6 Des jam 10" }),
+        bayar: { status: "lunas", nominal: null, bukti: "lunas" },
+      });
+      const hasil = periksa({
+        ekstraksi: data, teks: "Bu Sari Tumpeng Mini 60, Minggu 6 Des jam 10 diambil, lunas", menu, pesananAktif: [],
+        sekarang: SEKARANG, kapasitas: kapasitas({ "2026-12-06": 100 }),
+      });
+      expect(hasil.pemeriksaan).toContainEqual({
+        kolom: KOLOM_KAPASITAS, lulus: false, pesan: "Minggu, 6 Des jadi 160 box/porsi, kapasitas 150.",
+      });
+    });
+  });
+
   it("teks kapasitas untuk jawaban bot", () => {
     expect(teksKapasitas(120, 150)).toBe("120 dari kapasitas 150 box");
     expect(teksKapasitas(160, 150)).toBe("160 dari kapasitas 150 box (lewat 10)");
     expect(teksKapasitas(160, null)).toBeNull();
+    expect(teksKapasitas(160, 150, "box/porsi")).toBe("160 dari kapasitas 150 box/porsi (lewat 10)");
   });
 });
 

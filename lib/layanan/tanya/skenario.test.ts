@@ -67,7 +67,7 @@ const DRAF: {
   id: uuid(3, 1), jenis: "pesanan_baru", nama: "Mbak Ayu", menu: "Snack Box", jumlah: 25, tanggal: "2026-12-08",
 }];
 
-type Isi = { pesanan?: Pesanan[]; bayar?: typeof BAYAR; draf?: typeof DRAF; pelanggan?: typeof PELANGGAN; kapasitas?: number };
+type Isi = { pesanan?: Pesanan[]; bayar?: typeof BAYAR; draf?: typeof DRAF; pelanggan?: typeof PELANGGAN; kapasitas?: number; satuanLain?: boolean };
 
 let sequelize: Sequelize | undefined;
 afterEach(async () => {
@@ -104,6 +104,7 @@ function dbUji(isi: Isi = {}) {
       }));
     }
     if (dari("accounts")) return isi.kapasitas ? [{ kapasitasBoxHarian: isi.kapasitas }] : [];
+    if (perintah.includes("BOOL_OR(")) return [{ tanggalKirim: "2026-12-06", box: "35", satuanLain: Boolean(isi.satuanLain) }];
     if (dari("customers")) return semua.pelanggan.map((p) => bangun(model.Customer, p));
     if (dari("menu_items")) return MENU.map((m) => bangun(model.MenuItem, m));
     if (dari("order_events")) {
@@ -190,6 +191,13 @@ describe("kapasitas harian di jawaban daftar masak dan jadwal", () => {
       .toBe("Daftar masak Minggu, 6 Des: 35 dari kapasitas 30 box (lewat 5)");
     expect((await jawab({ jenis: "jadwal", ...hari("2026-12-06") }, { kapasitas: 30 })).baris[0])
       .toBe("Minggu, 6 Des: 2 pesanan, 35 dari kapasitas 30 box (lewat 5)");
+  });
+
+  it("ada item bersatuan selain box hari itu: box/porsi", async () => {
+    expect((await jawab({ jenis: "daftar_masak", ...hari("2026-12-06") }, { kapasitas: 30, satuanLain: true })).baris[0])
+      .toBe("Daftar masak Minggu, 6 Des: 35 dari kapasitas 30 box/porsi (lewat 5)");
+    expect((await jawab({ jenis: "jadwal", ...hari("2026-12-06") }, { kapasitas: 150, satuanLain: true })).baris[0])
+      .toBe("Minggu, 6 Des: 2 pesanan, 35 dari kapasitas 150 box/porsi");
   });
 
   it("tanpa kapasitas, hari kosong, atau disaring menu: kalimat lama", async () => {

@@ -520,7 +520,7 @@ function periksaIsian(masukan: MasukanPeriksa): HasilPeriksa {
       data, teks: gabungSumber(masukan.teks, masukan.transkrip, data.transkrip), pelanggan: masukan.pelanggan });
     if (saranPelanggan) gagal(saranPelanggan.kolom, saranPelanggan.pesan);
   }
-  const lewatKapasitas = periksaKapasitas({ data, sasaran, itemAkhir, kapasitas: masukan.kapasitas });
+  const lewatKapasitas = periksaKapasitas({ data, sasaran, itemAkhir, kapasitas: masukan.kapasitas, menu });
   if (lewatKapasitas) gagal(KOLOM_KAPASITAS, lewatKapasitas);
 
   // Pertanyaan tanggal selalu dari program. Alasan dari AI tidak boleh menjadi pilihan tanggal.

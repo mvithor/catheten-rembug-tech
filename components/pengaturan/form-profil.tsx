@@ -73,12 +73,12 @@ export function FormProfil({ awal }: { awal: Pengaturan }) {
           <Input id="pengaturan-kota" {...ketik("kota")} placeholder="Belum diisi" />
         </KolomIsian>
         <KolomIsian id="pengaturan-kapasitas" label="Kapasitas masak per hari" galat={galatKolom.kapasitas}
-          keterangan="Kosongkan bila tidak dipakai. Pesanan yang melewati batas diberi tanda, tetap bisa disetujui.">
+          keterangan="Jumlah box atau porsi. Kosongkan bila tidak dipakai. Pesanan yang melewati batas diberi tanda, tetap bisa disetujui.">
           <div className="relative">
             <Input {...atributIsian("pengaturan-kapasitas", galatKolom.kapasitas)} {...ketik("kapasitas")}
               aria-describedby={galatKolom.kapasitas ? "pengaturan-kapasitas-galat pengaturan-kapasitas-keterangan" : "pengaturan-kapasitas-keterangan"}
-              inputMode="numeric" maxLength={5} placeholder="Tidak dipakai" className={`${gayaIsian} pr-12`} />
-            <span aria-hidden="true" className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-caption text-muted-foreground">box</span>
+              inputMode="numeric" maxLength={5} placeholder="Tidak dipakai" className={`${gayaIsian} pr-20`} />
+            <span aria-hidden="true" className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-caption text-muted-foreground">box/porsi</span>
           </div>
         </KolomIsian>
       </div>

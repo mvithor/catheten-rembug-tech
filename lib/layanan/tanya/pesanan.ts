@@ -179,6 +179,7 @@ export async function jawabJadwal(konteks: Konteks, formulir: Formulir): Promise
     totalBox: jadwal.flatMap((satu) => satu.item).filter(dihitung).reduce((jumlah, item) => jumlah + item.jumlah, 0),
     // Kapasitas berlaku untuk semua box sehari, jadi tidak dibandingkan dengan box satu menu.
     kapasitas: menu.nama ? null : hari.kapasitasBoxHarian ?? null,
+    kapasitasSatuan: hari.kapasitasSatuan,
     tujuan: tanggal === hariIni ? "/" : "/pesanan",
   };
 }
@@ -207,6 +208,7 @@ export async function jawabDaftarMasak(konteks: Konteks, formulir: Formulir): Pr
     daftar,
     totalBox: daftar.reduce((jumlah, satu) => jumlah + satu.jumlah, 0),
     kapasitas: menu.nama ? null : hari.kapasitasBoxHarian ?? null,
+    kapasitasSatuan: hari.kapasitasSatuan,
     tujuan: "/",
   };
 }

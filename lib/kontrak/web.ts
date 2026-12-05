@@ -124,6 +124,8 @@ export const HariIniSchema = z.strictObject({
   })),
   /** Batas masak per hari dalam box; null bila tidak dipakai. */
   kapasitasBoxHarian: KapasitasBoxHarianSchema.nullable().optional(),
+  /** "box" bila semua item hari itu box, selain itu "box/porsi". */
+  kapasitasSatuan: z.enum(["box", "box/porsi"]).optional(),
 });
 
 export const RingkasSchema = z.strictObject({ menunggu: HitunganSchema });
