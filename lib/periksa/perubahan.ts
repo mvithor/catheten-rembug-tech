@@ -41,10 +41,24 @@ export const kunciMenu = ({ menuItemId, namaMenu }: Pick<ItemPesanan, "menuItemI
 const barisCocok = (baris: ItemPesanan, nama: string, cocok?: MenuAktif) =>
   cocok && baris.menuItemId ? baris.menuItemId === cocok.id : samakan(baris.namaMenu) === samakan(nama);
 
+/**
+ * Baris lama tanpa ID menu mendapat ID dari namanya: dari baris senama di pesanan yang sama, atau
+ * dari daftar menu. Hanya bila hasilnya satu; selain itu dibiarkan.
+ */
+export function lengkapiId<T extends ItemPesanan>(item: T[], menu: MenuAktif[] = []): T[] {
+  return item.map((satu) => {
+    if (satu.menuItemId) return satu;
+    const nama = samakan(satu.namaMenu);
+    let id = new Set(item.flatMap((h) => h.menuItemId && samakan(h.namaMenu) === nama ? [h.menuItemId] : []));
+    if (!id.size) id = new Set(menu.flatMap((m) => samakan(m.nama) === nama ? [m.id] : []));
+    return id.size === 1 ? { ...satu, menuItemId: [...id][0] } : satu;
+  });
+}
+
 /** Baris dengan menu dan harga yang sama dijumlahkan. Harga yang berbeda tetap baris terpisah. */
 export function gabungItem<T extends ItemPesanan>(item: T[]): T[] {
   const hasil = new Map<string, T>();
-  for (const satu of item) {
+  for (const satu of lengkapiId(item)) {
     const kunci = JSON.stringify([kunciMenu(satu), satu.hargaSatuan]);
     const ada = hasil.get(kunci);
     if (ada) ada.jumlah += satu.jumlah;
