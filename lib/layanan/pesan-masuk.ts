@@ -24,7 +24,8 @@ export async function simpanPesanWhatsApp(accountId: string, eventId: string, pe
 }
 
 export type PesanDiklaim = Pick<Attributes<InboxMessage>,
-  "id" | "eventId" | "waMessageId" | "tipe" | "isi" | "mediaUrl" | "diterimaPada" | "percobaan">;
+  "id" | "eventId" | "waMessageId" | "tipe" | "isi" | "mediaUrl" | "diterimaPada" | "percobaan">
+  & { draftId?: string | null };
 
 export type KelompokPesan = {
   accountId: string;
@@ -38,9 +39,10 @@ export type HasilPesan = Pick<PesanDiklaim, "id" | "percobaan"> & {
   hasil: "selesai" | "galat" | "tunda";
 };
 
-type BarisKlaim = PesanDiklaim & {
+type BarisKlaim = Omit<PesanDiklaim, "draftId"> & {
   accountId: string;
   nomorWa: string;
+  drafTertautId: string | null;
 } & (
   | { draftId: string; drafDibuatPada: Date; pertanyaan: string[] }
   | { draftId: null; drafDibuatPada: null; pertanyaan: null }
@@ -92,7 +94,8 @@ export async function klaimPesanMasuk(): Promise<KelompokPesan[]> {
       ) AS draf ON TRUE
     )
     SELECT pesan.id, pesan.event_id AS "eventId", pesan.wa_message_id AS "waMessageId", pesan.tipe, pesan.isi,
-           pesan.media_url AS "mediaUrl", pesan.diterima_pada AS "diterimaPada", pesan.percobaan,
+           pesan.media_url AS "mediaUrl", pesan.draft_id AS "drafTertautId",
+           pesan.diterima_pada AS "diterimaPada", pesan.percobaan,
            akun.account_id AS "accountId", akun.nomor_wa AS "nomorWa", akun.draft_id AS "draftId",
            akun.created_at AS "drafDibuatPada", akun.pertanyaan
     FROM klaim AS pesan
@@ -102,7 +105,7 @@ export async function klaimPesanMasuk(): Promise<KelompokPesan[]> {
   `, { type: QueryTypes.SELECT, bind: { maks: MAKS_PERCOBAAN_PESAN } });
 
   const kelompok = new Map<string, KelompokPesan>();
-  for (const { accountId, nomorWa, draftId, drafDibuatPada, pertanyaan, ...pesan } of baris) {
+  for (const { accountId, nomorWa, draftId, drafTertautId, drafDibuatPada, pertanyaan, ...pesan } of baris) {
     let akun = kelompok.get(accountId);
     if (!akun) {
       akun = {
@@ -113,7 +116,7 @@ export async function klaimPesanMasuk(): Promise<KelompokPesan[]> {
       };
       kelompok.set(accountId, akun);
     }
-    akun.pesan.push(pesan);
+    akun.pesan.push(drafTertautId ? { ...pesan, draftId: drafTertautId } : pesan);
   }
   return [...kelompok.values()];
 }
