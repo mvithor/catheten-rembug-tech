@@ -27,7 +27,7 @@ export function useMunculSaatGulir(ambang = 0.14) {
     if (!el) return;
 
     const rect = el.getBoundingClientRect();
-    if (rect.top < window.innerHeight * 0.92) {
+    if (rect.top < window.innerHeight + 80) {
       setStatus("tampil");
       return;
     }
@@ -43,7 +43,7 @@ export function useMunculSaatGulir(ambang = 0.14) {
           }
         }
       },
-      { threshold: ambang, rootMargin: "0px 0px -32px 0px" },
+      { threshold: Math.min(ambang, 0.05), rootMargin: "0px 0px 80px 0px" },
     );
 
     observer.observe(el);

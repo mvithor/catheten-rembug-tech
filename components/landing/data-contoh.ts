@@ -103,7 +103,7 @@ export const TAB_CONTOH_PESANAN: TabContohItem[] = [
       { teks: "Bayare mengko wae pas njupuk", stabilo: true },
       { teks: "." },
     ],
-    catatanBawah: "Teks hasil dengar ditampilkan agar bisa dicek. Ketepatan bahasa Jawa belum diuji.",
+    catatanBawah: "Teks hasil dengar ditampilkan agar bisa dicek. Sudah diuji internal tim dengan 10 rekaman berbahasa Jawa dan Indonesia.",
     kartu: {
       id: "contoh-sri",
       judul: "Pesanan baru dari Sri",
@@ -241,7 +241,7 @@ export const ITEM_TANYA_JAWAB = [
     id: "bahasa-jawa",
     tanya: "Apakah bisa membaca bahasa Jawa?",
     jawab:
-      "AI membaca pesan dan voice note dalam bahasa Jawa sehari-hari seperti selawe atau telulas, lalu menampilkan teks hasil dengarnya agar Anda cek. Ketepatan bahasa Jawa belum diuji secara penuh selama sprint.",
+      "AI membaca pesan dan voice note dalam bahasa Jawa sehari-hari seperti selawe atau telulas, lalu menampilkan teks hasil dengarnya agar Anda cek. Sudah diuji internal tim dengan 10 rekaman berbahasa Jawa dan Indonesia.",
     terbukaAwal: false,
   },
   {

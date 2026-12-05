@@ -7,6 +7,7 @@ const minta = (jalur: string, token?: string) => new NextRequest(`https://contoh
   headers: token ? { cookie: `${NAMA_COOKIE_SESI}=${token}` } : {},
 });
 const diteruskan = (balasan: Response) => balasan.headers.get("x-middleware-next") === "1";
+const ditulisUlangKe = (balasan: Response) => balasan.headers.get("x-middleware-rewrite");
 
 beforeEach(() => vi.stubEnv("SESSION_SECRET", "rahasia-uji"));
 afterEach(() => vi.unstubAllEnvs());
@@ -22,12 +23,28 @@ describe("proxy", () => {
     }
   });
 
-  it("mengalihkan halaman tanpa sesi ke /masuk", () => {
-    for (const jalur of ["/", "/pesanan", "/masuk-lain", "/cek?x=1"]) {
+  it("mengalihkan halaman dasbor lain tanpa sesi ke /masuk", () => {
+    for (const jalur of ["/pesanan", "/masuk-lain", "/cek?x=1"]) {
       const balasan = proxy(minta(jalur));
       expect(balasan.status, jalur).toBe(307);
       expect(balasan.headers.get("location")).toBe("https://contoh.example/masuk");
     }
+  });
+
+  it("menulis ulang GET / tanpa sesi ke /beranda tanpa mengubah alamat, dan meneruskan / dengan sesi sah", () => {
+    const tanpaSesi = proxy(minta("/"));
+    expect(tanpaSesi.status).toBe(200);
+    expect(tanpaSesi.headers.get("location")).toBeNull();
+    expect(ditulisUlangKe(tanpaSesi)).toBe("https://contoh.example/beranda");
+
+    const setelahKeluar = proxy(minta("/", ""));
+    expect(setelahKeluar.status).toBe(200);
+    expect(ditulisUlangKe(setelahKeluar)).toBe("https://contoh.example/beranda");
+
+    const token = buatTokenSesi("akun-a");
+    const denganSesi = proxy(minta("/", token));
+    expect(diteruskan(denganSesi)).toBe(true);
+    expect(ditulisUlangKe(denganSesi)).toBeNull();
   });
 
   it("mengalihkan tautan bot ke API tautan", () => {
