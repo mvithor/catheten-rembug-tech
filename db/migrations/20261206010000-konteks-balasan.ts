@@ -33,6 +33,8 @@ export async function down(db: QueryInterface) {
   await db.sequelize.transaction(async (transaction) => {
     await db.sequelize.query("DROP TRIGGER IF EXISTS drafts_catat_kartu_wa_lama ON public.drafts", { transaction });
     await db.sequelize.query("DROP FUNCTION IF EXISTS public.catat_kartu_wa_lama()", { transaction });
+    await db.sequelize.query("DROP INDEX IF EXISTS public.drafts_kartu_wa_lama", { transaction });
+    await db.sequelize.query("DROP INDEX IF EXISTS public.drafts_kartu_wa_id", { transaction });
     await db.removeColumn(tabel("drafts"), "kartu_wa_lama", { transaction });
     await db.removeColumn(tabel("inbox_messages"), "konteks_wa_id", { transaction });
   });
