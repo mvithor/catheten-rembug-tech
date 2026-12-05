@@ -52,14 +52,29 @@ export async function masukDemo(kode: string): Promise<void> {
 }
 
 /** Jalur relatif terhadap /api/web, misalnya "pesanan?hal=1". */
-export async function apiWeb<T>(jalur: string, { metode = "GET", isi, signal }: OpsiApiWeb = {}): Promise<T> {
+export function apiWeb<T>(jalur: string, opsi: OpsiApiWeb = {}): Promise<T> {
+  return apiJson<T>(`/api/web/${jalur.replace(/^\//, "")}`, opsi, true);
+}
+
+export async function keluarSesi(): Promise<void> {
+  const hasil = await apiJson<unknown>("/api/masuk/keluar", { metode: "POST" });
+  if (!hasil || typeof hasil !== "object" || !("ok" in hasil) || hasil.ok !== true) {
+    throw new Error("Balasan keluar tidak bisa dibaca.");
+  }
+}
+
+async function apiJson<T>(
+  jalur: string,
+  { metode = "GET", isi, signal }: OpsiApiWeb,
+  alihkanJikaSesiHabis = false,
+): Promise<T> {
   const headers: Record<string, string> = { Accept: "application/json" };
   const body = JSON.stringify(isi);
   if (body !== undefined) headers["Content-Type"] = "application/json";
 
   let respons: Response;
   try {
-    respons = await fetch(`/api/web/${jalur.replace(/^\//, "")}`, {
+    respons = await fetch(jalur, {
       method: metode,
       credentials: "same-origin",
       headers,
@@ -72,7 +87,7 @@ export async function apiWeb<T>(jalur: string, { metode = "GET", isi, signal }: 
   }
 
   signal?.throwIfAborted();
-  if (respons.status === 401 && typeof window !== "undefined" && window.location.pathname !== "/masuk") {
+  if (alihkanJikaSesiHabis && respons.status === 401 && typeof window !== "undefined" && window.location.pathname !== "/masuk") {
     window.location.replace("/masuk");
   }
 

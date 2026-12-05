@@ -34,6 +34,7 @@ import { INTERVAL_HARIAN_MS, usePerubahanHarian } from "@/hooks/use-harian";
 import { ambilRingkas, HARIAN_MEMAKAI_CONTOH } from "@/lib/ui/data/harian";
 import { Toaster } from "@/components/ui/sonner";
 import { MobileNavigation } from "./mobile-navigation";
+import { TombolKeluar } from "./tombol-keluar";
 import {
   demo,
   halamanAktif,
@@ -137,6 +138,9 @@ function DesktopMenu({ pathname, menunggu, dataContoh }: { pathname: string; men
                   {pengaturan.label}
                 </Link>
               </SidebarMenuButton>
+            </SidebarMenuItem>
+            <SidebarMenuItem>
+              <TombolKeluar className="w-full px-2 text-primary" />
             </SidebarMenuItem>
           </SidebarMenu>
         </nav>

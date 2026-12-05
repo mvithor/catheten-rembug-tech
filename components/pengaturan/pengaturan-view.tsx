@@ -1,8 +1,8 @@
 "use client";
 
-import { LogOut } from "lucide-react";
 import { useCallback, useEffect } from "react";
 import { ErrorState, LoadingState } from "@/components/dashboard/states";
+import { TombolKeluar } from "@/components/dashboard/tombol-keluar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -156,18 +156,7 @@ export function PengaturanView() {
                   Masuk ke web memakai tautan dari bot. Ketik WEB ke kontak CATHETEN untuk tautan baru.
                   {data.demo ? " Sesi ini memakai data contoh." : ""}
                 </p>
-                {/* TODO(FE-5): sambungkan ke aksi keluar sesi setelah rute masuk dan keluar selesai. */}
-                <Button
-                  type="button"
-                  disabled
-                  className="h-touch w-full shrink-0 gap-2 bg-gagal-bg px-4 font-semibold text-gagal disabled:pointer-events-auto disabled:cursor-not-allowed disabled:opacity-100 sm:w-auto md:h-10"
-                >
-                  <LogOut className="size-4" aria-hidden="true" strokeWidth={1.75} />
-                  <span>Keluar</span>
-                  <span className="rounded-sm bg-card px-1.5 py-0.5 text-xs font-semibold text-gagal">
-                    Segera
-                  </span>
-                </Button>
+                <TombolKeluar className="w-full shrink-0 bg-gagal-bg px-4 text-gagal hover:bg-gagal/20 sm:w-auto" />
               </div>
             </section>
           </div>
