@@ -77,6 +77,15 @@ describe("data usaha dari API", () => {
     expect(tiruan).toHaveBeenLastCalledWith("/api/web/pengaturan", expect.objectContaining({ method: "PATCH" }));
   });
 
+  it.each([
+    { nomorCatheten: "Nomor bot uji", nomorPemilik: "0800-xxxx-x000" },
+    { nomorCatheten: null, nomorPemilik: null },
+  ])("meneruskan nomor WhatsApp dari pengaturan: %j", async (nomor) => {
+    const balasan = { ...pengaturan, ...nomor };
+    balas(balasan);
+    await expect(ambilPengaturan()).resolves.toEqual(balasan);
+  });
+
   it("meneruskan pesan galat server dan menolak balasan di luar kontrak", async () => {
     balas({ galat: "nama_menu_dipakai", pesan: "Nama menu itu sudah ada." }, 409);
     await expect(tambahMenu({ nama: "Paket A", harga: 1, satuan: "box", alias: [], aktif: true }))

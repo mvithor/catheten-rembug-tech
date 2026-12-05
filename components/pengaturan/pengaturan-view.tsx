@@ -57,13 +57,15 @@ export function PengaturanView() {
 
               <div>
                 <p className="text-caption text-tinta-700">Kontak CATHETEN</p>
-                <p className="mt-0.5 text-lg font-bold text-foreground">[NOMOR CATHETEN]</p>
+                <p className="mt-0.5 wrap-anywhere text-lg font-bold text-foreground">
+                  {data.nomorCatheten || "Belum dipasang"}
+                </p>
               </div>
 
               <p className="text-tinta-700">
-                {data.sambungan.whatsapp
+                {data.sambungan.whatsapp && data.nomorCatheten
                   ? "Teruskan chat pesanan ke kontak CATHETEN."
-                  : "WhatsApp belum dipasang di server. Pesanan tetap bisa ditambah lewat menu Tambah."}
+                  : "Pesanan tetap bisa ditambah lewat menu Tambah."}
               </p>
 
               <p className="text-tinta-700">
