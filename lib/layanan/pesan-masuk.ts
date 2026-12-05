@@ -1,0 +1,137 @@
+import { QueryTypes, UniqueConstraintError, type Attributes } from "sequelize";
+import type { InboxMessage } from "@/db/models";
+import { getDb, kueriAkun } from "@/lib/db";
+import type { DrafAktif } from "@/lib/proses/pemilah";
+import type { PesanWa } from "@/lib/wa/payload";
+
+export async function simpanPesanWhatsApp(accountId: string, eventId: string, pesan: PesanWa, diterimaPada: Date) {
+  try {
+    await kueriAkun(accountId).pesanMasuk.create({
+      eventId,
+      waMessageId: pesan.wamid,
+      sumber: "whatsapp",
+      tipe: pesan.tipe,
+      isi: pesan.isi,
+      mediaUrl: pesan.mediaUrl,
+      diterimaPada,
+      status: "baru",
+    });
+    return true;
+  } catch (galat) {
+    if (galat instanceof UniqueConstraintError && Object.hasOwn(galat.fields, "event_id")) return false;
+    throw galat;
+  }
+}
+
+export type PesanDiklaim = Pick<Attributes<InboxMessage>,
+  "id" | "eventId" | "waMessageId" | "tipe" | "isi" | "mediaUrl" | "diterimaPada" | "percobaan">;
+
+export type KelompokPesan = {
+  accountId: string;
+  nomorWa: string;
+  drafAktif: DrafAktif | null;
+  pesan: PesanDiklaim[];
+};
+
+export type HasilPesan = Pick<PesanDiklaim, "id" | "percobaan"> & {
+  accountId: string;
+  hasil: "selesai" | "galat" | "tunda";
+};
+
+type BarisKlaim = PesanDiklaim & {
+  accountId: string;
+  nomorWa: string;
+} & (
+  | { draftId: string; drafDibuatPada: Date; pertanyaan: string[] }
+  | { draftId: null; drafDibuatPada: null; pertanyaan: null }
+);
+
+export const MAKS_PERCOBAAN_PESAN = 3;
+
+// Kunci ini tetap hidup selama satu sapuan. Klaim dan hasil disimpan di luar transaksi
+// kunci agar hitungan percobaan bertahan saat proses berhenti mendadak.
+export async function denganKunciPenyapu(lakukan: () => Promise<void>) {
+  const { sequelize } = getDb();
+  await sequelize.transaction(async (transaction) => {
+    const [kunci] = await sequelize.query<{ didapat: boolean }>(
+      "SELECT pg_try_advisory_xact_lock(hashtextextended('catheten:penyapu-pesan', 0)) AS didapat",
+      { type: QueryTypes.SELECT, transaction },
+    );
+    if (kunci.didapat) await lakukan();
+  });
+}
+
+// Sapuan lintas akun tetap menautkan setiap baris lewat account_id. Klaim sekaligus
+// mengambil draf aktif dan nomor per akun dalam satu kueri, tanpa muat per pesan.
+export async function klaimPesanMasuk(): Promise<KelompokPesan[]> {
+  const baris = await getDb().sequelize.query<BarisKlaim>(`
+    WITH akun_siap AS (
+      SELECT akun.id AS account_id, akun.nomor_wa
+      FROM public.accounts AS akun
+      JOIN public.inbox_messages AS pesan ON pesan.account_id = akun.id
+      WHERE pesan.sumber = 'whatsapp' AND pesan.status IN ('baru', 'diproses')
+      GROUP BY akun.id, akun.nomor_wa
+      HAVING MAX(GREATEST(pesan.diterima_pada, pesan.created_at)) < CURRENT_TIMESTAMP - INTERVAL '8 seconds'
+    ), klaim AS (
+      UPDATE public.inbox_messages AS pesan
+      SET status = CASE WHEN pesan.percobaan >= $maks THEN 'gagal' ELSE 'diproses' END::public.enum_inbox_messages_status,
+          percobaan = LEAST(pesan.percobaan + 1, $maks),
+          galat = CASE WHEN pesan.percobaan >= $maks THEN 'Batas percobaan tercapai.' ELSE NULL END,
+          updated_at = CURRENT_TIMESTAMP
+      FROM akun_siap AS siap
+      WHERE pesan.account_id = siap.account_id
+        AND pesan.sumber = 'whatsapp' AND pesan.status IN ('baru', 'diproses')
+      RETURNING pesan.*
+    ), konteks AS (
+      SELECT siap.account_id, siap.nomor_wa, draf.id AS draft_id, draf.created_at, draf.pertanyaan
+      FROM akun_siap AS siap
+      LEFT JOIN LATERAL (
+        SELECT id, created_at, pertanyaan FROM public.drafts
+        WHERE account_id = siap.account_id AND status = 'menunggu'
+        ORDER BY created_at DESC, id DESC LIMIT 1
+      ) AS draf ON TRUE
+    )
+    SELECT pesan.id, pesan.event_id AS "eventId", pesan.wa_message_id AS "waMessageId", pesan.tipe, pesan.isi,
+           pesan.media_url AS "mediaUrl", pesan.diterima_pada AS "diterimaPada", pesan.percobaan,
+           akun.account_id AS "accountId", akun.nomor_wa AS "nomorWa", akun.draft_id AS "draftId",
+           akun.created_at AS "drafDibuatPada", akun.pertanyaan
+    FROM klaim AS pesan
+    JOIN konteks AS akun ON akun.account_id = pesan.account_id
+    WHERE pesan.status = 'diproses'
+    ORDER BY pesan.account_id, pesan.diterima_pada, pesan.created_at, pesan.id
+  `, { type: QueryTypes.SELECT, bind: { maks: MAKS_PERCOBAAN_PESAN } });
+
+  const kelompok = new Map<string, KelompokPesan>();
+  for (const { accountId, nomorWa, draftId, drafDibuatPada, pertanyaan, ...pesan } of baris) {
+    let akun = kelompok.get(accountId);
+    if (!akun) {
+      akun = {
+        accountId,
+        nomorWa,
+        drafAktif: draftId ? { id: draftId, dibuatPada: drafDibuatPada, pertanyaan } : null,
+        pesan: [],
+      };
+      kelompok.set(accountId, akun);
+    }
+    akun.pesan.push(pesan);
+  }
+  return [...kelompok.values()];
+}
+
+export async function simpanHasilSapuan(hasil: HasilPesan[]) {
+  if (!hasil.length) return;
+  await getDb().sequelize.query(`
+    UPDATE public.inbox_messages AS pesan
+    SET status = CASE
+          WHEN catatan.hasil = 'selesai' THEN 'selesai'
+          WHEN catatan.hasil = 'galat' AND pesan.percobaan >= $maks THEN 'gagal'
+          ELSE 'baru'
+        END::public.enum_inbox_messages_status,
+        percobaan = pesan.percobaan - CASE WHEN catatan.hasil = 'tunda' THEN 1 ELSE 0 END,
+        galat = CASE WHEN catatan.hasil = 'galat' THEN 'Penangan pesan gagal.' ELSE NULL END,
+        updated_at = CURRENT_TIMESTAMP
+    FROM jsonb_to_recordset($hasil::jsonb) AS catatan(id uuid, "accountId" uuid, percobaan int, hasil text)
+    WHERE pesan.account_id = catatan."accountId" AND pesan.id = catatan.id
+      AND pesan.status = 'diproses' AND pesan.percobaan = catatan.percobaan
+  `, { bind: { hasil: JSON.stringify(hasil), maks: MAKS_PERCOBAAN_PESAN } });
+}
