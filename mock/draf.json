@@ -1,0 +1,139 @@
+{
+  "draf": [
+    {
+      "id": "30000000-0000-4000-8000-000000000001",
+      "jenis": "pesanan_baru",
+      "status": "menunggu",
+      "dibuatPada": "2026-12-06T08:10:00+07:00",
+      "sumber": "suara",
+      "teksAsli": null,
+      "mediaUrl": null,
+      "data": {
+        "versi": "1",
+        "transkrip": "Mbak Ayu. Pesen snack box 25, dikirim hari Minggu 13 Desember sore. Alamat menyusul.",
+        "intent": "pesanan_baru",
+        "menjawab_draf": false,
+        "pelanggan": {
+          "nama": "Mbak Ayu",
+          "bukti": "Mbak Ayu"
+        },
+        "item": [
+          {
+            "menu": "Snack Box",
+            "teks": "snack box",
+            "jumlah": 25,
+            "selisih": null,
+            "bukti": "snack box 25"
+          }
+        ],
+        "kirim": {
+          "tanggal": "2026-12-13",
+          "frasa_tanggal": "hari Minggu 13 Desember",
+          "jam": null,
+          "bagian_hari": "sore",
+          "cara": "diantar",
+          "alamat": null,
+          "bukti": "dikirim hari Minggu 13 Desember sore"
+        },
+        "bayar": {
+          "status": null,
+          "nominal": null,
+          "bukti": null
+        },
+        "ragu": [
+          {
+            "kolom": "kirim.jam",
+            "alasan": "Hanya disebut sore."
+          }
+        ],
+        "pertanyaan": [
+          "Diantar ke alamat mana?",
+          "Pembayarannya bagaimana?"
+        ]
+      },
+      "pemeriksaan": [
+        {
+          "kolom": "kirim.jam",
+          "lulus": false,
+          "pesan": "Hanya disebut sore."
+        },
+        {
+          "kolom": "kirim.alamat",
+          "lulus": false,
+          "pesan": "Alamat belum disebut."
+        },
+        {
+          "kolom": "bayar.status",
+          "lulus": false,
+          "pesan": "Pembayaran belum disebut."
+        }
+      ],
+      "pertanyaan": [
+        "Diantar ke alamat mana?",
+        "Pembayarannya bagaimana?"
+      ],
+      "saran": {
+        "jamKirim": "15:00"
+      },
+      "sasaran": null
+    },
+    {
+      "id": "30000000-0000-4000-8000-000000000002",
+      "jenis": "pesanan_baru",
+      "status": "menunggu",
+      "dibuatPada": "2026-12-06T08:20:00+07:00",
+      "sumber": "chat",
+      "teksAsli": "Pak Joko. Pesan nasi ayam bakar 40 box, saya ambil Sabtu 12 Desember jam 11.00.",
+      "mediaUrl": null,
+      "data": {
+        "versi": "1",
+        "transkrip": null,
+        "intent": "pesanan_baru",
+        "menjawab_draf": false,
+        "pelanggan": {
+          "nama": "Pak Joko",
+          "bukti": "Pak Joko"
+        },
+        "item": [
+          {
+            "menu": "Nasi Ayam Bakar",
+            "teks": "nasi ayam bakar",
+            "jumlah": 40,
+            "selisih": null,
+            "bukti": "nasi ayam bakar 40 box"
+          }
+        ],
+        "kirim": {
+          "tanggal": "2026-12-12",
+          "frasa_tanggal": "Sabtu 12 Desember",
+          "jam": "11:00",
+          "bagian_hari": null,
+          "cara": "diambil",
+          "alamat": null,
+          "bukti": "saya ambil Sabtu 12 Desember jam 11.00"
+        },
+        "bayar": {
+          "status": null,
+          "nominal": null,
+          "bukti": null
+        },
+        "ragu": [],
+        "pertanyaan": [
+          "Pembayarannya bagaimana?"
+        ]
+      },
+      "pemeriksaan": [
+        {
+          "kolom": "bayar.status",
+          "lulus": false,
+          "pesan": "Pembayaran belum disebut."
+        }
+      ],
+      "pertanyaan": [
+        "Pembayarannya bagaimana?"
+      ],
+      "saran": {},
+      "sasaran": null
+    }
+  ]
+}

@@ -1,0 +1,76 @@
+{
+  "baris": [
+    {
+      "id": "40000000-0000-4000-8000-000000000001",
+      "nama": "Bu Ningsih",
+      "alamat": null,
+      "telepon": null,
+      "pesanan": 1,
+      "nilai": 875000,
+      "belumLunas": 0
+    },
+    {
+      "id": "40000000-0000-4000-8000-000000000002",
+      "nama": "Bu Rina",
+      "alamat": "Jl. Melati 12",
+      "telepon": null,
+      "pesanan": 1,
+      "nilai": 700000,
+      "belumLunas": 200000
+    },
+    {
+      "id": "40000000-0000-4000-8000-000000000006",
+      "nama": "Bu Sinta",
+      "alamat": null,
+      "telepon": null,
+      "pesanan": 1,
+      "nilai": 525000,
+      "belumLunas": 0
+    },
+    {
+      "id": "40000000-0000-4000-8000-000000000005",
+      "nama": "Bu Wulan",
+      "alamat": null,
+      "telepon": null,
+      "pesanan": 1,
+      "nilai": 600000,
+      "belumLunas": 300000
+    },
+    {
+      "id": "40000000-0000-4000-8000-000000000004",
+      "nama": "Mbak Dewi",
+      "alamat": null,
+      "telepon": null,
+      "pesanan": 1,
+      "nilai": 180000,
+      "belumLunas": 180000
+    },
+    {
+      "id": "40000000-0000-4000-8000-000000000007",
+      "nama": "Pak Bayu",
+      "alamat": null,
+      "telepon": null,
+      "pesanan": 1,
+      "nilai": 500000,
+      "belumLunas": 500000
+    },
+    {
+      "id": "40000000-0000-4000-8000-000000000003",
+      "nama": "Pak Darto",
+      "alamat": "Balai Kelurahan",
+      "telepon": null,
+      "pesanan": 1,
+      "nilai": 750000,
+      "belumLunas": 0
+    },
+    {
+      "id": "40000000-0000-4000-8000-000000000008",
+      "nama": "Pak Wahyu",
+      "alamat": "Kantor Desa",
+      "telepon": null,
+      "pesanan": 1,
+      "nilai": 525000,
+      "belumLunas": 525000
+    }
+  ]
+}
