@@ -95,7 +95,6 @@ export function PengaturanView() {
               <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                 <p className="text-tinta-700">
                   Masuk ke web memakai tautan dari bot. Ketik WEB ke kontak CATHETEN untuk tautan baru.
-                  {data.demo ? " Sesi ini memakai data contoh." : ""}
                 </p>
                 <TombolKeluar className="w-full shrink-0 bg-gagal-bg px-4 text-gagal hover:bg-gagal/20 sm:w-auto" />
               </div>

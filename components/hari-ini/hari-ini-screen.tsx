@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { cn } from "cn";
 import { EmptyState, ErrorState, LoadingState } from "@/components/dashboard/states";
-import { OwnerAvatar } from "@/components/dashboard/shell";
+import { KeteranganAkun, OwnerAvatar } from "@/components/dashboard/shell";
 import { DialogTagihan } from "@/components/pesanan/dialog-tagihan";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -111,9 +111,9 @@ export function HariIniScreen() {
   return (
     <div className="hari-screen grid min-w-0 gap-7 md:gap-5">
       <header className="flex flex-wrap items-center justify-between gap-3">
-        <div>
+        <div className="min-w-0">
           <h1 className="hari-judul text-mobile-title font-bold md:text-title">{judul}</h1>
-          {HARIAN_MEMAKAI_CONTOH && <p className="text-caption text-muted-foreground md:hidden">Dapur Bu Sari · Data contoh</p>}
+          <KeteranganAkun className="wrap-anywhere text-caption text-muted-foreground md:hidden print:hidden" />
           {data && (
             <p className="hidden text-muted-foreground md:block">
               {data.jadwal.length > 0
@@ -122,7 +122,7 @@ export function HariIniScreen() {
             </p>
           )}
         </div>
-        {HARIAN_MEMAKAI_CONTOH && <div className="md:hidden print:hidden"><OwnerAvatar /></div>}
+        <div className="empty:hidden md:hidden print:hidden"><OwnerAvatar /></div>
         {!galat && data && data.jadwal.length > 0 && <AlatDapur tanggal={data.tanggal} className="hidden flex-wrap gap-2 md:flex print:hidden" />}
       </header>
       {memuat && (
