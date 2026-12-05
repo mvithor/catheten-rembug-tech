@@ -157,7 +157,7 @@
 }
 
 /* Kelas outline-none pada Button mematikan gaya garis, sehingga cincin fokusnya tidak tampak. */
-[data-slot="button"]:focus-visible {
+[data-variant][data-size]:focus-visible {
   outline-style: solid;
 }
 
