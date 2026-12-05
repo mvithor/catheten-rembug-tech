@@ -21,9 +21,11 @@ export function KonfirmasiSetujui({ pesan, deskripsi, onSetujui, open, onOpenCha
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
+  const kelasAksi = cn(kelasTombol, "h-auto min-h-touch min-w-0 py-2 md:h-auto md:min-h-9");
+  const kelasLabel = "min-w-0 whitespace-normal wrap-anywhere";
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
-      <AlertDialogContent className={kelasDialog} onCloseAutoFocus={(event) => {
+      <AlertDialogContent className={cn(kelasDialog, "grid-cols-1")} onCloseAutoFocus={(event) => {
         event.preventDefault();
         document.getElementById("setujui-draf")?.focus();
       }}>
@@ -33,17 +35,20 @@ export function KonfirmasiSetujui({ pesan, deskripsi, onSetujui, open, onOpenCha
             <AlertDialogTitle className="text-section font-bold wrap-anywhere">
               Setujui dengan {pesan.length} kolom belum dicek?
             </AlertDialogTitle>
-            <AlertDialogDescription className="mt-1 text-tinta-700">
+            <AlertDialogDescription className="mt-1 text-tinta-700 wrap-anywhere">
               {deskripsi}
             </AlertDialogDescription>
             <ul className="mt-3 grid gap-2">{pesan.map((teks, indeks) => (
-              <li className="flex items-start gap-2" key={indeks}><TriangleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-perlu-cek" />{teks}</li>
+              <li className="flex items-start gap-2" key={indeks}>
+                <TriangleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-perlu-cek" />
+                <span className="min-w-0 wrap-anywhere">{teks}</span>
+              </li>
             ))}</ul>
           </div>
         </div>
         <div className={kelasKaki}>
-          <AlertDialogCancel variant="secondary" className={kelasTombol}>Kembali mengecek</AlertDialogCancel>
-          <AlertDialogAction className={kelasTombol} onClick={onSetujui}>Tetap setujui</AlertDialogAction>
+          <AlertDialogCancel variant="secondary" className={kelasAksi}><span className={kelasLabel}>Kembali mengecek</span></AlertDialogCancel>
+          <AlertDialogAction className={kelasAksi} onClick={onSetujui}><span className={kelasLabel}>Tetap setujui</span></AlertDialogAction>
         </div>
       </AlertDialogContent>
     </AlertDialog>
