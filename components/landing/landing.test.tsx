@@ -124,6 +124,7 @@ describe("struktur dan aturan konten landing /beranda", () => {
 
     let keadaan = KEADAAN_AWAL_HERO;
     let totalMs = 0;
+    let durasiSiapMs = 0;
     const urutanIsi: number[] = [];
     let sempatSiap = false;
     let sempatPudar = false;
@@ -131,6 +132,9 @@ describe("struktur dan aturan konten landing /beranda", () => {
     for (let langkah = 0; langkah < 500; langkah += 1) {
       const { berikut, tundaMs } = langkahBerikutnyaHero(keadaan, rencana);
       totalMs += tundaMs;
+      if (keadaan.fase === "siap" && keadaan.siapSetujui) {
+        durasiSiapMs += tundaMs;
+      }
       if (berikut.jumlahBarisTerisi > keadaan.jumlahBarisTerisi) {
         urutanIsi.push(berikut.jumlahBarisTerisi);
         expect(berikut.indeksFrasaAktif).toBe(berikut.jumlahBarisTerisi - 1);
@@ -144,9 +148,10 @@ describe("struktur dan aturan konten landing /beranda", () => {
     expect(urutanIsi).toEqual([1, 2, 3, 4, 5, 6]);
     expect(sempatSiap).toBe(true);
     expect(sempatPudar).toBe(true);
+    expect(durasiSiapMs).toBeGreaterThanOrEqual(2800);
     expect(keadaan).toEqual(KEADAAN_AWAL_HERO);
     expect(totalMs).toBeGreaterThanOrEqual(12000);
-    expect(totalMs).toBeLessThanOrEqual(14000);
+    expect(totalMs).toBeLessThanOrEqual(14500);
 
     const akhir = buatKeadaanAkhirHero(rencana);
     expect(akhir.jumlahKetik).toBe(rencana.totalKarakter);

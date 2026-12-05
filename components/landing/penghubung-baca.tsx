@@ -1,11 +1,7 @@
-export interface TitikKoordinatHero {
-  yAsal: number;
-  yTujuan: number;
-}
-
 export interface KoordinatPenghubungHero {
   tinggi: number;
-  titik: TitikKoordinatHero[];
+  ySimpul: number;
+  yTujuan: number[];
 }
 
 export interface KontrolPenghubungHero {
@@ -25,15 +21,9 @@ const TITIK_Y_TUJUAN = [44, 92, 140, 188, 236, 284];
 const TITIK_Y_ASAL = 164;
 
 export const KOORDINAT_DEFAULT_HERO: KoordinatPenghubungHero = {
-  tinggi: 420,
-  titik: [
-    { yAsal: 184, yTujuan: 112 },
-    { yAsal: 184, yTujuan: 162 },
-    { yAsal: 214, yTujuan: 212 },
-    { yAsal: 214, yTujuan: 262 },
-    { yAsal: 214, yTujuan: 312 },
-    { yAsal: 244, yTujuan: 362 },
-  ],
+  tinggi: 429,
+  ySimpul: 215,
+  yTujuan: [116, 168, 214, 260, 306, 352],
 };
 
 export function PenghubungBaca({ mode, tema, heroKontrol }: PenghubungBacaProps) {
@@ -45,10 +35,11 @@ export function PenghubungBaca({ mode, tema, heroKontrol }: PenghubungBacaProps)
     const { indeksFrasaAktif, sedangPudar, kurangiGerak, koordinat } = heroKontrol;
     const tinggiSvg = Math.max(320, Math.round(koordinat.tinggi));
     const adaFrasaAktif = !kurangiGerak && indeksFrasaAktif >= 0 && !sedangPudar;
+    const { ySimpul, yTujuan } = koordinat;
 
     return (
       <>
-        {/* Desktop: garis tergambar satu per satu dari ketinggian frasa ke baris kartu */}
+        {/* Desktop: satu simpul bulat di tengah kanan gelembung menyebar ke enam baris kartu */}
         <div
           aria-hidden="true"
           className="relative hidden w-[124px] shrink-0 flex-col items-center self-stretch select-none lg:flex"
@@ -64,48 +55,55 @@ export function PenghubungBaca({ mode, tema, heroKontrol }: PenghubungBacaProps)
             className="pointer-events-none absolute inset-0 h-full w-[124px] overflow-visible"
             fill="none"
           >
-            {koordinat.titik.map((pasangan, idx) => {
+            {yTujuan.map((yBaris, idx) => {
               const terbuka = kurangiGerak || idx <= indeksFrasaAktif;
               const tampil = terbuka && !sedangPudar;
               const aktif = !kurangiGerak && idx === indeksFrasaAktif && !sedangPudar;
               const warna = aktif ? "#C5D89D" : "#89986D";
-              const d = `M 6 ${pasangan.yAsal} C 56 ${pasangan.yAsal}, 68 ${pasangan.yTujuan}, 118 ${pasangan.yTujuan}`;
+              const d = `M 8 ${ySimpul} C 56 ${ySimpul}, 66 ${yBaris}, 116 ${yBaris}`;
 
               return (
                 <g
                   key={idx}
-                  className="hero-jalur-kelompok"
+                  className={sedangPudar ? "hero-jalur-kelompok hero-jalur-pudar" : "hero-jalur-kelompok"}
                   style={{ opacity: tampil ? (aktif ? 1 : 0.78) : 0 }}
                 >
                   <path
                     d={d}
                     pathLength={1}
                     stroke={warna}
-                    strokeWidth={aktif ? 2.25 : 1.75}
+                    strokeWidth={aktif ? 2.2 : 1.75}
                     strokeLinecap="round"
                     strokeDasharray={1}
                     strokeDashoffset={terbuka ? 0 : 1}
                     className={terbuka ? "hero-jalur-svg" : "hero-jalur-reset"}
                   />
                   <circle
-                    cx={6}
-                    cy={pasangan.yAsal}
-                    r={aktif ? 4 : 3}
-                    fill="#252A1C"
-                    stroke={warna}
-                    strokeWidth={1.75}
-                    className="hero-jalur-titik"
-                  />
-                  <circle
-                    cx={118}
-                    cy={pasangan.yTujuan}
-                    r={aktif ? 4 : 3.25}
+                    cx={116}
+                    cy={yBaris}
+                    r={aktif ? 4 : 3.5}
                     fill={warna}
-                    className="hero-jalur-titik"
+                    className={
+                      sedangPudar
+                        ? "hero-jalur-titik hero-jalur-pudar"
+                        : terbuka
+                          ? "hero-jalur-titik hero-jalur-titik-tampil"
+                          : "hero-jalur-titik hero-jalur-reset"
+                    }
+                    style={{ opacity: tampil ? 1 : 0 }}
                   />
                 </g>
               );
             })}
+            <circle
+              cx={8}
+              cy={ySimpul}
+              r={4.5}
+              fill="#252A1C"
+              stroke={kurangiGerak ? "#9CAB84" : adaFrasaAktif ? "#C5D89D" : "#89986D"}
+              strokeWidth={2}
+              className="hero-simpul-asal"
+            />
           </svg>
         </div>
 
@@ -116,12 +114,12 @@ export function PenghubungBaca({ mode, tema, heroKontrol }: PenghubungBacaProps)
               d="M 6 0 L 6 24"
               stroke={adaFrasaAktif ? "#C5D89D" : "#89986D"}
               strokeWidth={1.75}
-              className="transition-colors duration-200"
+              className="transition-colors duration-300"
             />
           </svg>
           <span
             className={[
-              "my-1 rounded-full border bg-[#252A1C] px-3.5 py-1 text-[12px] font-semibold text-[#C5D89D] transition-colors duration-200",
+              "my-1 rounded-full border bg-[#252A1C] px-3.5 py-1 text-[12px] font-semibold text-[#C5D89D] transition-colors duration-300",
               adaFrasaAktif ? "border-[#C5D89D]" : "border-[#89986D]/50",
             ].join(" ")}
           >
@@ -132,7 +130,7 @@ export function PenghubungBaca({ mode, tema, heroKontrol }: PenghubungBacaProps)
               d="M 6 0 L 6 24"
               stroke={adaFrasaAktif ? "#C5D89D" : "#89986D"}
               strokeWidth={1.75}
-              className="transition-colors duration-200"
+              className="transition-colors duration-300"
             />
           </svg>
         </div>
