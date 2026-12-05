@@ -32,8 +32,8 @@ const JAM_SARAN: Record<BagianHari, string> = {
   malam: "18:00",
 };
 
-// Urutan tanya: sasaran, lalu item, tanggal, nama, jam, alamat, pembayaran.
-const URUTAN = { sasaran: 0, item: 1, tanggal: 2, nama: 3, jam: 4, alamat: 5, bayar: 6 };
+// Urutan tanya: sasaran, lalu item, tanggal, nama, jam, cara atau alamat, pembayaran.
+const URUTAN = { sasaran: 0, item: 1, tanggal: 2, nama: 3, jam: 4, kirim: 5, bayar: 6 };
 
 const padatkan = (teks: string) => teks.toLowerCase().replace(/\s+/g, "");
 const kosongkan = (teks: string | null) => teks?.trim() || null;
@@ -158,9 +158,12 @@ export function periksa(masukan: MasukanPeriksa): HasilPeriksa {
         bertanya(URUTAN.jam, "Jam berapa?");
       }
     }
-    if (kirim.cara === "diantar" && kirim.alamat === null) {
+    if (kirim.cara === null) {
+      gagal("kirim.cara", "Cara belum disebut.");
+      bertanya(URUTAN.kirim, "Diantar atau diambil?");
+    } else if (kirim.cara === "diantar" && kirim.alamat === null) {
       gagal("kirim.alamat", "Alamat belum disebut.");
-      bertanya(URUTAN.alamat, "Diantar ke alamat mana?");
+      bertanya(URUTAN.kirim, "Diantar ke alamat mana?");
     }
     if (bayar.status === null) {
       gagal("bayar.status", "Pembayaran belum disebut.");
