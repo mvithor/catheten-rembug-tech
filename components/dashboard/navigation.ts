@@ -27,7 +27,6 @@ export const sambunganWhatsApp = {
 export const harian = [hariIni, perluDicek, pesanan];
 export const usaha = [penjualan, pelanggan, menu];
 
-export const demo = { usaha: "Dapur Bu Sari", pemilik: "Bu Sari", inisial: "BS" };
 
 export function halamanAktif(pathname: string, href: string) {
   return pathname === href || (href !== "/" && pathname.startsWith(`${href}/`));

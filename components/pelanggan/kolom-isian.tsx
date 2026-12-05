@@ -25,7 +25,7 @@ export function KolomIsian({ id, label, galat, keterangan, children }: {
           {galat}
         </p>
       )}
-      {keterangan && <p className="text-caption text-muted-foreground">{keterangan}</p>}
+      {keterangan && <p id={`${id}-keterangan`} className="text-caption text-muted-foreground">{keterangan}</p>}
     </div>
   );
 }

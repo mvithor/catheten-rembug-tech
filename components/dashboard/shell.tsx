@@ -32,11 +32,10 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import { useData } from "@/hooks/use-data";
 import { Wordmark } from "./wordmark";
 import { INTERVAL_HARIAN_MS, usePerubahanHarian } from "@/hooks/use-harian";
-import { ambilRingkas, HARIAN_MEMAKAI_CONTOH } from "@/lib/ui/data/harian";
+import { ambilRingkas } from "@/lib/ui/data/harian";
 import { Toaster } from "@/components/ui/sonner";
-import { PengaturanSchema } from "@/lib/kontrak";
-import { apiWeb } from "@/lib/ui/api";
-import { identitasAkun, tampilDataContoh, type Identitas } from "./akun";
+import { ambilPengaturan } from "@/lib/ui/data/usaha";
+import { identitasAkun, labelDataContoh, teksIdentitas, type Identitas } from "./akun";
 import { LAYAR_PANEL_CIUT, panelTerbuka } from "./panel";
 import { Rel } from "./rel";
 import { TombolPanel } from "./tombol-panel";
@@ -49,16 +48,21 @@ import {
   judulHalaman,
   pengaturan,
   perluDicek,
-  pesanan,
   sambunganWhatsApp,
   tambah,
   usaha,
 } from "./navigation";
 
-const IdentitasContext = createContext<Identitas | undefined>(undefined);
+const IdentitasContext = createContext<{ identitas?: Identitas; akunDemo?: boolean }>({});
+
+export function KeteranganAkun({ teks, className }: { teks?: string; className?: string }) {
+  const { identitas, akunDemo } = useContext(IdentitasContext);
+  const keterangan = teksIdentitas(teks ?? identitas?.usaha, akunDemo);
+  return keterangan ? <p className={className}>{keterangan}</p> : null;
+}
 
 export function OwnerAvatar() {
-  const identitas = useContext(IdentitasContext);
+  const { identitas } = useContext(IdentitasContext);
   if (!identitas) return null;
   return (
     <Avatar size="lg" aria-hidden="true" className="after:hidden">
@@ -70,7 +74,7 @@ export function OwnerAvatar() {
 }
 
 async function ambilPengaturanRangka(signal: AbortSignal) {
-  return PengaturanSchema.parse(await apiWeb("pengaturan", { signal }));
+  return ambilPengaturan({ signal });
 }
 
 function pantauLayar(ubah: () => void) {
@@ -84,7 +88,7 @@ function DesktopMenu({ pathname, menunggu, whatsapp }: {
   menunggu?: number;
   whatsapp?: boolean;
 }) {
-  const identitas = useContext(IdentitasContext);
+  const { identitas } = useContext(IdentitasContext);
   const { state } = useSidebar();
   const addActive = halamanAktif(pathname, tambah.href);
   const settingsActive = halamanAktif(pathname, pengaturan.href);
@@ -199,8 +203,9 @@ function DesktopMenu({ pathname, menunggu, whatsapp }: {
   );
 }
 
-function DashboardHeader({ pathname, menunggu, dataContoh }: { pathname: string; menunggu?: number; dataContoh: boolean }) {
-  const identitas = useContext(IdentitasContext);
+function DashboardHeader({ pathname, menunggu }: { pathname: string; menunggu?: number }) {
+  const { akunDemo } = useContext(IdentitasContext);
+  const dataContoh = labelDataContoh(akunDemo);
   const { judul, induk } = judulHalaman(pathname);
   const diCek = halamanAktif(pathname, perluDicek.href);
   return (
@@ -228,7 +233,7 @@ function DashboardHeader({ pathname, menunggu, dataContoh }: { pathname: string;
         </Breadcrumb>
         {dataContoh && (
           <Badge variant="secondary" className="rounded-sm border-0 bg-muted text-caption font-semibold text-muted-foreground">
-            Data contoh
+            {dataContoh}
           </Badge>
         )}
       </div>
@@ -248,13 +253,8 @@ function DashboardHeader({ pathname, menunggu, dataContoh }: { pathname: string;
         <div className="min-w-0 flex-1">
           <Wordmark className="mb-1 w-22" />
           <p aria-hidden="true" className={induk && !diCek ? "text-detail-title font-bold" : "text-mobile-title font-bold"}>{diCek ? perluDicek.label : judul}</p>
-          {diCek && menunggu !== undefined ? (
-            <p className="text-caption text-muted-foreground">{menunggu} pesanan{dataContoh ? " · Data contoh" : ""}</p>
-          ) : identitas || dataContoh ? (
-            <p className="text-caption text-muted-foreground">
-              {[identitas?.usaha, dataContoh && "Data contoh"].filter(Boolean).join(" · ")}
-            </p>
-          ) : null}
+          <KeteranganAkun teks={diCek && menunggu !== undefined ? `${menunggu} pesanan` : undefined}
+            className="wrap-anywhere text-caption text-muted-foreground" />
         </div>
         {(!induk || diCek) && <OwnerAvatar />}
       </div>}
@@ -265,21 +265,14 @@ function DashboardHeader({ pathname, menunggu, dataContoh }: { pathname: string;
 export function DashboardShell({ children, pilihanPanel }: { children: ReactNode; pilihanPanel?: boolean }) {
   const pathname = usePathname();
   const isMobile = useIsMobile();
-  const layarHarian = pathname === "/" || halamanAktif(pathname, perluDicek.href);
-  const layarHarianAtauTambah = layarHarian || halamanAktif(pathname, tambah.href);
   const { data: ringkas, muatUlang } = useData(ambilRingkas, { kunci: "ringkas", segarkanMs: INTERVAL_HARIAN_MS });
   usePerubahanHarian(muatUlang);
   const { data: akun } = useData(ambilPengaturanRangka, { kunci: "rangka-pengaturan", segarkanMs: 60_000 });
-  const identitas = identitasAkun(akun, HARIAN_MEMAKAI_CONTOH);
-  const dataContoh = tampilDataContoh({
-    akunDemo: akun?.demo,
-    contohLokal: layarHarianAtauTambah && HARIAN_MEMAKAI_CONTOH,
-    bawaan: !layarHarianAtauTambah && !halamanAktif(pathname, pesanan.href),
-  });
+  const identitas = identitasAkun(akun);
   const [pilihan, setPilihan] = useState(pilihanPanel);
   const layarSempit = useSyncExternalStore(pantauLayar, () => window.matchMedia(LAYAR_PANEL_CIUT).matches, () => false);
   return (
-    <IdentitasContext value={identitas}>
+    <IdentitasContext value={{ identitas, akunDemo: akun?.akunDemo }}>
     <SidebarProvider
       open={panelTerbuka(pilihan, layarSempit)}
       onOpenChange={setPilihan}
@@ -289,7 +282,7 @@ export function DashboardShell({ children, pilihanPanel }: { children: ReactNode
         <DesktopMenu pathname={pathname} menunggu={ringkas?.menunggu} whatsapp={akun?.sambungan.whatsapp} />
       )}
       <SidebarInset className="min-w-0 bg-background md:rounded-inset md:bg-card md:shadow-panel">
-        <DashboardHeader pathname={pathname} menunggu={ringkas?.menunggu} dataContoh={dataContoh} />
+        <DashboardHeader pathname={pathname} menunggu={ringkas?.menunggu} />
         <div className={pathname === "/" ? "px-5 pt-6 pb-[calc(var(--bottom-bar-height)+1.75rem)] md:p-6" : "px-5 pb-[calc(var(--bottom-bar-height)+1.75rem)] md:p-6"}>
           {children}
         </div>

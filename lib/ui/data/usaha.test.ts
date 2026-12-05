@@ -58,10 +58,16 @@ describe("data usaha dari API", () => {
   it("menulis lewat metode dan jalur kontrak", async () => {
     const isianMenu = { nama: "Paket A", harga: 35_000, satuan: "box" as const, alias: ["paket a"], isi: null, aktif: true };
 
-    let tiruan = balas(daftar[0]);
-    await ubahPelanggan(ID, { nama: "Pelanggan C", telepon: null, alamat: null });
+    const denganNamaLain = { ...daftar[0], namaLain: ["Bu C"] };
+    let tiruan = balas(denganNamaLain);
+    await expect(ubahPelanggan(ID, { namaLain: denganNamaLain.namaLain })).resolves.toEqual(denganNamaLain);
     expect(tiruan).toHaveBeenLastCalledWith(`/api/web/pelanggan/${ID}`, expect.objectContaining({
-      method: "PATCH", body: '{"nama":"Pelanggan C","telepon":null,"alamat":null}',
+      method: "PATCH", body: '{"namaLain":["Bu C"]}',
+    }));
+    tiruan = balas({ ...denganNamaLain, namaLain: [] });
+    await ubahPelanggan(ID, { namaLain: [] });
+    expect(tiruan).toHaveBeenLastCalledWith(`/api/web/pelanggan/${ID}`, expect.objectContaining({
+      method: "PATCH", body: '{"namaLain":[]}',
     }));
 
     tiruan = balas(menu);
@@ -75,6 +81,15 @@ describe("data usaha dari API", () => {
     tiruan = balas(pengaturan);
     await ubahPengaturan({ namaUsaha: "Dapur Contoh", namaPemilik: "Pemilik", kota: null });
     expect(tiruan).toHaveBeenLastCalledWith("/api/web/pengaturan", expect.objectContaining({ method: "PATCH" }));
+  });
+
+  it.each([
+    { nomorCatheten: "Nomor bot uji", nomorPemilik: "0800-xxxx-x000" },
+    { nomorCatheten: null, nomorPemilik: null },
+  ])("meneruskan nomor WhatsApp dari pengaturan: %j", async (nomor) => {
+    const balasan = { ...pengaturan, ...nomor };
+    balas(balasan);
+    await expect(ambilPengaturan()).resolves.toEqual(balasan);
   });
 
   it("meneruskan pesan galat server dan menolak balasan di luar kontrak", async () => {

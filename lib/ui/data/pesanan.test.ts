@@ -53,6 +53,17 @@ describe("data pesanan", () => {
     await expect(muatDetailPesanan(detail.id)).rejects.toMatchObject({ status: 500, message: "Coba lagi." });
   });
 
+  it("mempertahankan ID menu dari detail, termasuk ID kosong", async () => {
+    const menuItemId = crypto.randomUUID();
+    const item = [
+      { ...detail.item[0], menuItemId },
+      { ...detail.item[0], menuItemId: null },
+    ];
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({ ...detail, item })));
+    const hasil = await muatDetailPesanan(detail.id);
+    expect(hasil?.item).toEqual(item);
+  });
+
   it("membuka kartu hasil baca server dan menolak teks kosong tanpa POST kedua", async () => {
     const draftId = crypto.randomUUID();
     const fetch = vi.fn().mockResolvedValue(Response.json({ draftId }));
@@ -125,15 +136,14 @@ describe("data pesanan", () => {
     const fetch = vi.fn().mockImplementation(() => Response.json(ringkas));
     vi.stubGlobal("fetch", fetch);
     const bayar = { jumlah: 50_000, cara: "transfer", tanggal: "2026-12-05", catatan: null } as const;
-    const ubah = { jamKirim: "14:30", alasan: "  Pelanggan minta mundur  " };
+    const ubah = { jamKirim: "14:30", item: [{ menuItemId: crypto.randomUUID(), jumlah: 20 }], alasan: "  Pelanggan minta mundur  " };
     await expect(catatPembayaran(ringkas.id, bayar)).resolves.toEqual(ringkas);
     await expect(ubahPesanan(ringkas.id, ubah)).resolves.toEqual(ringkas);
     expect(fetch).toHaveBeenNthCalledWith(1, `/api/web/pesanan/${ringkas.id}/pembayaran`, expect.objectContaining({
       method: "POST", body: JSON.stringify(bayar),
     }));
-    expect(fetch).toHaveBeenNthCalledWith(2, `/api/web/pesanan/${ringkas.id}`, expect.objectContaining({
-      method: "PATCH", body: JSON.stringify({ ...ubah, alasan: "Pelanggan minta mundur" }),
-    }));
+    expect(fetch).toHaveBeenNthCalledWith(2, `/api/web/pesanan/${ringkas.id}`, expect.objectContaining({ method: "PATCH" }));
+    expect(JSON.parse(fetch.mock.calls[1][1].body)).toEqual({ ...ubah, alasan: "Pelanggan minta mundur" });
   });
 
   it("menolak nominal nol dan alasan kosong sebelum mengirim", async () => {
