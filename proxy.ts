@@ -5,7 +5,7 @@ import { balasBelumMasuk, sesiPermintaan } from "@/lib/layanan/sesi";
 const ASET_STATIS = /\.(?:avif|css|gif|ico|jpe?g|js|png|svg|txt|webmanifest|webp|woff2?)$/;
 
 function terbuka(jalur: string) {
-  if (jalur === "/beranda" || jalur === "/masuk" || jalur === "/api/sehat") return true;
+  if (jalur === "/beranda" || jalur === "/masuk" || jalur === "/privasi" || jalur === "/api/sehat") return true;
   if (jalur.startsWith("/api/masuk/") || jalur.startsWith("/api/webhooks/")) return true;
   if (jalur.startsWith("/api/")) return false;
   return jalur.startsWith("/_next/") || ASET_STATIS.test(jalur);
