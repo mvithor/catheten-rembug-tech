@@ -4,15 +4,26 @@ import { useId, useState } from "react";
 import { Ban, Check, RotateCcw, TriangleAlert } from "lucide-react";
 import type { DataKartuPesanan } from "./data-contoh";
 
+export interface KontrolKartuHero {
+  jumlahBarisTerisi: number;
+  siapSetujui: boolean;
+  sedangPudar: boolean;
+  kurangiGerak: boolean;
+  daftarRefBaris?: (el: HTMLDivElement | null, indeks: number) => void;
+}
+
 interface KartuPesananProps {
   kartu: DataKartuPesanan;
   modeAnimasi: "hero" | "contoh";
   kunciAnimasi?: string;
+  heroKontrol?: KontrolKartuHero;
 }
+
+const LEBAR_KERANGKA = ["w-28", "w-16", "w-32", "w-28", "w-44", "w-32"];
 
 type StatusKeputusan = "menunggu" | "disetujui" | "ditolak";
 
-export function KartuPesanan({ kartu, modeAnimasi, kunciAnimasi }: KartuPesananProps) {
+export function KartuPesanan({ kartu, modeAnimasi, kunciAnimasi, heroKontrol }: KartuPesananProps) {
   const [keputusan, setKeputusan] = useState<StatusKeputusan>("menunggu");
   const [sedangUbah, setSedangUbah] = useState(false);
   const [barisAktif, setBarisAktif] = useState(kartu.baris);
@@ -21,6 +32,130 @@ export function KartuPesanan({ kartu, modeAnimasi, kunciAnimasi }: KartuPesananP
     kartu.pilihanJam?.[0] ?? (indeksRagu >= 0 ? barisAktif[indeksRagu].nilai : ""),
   );
   const inputId = useId();
+
+  if (modeAnimasi === "hero" && heroKontrol) {
+    const { jumlahBarisTerisi, siapSetujui, sedangPudar, kurangiGerak, daftarRefBaris } = heroKontrol;
+    const lencanaAktif = kurangiGerak || (siapSetujui && !sedangPudar);
+    const tombolNyala = kurangiGerak || (siapSetujui && !sedangPudar);
+
+    return (
+      <div className="rounded-2xl bg-white p-5 text-[#252A1C] shadow-[0_12px_32px_rgba(37,42,28,0.12)] sm:p-6">
+        {/* Kepala kartu */}
+        <div className="flex flex-wrap items-start justify-between gap-2 pb-4">
+          <div>
+            <h3 className="text-[17px] leading-snug font-bold text-[#252A1C]">{kartu.judul}</h3>
+            <p className="mt-0.5 text-[13px] text-[#585D4B]">{kartu.subjudul}</p>
+          </div>
+
+          <span
+            className={[
+              "hero-badge-status inline-flex items-center rounded-md bg-[#FFF4D6] px-2.5 py-1 text-[13px] font-semibold text-[#8A5300] transition-all duration-300",
+              lencanaAktif ? "scale-100 opacity-100" : "scale-95 opacity-0",
+            ].join(" ")}
+          >
+            {kartu.badgeDicek}
+          </span>
+        </div>
+
+        {/* Daftar baris kartu dengan ruang dipesan sejak awal */}
+        <dl className="divide-y divide-[#ECE6D0]">
+          {kartu.baris.map((item, idx) => {
+            const terisi = kurangiGerak || (idx < jumlahBarisTerisi && !sedangPudar);
+            const sorotKuning = Boolean(item.perluDicek) && terisi;
+            const lebarKerangka = LEBAR_KERANGKA[idx % LEBAR_KERANGKA.length];
+
+            return (
+              <div
+                key={item.kunci}
+                ref={(el) => daftarRefBaris?.(el, idx)}
+                className={[
+                  item.perluDicek
+                    ? "hero-baris-ragu my-1 rounded-xl border-b-0 px-3 py-2.5 transition-colors duration-300"
+                    : "px-3 py-2.5",
+                  sorotKuning ? "bg-[#FFF4D6]" : "bg-transparent",
+                  "flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-4",
+                ].join(" ")}
+              >
+                <dt className="w-28 shrink-0 text-[13px] font-normal text-[#585D4B]">{item.label}</dt>
+                <dd className="grid flex-1 text-[15px] font-bold text-[#252A1C]">
+                  {/* Lapisan pemesan ruang agar tinggi baris tidak meloncat */}
+                  <span
+                    className="pointer-events-none invisible col-start-1 row-start-1 flex flex-wrap items-center justify-between gap-2 select-none"
+                  >
+                    <span>{item.nilai}</span>
+                    {item.perluDicek ? (
+                      <span className="inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-[12.5px] font-semibold">
+                        <TriangleAlert className="size-3.5 shrink-0" aria-hidden="true" strokeWidth={2} />
+                        {item.perluDicek}
+                      </span>
+                    ) : null}
+                  </span>
+
+                  {/* Kerangka saat baris belum terisi */}
+                  <span
+                    className={[
+                      "hero-kerangka col-start-1 row-start-1 flex flex-wrap items-center justify-between gap-2 transition-opacity",
+                      terisi ? "opacity-0 duration-100" : "opacity-100 delay-150 duration-200",
+                    ].join(" ")}
+                  >
+                    <span className={`block h-4 ${lebarKerangka} max-w-full rounded-md bg-[#ECE6D0]`} />
+                    {item.perluDicek ? <span className="block h-5 w-28 rounded-md bg-[#F4EEDB]" /> : null}
+                  </span>
+
+                  {/* Isi sebenarnya saat baris terisi */}
+                  <span
+                    className={[
+                      "hero-isi-baris col-start-1 row-start-1 flex flex-wrap items-center justify-between gap-2 transition-all ease-out",
+                      terisi
+                        ? "translate-y-0 opacity-100 delay-75 duration-250"
+                        : "translate-y-1 opacity-0 duration-200",
+                    ].join(" ")}
+                  >
+                    <span>{item.nilai}</span>
+                    {item.perluDicek ? (
+                      <span className="inline-flex items-center gap-1.5 rounded-md bg-[#FBE5AA] px-2 py-0.5 text-[12.5px] font-semibold text-[#7A4800]">
+                        <TriangleAlert className="size-3.5 shrink-0" aria-hidden="true" strokeWidth={2} />
+                        {item.perluDicek}
+                      </span>
+                    ) : null}
+                  </span>
+                </dd>
+              </div>
+            );
+          })}
+        </dl>
+
+        {/* Pratinjau tombol keputusan (redup saat mengisi, menyala saat siap dicek) */}
+        <div className="mt-4 grid grid-cols-2 gap-2 sm:flex sm:items-center">
+          <span
+            className={[
+              "hero-tombol-setujui col-span-2 inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-[10px] px-4 text-[15px] font-semibold transition-all duration-300",
+              tombolNyala ? "bg-[#4F5A3A] text-white opacity-100" : "bg-[#E2E6D7] text-[#585D4B] opacity-75",
+            ].join(" ")}
+          >
+            <Check className="size-4" aria-hidden="true" strokeWidth={2.2} />
+            Setujui
+          </span>
+          <span
+            className={[
+              "hero-tombol-sekunder inline-flex min-h-11 items-center justify-center rounded-[10px] bg-[#F6F0D7] px-4 text-[15px] font-semibold transition-all duration-300",
+              tombolNyala ? "text-[#252A1C] opacity-100" : "text-[#585D4B] opacity-45",
+            ].join(" ")}
+          >
+            Ubah
+          </span>
+          <span
+            className={[
+              "hero-tombol-sekunder inline-flex min-h-11 items-center justify-center rounded-[10px] bg-[#FDE8E6] px-4 text-[15px] font-semibold text-[#B42318] transition-all duration-300",
+              tombolNyala ? "opacity-100" : "opacity-45",
+            ].join(" ")}
+          >
+            Tolak
+          </span>
+        </div>
+      </div>
+    );
+  }
 
   const jumlahRagu = barisAktif.filter((b) => Boolean(b.perluDicek)).length;
   const kelasBaris = modeAnimasi === "hero" ? "hero-baris-anim" : "anim-baris";
