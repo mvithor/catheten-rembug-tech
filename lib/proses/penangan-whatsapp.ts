@@ -56,7 +56,7 @@ const aksiDraf: NonNullable<PenanganPesan["aksi_draf"]> = async (kelompok, { aks
 
 export const penanganWhatsApp: PenanganPesan = {
   draf_baru: (kelompok) => buatDrafDariWhatsApp(kelompok),
-  jawaban_draf: (kelompok) => buatDrafDariWhatsApp(kelompok),
+  jawaban_draf: (kelompok, { draftId }) => buatDrafDariWhatsApp(kelompok, new Date(), draftId),
   aksi_draf: aksiDraf,
   hari_ini: async (kelompok) => {
     const { tanggal, jadwal } = await ambilHariIni(kelompok.accountId);

@@ -1,11 +1,11 @@
 import { Op } from "sequelize";
-import type { Attributes } from "sequelize";
+import type { Attributes, Transaction } from "sequelize";
 import type { Draft } from "@/db/models";
-import { ekstrak, type HasilEkstrak } from "@/lib/ai";
+import { ekstrak, type BerkasAI, type HasilEkstrak } from "@/lib/ai";
 import { getDb, kueriAkun } from "@/lib/db";
-import { ambilMenuDraf, ambilSasaranDraf, teksPesanDraf } from "@/lib/layanan/konteks-draf";
-import { MAKS_PERCOBAAN_PESAN, type KelompokPesan } from "@/lib/layanan/pesan-masuk";
-import { periksa, type MenuAktif, type PesananAktif } from "@/lib/periksa";
+import { ambilMenuDraf, ambilPesanDraf, ambilSasaranDraf, teksPesanDraf } from "@/lib/layanan/konteks-draf";
+import { MAKS_PERCOBAAN_PESAN, type KelompokPesan, type PesanDiklaim } from "@/lib/layanan/pesan-masuk";
+import { gabungJawaban, periksa, type MenuAktif, type PesananAktif } from "@/lib/periksa";
 import {
   buatKlienKirimdev, konfigurasiDariLingkungan, TEKS_BUKAN_PESANAN, TEKS_GAGAL_BACA, teksKartu,
 } from "@/lib/wa";
@@ -38,11 +38,39 @@ async function balasTeks(kelompok: KelompokPesan, teks: string, tujuan: string) 
   if (!hasil.ok) throw new Error("Balasan WhatsApp gagal dikirim.");
 }
 
-export async function buatDrafDariWhatsApp(kelompok: KelompokPesan, sekarang = new Date()) {
+async function unduhLampiran(media: PesanDiklaim[]): Promise<BerkasAI[]> {
+  if (!media.length) return [];
+  const klien = buatKlienKirimdev(konfigurasiDariLingkungan());
+  const berkas: BerkasAI[] = [];
+  for (const pesan of media) {
+    const hasil = await klien.unduhMedia({ wamid: pesan.waMessageId ?? "", mediaUrl: pesan.mediaUrl });
+    if (!hasil.ok) throw new Error("Lampiran tidak dapat diunduh.");
+    const jenis = pesan.tipe === "suara" ? "audio/" : "image/";
+    const mimeType = hasil.mimeType?.toLowerCase().startsWith(jenis)
+      ? hasil.mimeType
+      : pesan.tipe === "suara" ? "audio/ogg" : "image/jpeg";
+    berkas.push({ data: hasil.data, mimeType });
+  }
+  return berkas;
+}
+
+async function simpanPesanDraf(
+  kueri: Kueri, pesan: PesanDiklaim[], draftId: string, transkrip: string | null,
+  mediaId: string | undefined, transaction: Transaction,
+) {
+  await kueri.pesanMasuk.update({ draftId }, {
+    where: { id: { [Op.in]: pesan.map((satu) => satu.id) } }, transaction,
+  });
+  // AI memberi satu transkrip untuk kelompok. Simpan sekali agar bukti tidak terulang.
+  if (mediaId && transkrip) await kueri.pesanMasuk.update({ transkrip }, { where: { id: mediaId }, transaction });
+}
+
+export async function buatDrafDariWhatsApp(kelompok: KelompokPesan, sekarang = new Date(), draftAktifId?: string) {
   const { accountId, pesan } = kelompok;
   const pertama = pesan[0];
   if (!pertama) return;
   const kueri = kueriAkun(accountId);
+  if (pertama.tipe === "tombol") return;
 
   const tertaut = pertama.draftId;
   if (tertaut) {
@@ -59,7 +87,23 @@ export async function buatDrafDariWhatsApp(kelompok: KelompokPesan, sekarang = n
   const menu = await ambilMenuDraf(kueri);
   const pesananAktif = await ambilSasaranDraf(kueri, sekarang);
   const teks = teksPesanDraf(pesan);
-  const hasil = await ekstrak({ teks }, { menu, pesananAktif, sekarang });
+  const barisAktif = draftAktifId ? await kueri.draf.findOne({
+    where: { id: draftAktifId, status: "menunggu" },
+    attributes: ["id", "jenis", "data", "pertanyaan"],
+  }) : null;
+  const aktif = barisAktif?.get({ plain: true });
+  const drafAktif = aktif?.pertanyaan.length ? { data: aktif.data, pertanyaan: aktif.pertanyaan } : undefined;
+  const media = pesan.filter(({ tipe }) => tipe === "suara" || tipe === "foto");
+  let berkas: BerkasAI[];
+  try {
+    berkas = await unduhLampiran(media);
+  } catch {
+    if (pertama.percobaan >= MAKS_PERCOBAAN_PESAN) await balasTeks(kelompok, TEKS_GAGAL_BACA, "gagal-baca");
+    throw new Error("Lampiran tidak dapat dibaca.");
+  }
+  const hasil = await ekstrak({ teks, ...(berkas.length ? { berkas } : {}) }, {
+    menu, pesananAktif, sekarang, ...(drafAktif ? { drafAktif } : {}),
+  });
 
   if (!hasil.berhasil) {
     await kueri.panggilanAi.create(catatanAi(hasil, null));
@@ -67,6 +111,29 @@ export async function buatDrafDariWhatsApp(kelompok: KelompokPesan, sekarang = n
     throw new Error("Pesan belum berhasil dibaca.");
   }
   const jenis = hasil.data.intent;
+  if (aktif && drafAktif && hasil.data.menjawab_draf && jenis === aktif.jenis) {
+    const jawaban = hasil.data;
+    const kartu = await getDb().sequelize.transaction(async (transaction) => {
+      const where = { id: aktif.id, status: "menunggu" as const };
+      const baris = await kueri.draf.findOne({ where, transaction, lock: transaction.LOCK.UPDATE });
+      await kueri.panggilanAi.create(catatanAi(hasil, baris ? aktif.id : null), { transaction });
+      if (!baris) return null;
+      const lama = baris.get({ plain: true });
+      const pesanLama = await ambilPesanDraf(kueri, lama.id, transaction);
+      const hasilPeriksa = periksa({
+        ekstraksi: gabungJawaban(lama.data, jawaban),
+        teks: teksPesanDraf([...pesanLama, ...pesan]),
+        menu, pesananAktif, sekarang,
+      });
+      const { data, pemeriksaan, pertanyaan, orderId } = hasilPeriksa;
+      await kueri.draf.update({ data, pemeriksaan, pertanyaan, orderId, kartuWaId: null }, { where, transaction });
+      await simpanPesanDraf(kueri, pesan, lama.id, jawaban.transkrip, media[0]?.id, transaction);
+      return { id: lama.id, jenis: lama.jenis, data, pemeriksaan, orderId };
+    });
+    if (kartu) await kirimKartu(kelompok, kueri, kartu, menu, pesananAktif);
+    return;
+  }
+
   if (jenis === "bukan_pesanan") {
     await kueri.panggilanAi.create(catatanAi(hasil, null));
     return balasTeks(kelompok, TEKS_BUKAN_PESANAN, "bukan-pesanan");
@@ -79,9 +146,7 @@ export async function buatDrafDariWhatsApp(kelompok: KelompokPesan, sekarang = n
       kartuWaId: null, disetujuiPada: null, ditolakPada: null, alasanTolak: null,
     }, { transaction });
     const draftId = draf.getDataValue("id");
-    await kueri.pesanMasuk.update({ draftId }, {
-      where: { id: { [Op.in]: pesan.map((satu) => satu.id) } }, transaction,
-    });
+    await simpanPesanDraf(kueri, pesan, draftId, data.transkrip, media[0]?.id, transaction);
     await kueri.panggilanAi.create(catatanAi(hasil, draftId), { transaction });
     return draftId;
   });
