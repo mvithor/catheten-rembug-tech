@@ -5,6 +5,7 @@ import type { Draf, UbahDraf } from "@/lib/kontrak";
 import { getDb, kueriAkun } from "@/lib/db";
 import { cariMenu, periksa, terapkanPerubahan, totalItem, type MenuAktif, type PesananAktif } from "@/lib/periksa";
 import { hargaPesanSah } from "@/lib/periksa/angka";
+import { samakan } from "@/lib/periksa/perubahan";
 import { buktiHargaManual } from "@/lib/periksa/menu-lain";
 import { gagalBatas, pesanAngkaBelumDipakai, tanyaSebelumSetujui } from "@/lib/periksa/batas";
 import { PERINGATAN_SASARAN_GANDA } from "@/lib/periksa/ganda";
@@ -85,26 +86,32 @@ function ubahData(data: Draf["data"], isi: UbahDraf, menu: MenuAktif[], lunasKur
   const baru = structuredClone(data);
   const kolomManual = new Set<string>();
   if (isi.namaPelanggan !== undefined) {
-    baru.pelanggan = { nama: isi.namaPelanggan, bukti: null, ...(data.pelanggan.pilihan && { pilihan: data.pelanggan.pilihan }) };
+    // Pilihan "sama/baru" milik nama lama; nama lain dibandingkan ulang.
+    const namaTetap = samakan(isi.namaPelanggan) === samakan(data.pelanggan.nama ?? "");
+    baru.pelanggan = { nama: isi.namaPelanggan, bukti: null, ...(namaTetap && data.pelanggan.pilihan && { pilihan: data.pelanggan.pilihan }) };
     kolomManual.add("pelanggan.nama");
   }
   if (isi.pelangganPilihan !== undefined) baru.pelanggan.pilihan = isi.pelangganPilihan;
   if (isi.item !== undefined) {
     const menuId = new Map(menu.map((satu) => [satu.id, satu]));
-    baru.item = isi.item.map((satu, indeks) => {
+    const item = isi.item.map((satu, indeks): Draf["data"]["item"][number] | null => {
       const { jumlah } = satu;
       // Menu di luar daftar dari web: nama dan harga dari pemilik, kutipan harga dibuat program.
       if (satu.menuItemId === null) {
+        // `harga_manual` membuat harga ini tetap berlaku pada PATCH dan balasan berikutnya.
         return { menu: null, teks: satu.namaMenu.trim(), jumlah, selisih: null, bukti: null,
-          harga_satuan: satu.hargaSatuan, bukti_harga: buktiHargaManual(satu.hargaSatuan) };
+          harga_satuan: satu.hargaSatuan, bukti_harga: buktiHargaManual(satu.hargaSatuan), harga_manual: true };
       }
+      // ID menu yang tidak aktif atau milik akun lain ditolak, tidak mewarisi harga baris lain.
       const cocok = menuId.get(satu.menuItemId);
-      const nama = cocok?.nama ?? null;
+      if (!cocok) return null;
+      const nama = cocok.nama;
       const lama = data.item[indeks]?.menu === nama ? data.item[indeks] : data.item.find((satu) => satu.menu === nama);
       const harga = lama && hargaPesanSah(lama) ? { harga_satuan: lama.harga_satuan, bukti_harga: lama.bukti_harga } : {};
-      return { menu: (harga.harga_satuan ?? cocok?.harga ?? 0) > 0 ? nama : null, teks: null, jumlah, selisih: null, bukti: null, ...harga };
+      return { menu: (harga.harga_satuan ?? cocok.harga) > 0 ? nama : null, teks: null, jumlah, selisih: null, bukti: null, ...harga };
     });
-    if (baru.item.some((satu) => satu.menu === null && satu.harga_satuan == null)) return null;
+    if (item.some((satu) => satu === null || (satu.menu === null && satu.harga_satuan == null))) return null;
+    baru.item = item.filter((satu) => satu !== null);
     kolomManual.add("item");
   }
   if (isi.tanggalKirim !== undefined) {

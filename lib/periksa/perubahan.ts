@@ -13,7 +13,7 @@ export type ItemPesanan = PesananRingkas["item"][number];
 
 export const samakan = (teks: string) => teks.trim().toLowerCase().replace(/\s+/g, " ");
 
-const SATUAN_SAJA = /^(?:\d+(?:[.,]\d+)?\s*)?(?:box|boks|porsi|dus|kotak|bungkus|paket|pcs|buah|lusin|loyang)$/i;
+const SATUAN_SAJA = /^(?:\d+(?:[.,]\d+)?\s*)?(?:box|boks|porsi|dus|kotak|bungkus|paket|pcs|buah|lusin|loyang|pax|pack|pak)$/i;
 const namaMenu = (teks: string | null) => {
   const rapi = teks?.trim() ?? "";
   return rapi && !SATUAN_SAJA.test(rapi) && !/^\d+$/.test(rapi) ? rapi : null;
@@ -23,13 +23,22 @@ export function sebutanMenu(item: Pick<EkstraksiV1["item"][number], "menu" | "te
   return namaMenu(item.menu) ?? namaMenu(item.teks);
 }
 
+/** Kunci pencarian menu: tanpa tanda baca dan beda huruf besar ("Paket-A", "pkt. a"). */
+export const kunciCariMenu = (teks: string) => samakan(teks.replace(/[^\p{L}\p{N}]+/gu, " "));
+
+/** Kunci kelompok rekap per menu: "Nasi liwet" dan "nasi  Liwet." satu kelompok. */
+export const kunciRekapMenu = (namaMenu: string) => kunciCariMenu(namaMenu);
+
 export function cariMenu(sebutan: string | null, menu: MenuAktif[]): MenuAktif | undefined {
   const nama = namaMenu(sebutan);
   if (!nama) return undefined;
   const kunci = samakan(nama);
+  const longgar = kunciCariMenu(nama);
   return (
     menu.find((m) => samakan(m.nama) === kunci) ??
-    menu.find((m) => m.alias.some((a) => samakan(a) === kunci))
+    menu.find((m) => m.alias.some((a) => samakan(a) === kunci)) ??
+    menu.find((m) => kunciCariMenu(m.nama) === longgar) ??
+    menu.find((m) => m.alias.some((a) => kunciCariMenu(a) === longgar))
   );
 }
 

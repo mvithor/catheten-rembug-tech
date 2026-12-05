@@ -13,11 +13,19 @@ export type PelangganTersimpan = {
 
 export const KOLOM_SARAN_PELANGGAN = "saran.pelanggan";
 
-/** Aturan cocok sama dengan Setujui: nama dulu, lalu nama lain, tanpa beda huruf besar. */
-export function cocokPelanggan<T extends Pick<PelangganTersimpan, "nama" | "namaLain">>(nama: string, daftar: T[]): T | undefined {
+/** Semua pelanggan senama: nama dulu, lalu nama lain, tanpa beda huruf besar. */
+export function pelangganSenama<T extends Pick<PelangganTersimpan, "nama" | "namaLain">>(nama: string, daftar: T[]): T[] {
   const kunci = samakan(nama);
-  return daftar.find((satu) => samakan(satu.nama) === kunci)
-    ?? daftar.find((satu) => satu.namaLain.some((lain) => samakan(lain) === kunci));
+  const tepat = daftar.filter((satu) => samakan(satu.nama) === kunci);
+  return tepat.length ? tepat : daftar.filter((satu) => satu.namaLain.some((lain) => samakan(lain) === kunci));
+}
+
+/** Aturan cocok sama dengan Setujui: dari yang senama, yang alamatnya sama lebih dulu. */
+export function cocokPelanggan<T extends Pick<PelangganTersimpan, "nama" | "namaLain"> & { alamat?: string | null }>(
+  nama: string, daftar: T[], alamat?: string | null,
+): T | undefined {
+  const senama = pelangganSenama(nama, daftar);
+  return senama.find((satu) => alamatSama(alamat ?? null, satu.alamat ?? null)) ?? senama[0];
 }
 
 /** Nomor dirapikan ke awalan 62. */
@@ -27,20 +35,42 @@ export function rapikanTelepon(teks: string | null | undefined): string | null {
   return angka.startsWith("0") ? `62${angka.slice(1)}` : angka;
 }
 
-/** Nomor HP Indonesia pertama yang tertulis di pesan. */
+/** Nomor HP Indonesia pertama yang tertulis di pesan, boleh dipisah spasi, titik, atau strip. */
 export function teleponDiPesan(teks: string | null | undefined): string | null {
-  const cocok = (teks ?? "").match(/(?:\+?62|\b0)8\d(?:[\s-]?\d){6,11}\b/);
+  const cocok = (teks ?? "").match(/(?:\+62[\s.-]?|\b62[\s.-]?|\b0)8\d(?:[\s.-]?\d){6,11}\b/);
   return cocok ? rapikanTelepon(cocok[0]) : null;
 }
 
-const rapikanAlamat = (alamat: string) => samakan(alamat).replace(/[.,]/g, " ").replace(/\b(?:jl|jln|jalan)\b/g, "").replace(/\s+/g, " ").trim();
+const SINGKATAN: Record<string, string> = { jalan: "jl", jln: "jl", gang: "gg", nomor: "no", nmr: "no", nomer: "no" };
 
-function alamatBeda(baru: string | null, lama: string | null) {
-  if (!baru?.trim() || !lama?.trim()) return false;
-  const a = rapikanAlamat(baru);
-  const b = rapikanAlamat(lama);
-  return Boolean(a && b && !a.includes(b) && !b.includes(a));
+/** Kata alamat yang dirapikan: huruf kecil, tanpa tanda baca, singkatan disamakan ("Jalan" = "Jl"). */
+export function kataAlamat(alamat: string | null | undefined): string[] {
+  return (alamat ?? "").toLowerCase()
+    .replace(/(\p{L})(\d)|(\d)(\p{L})/gu, (_, a, b, c, d) => a ? `${a} ${b}` : `${c} ${d}`)
+    .split(/[^\p{L}\p{N}]+/u).filter(Boolean)
+    .map((kata) => SINGKATAN[kata] ?? kata);
 }
+
+/** Satu alamat memuat alamat lain utuh per kata: "Melati 1" tidak sama dengan "Melati 12". */
+function memuat(panjang: string[], pendek: string[]) {
+  for (let i = 0; i + pendek.length <= panjang.length; i++) {
+    if (pendek.every((kata, j) => panjang[i + j] === kata)) return true;
+  }
+  return false;
+}
+
+// "Jl." dan "No." tidak membedakan alamat: "Melati 12" sama dengan "Jl. Melati No. 12".
+const kataPembanding = (alamat: string | null) => kataAlamat(alamat).filter((kata) => kata !== "jl" && kata !== "no");
+
+export function alamatSama(a: string | null, b: string | null) {
+  const x = kataPembanding(a);
+  const y = kataPembanding(b);
+  if (!x.length || !y.length) return false;
+  return x.length >= y.length ? memuat(x, y) : memuat(y, x);
+}
+
+const alamatBeda = (baru: string | null, lama: string | null) =>
+  kataPembanding(baru).length > 0 && kataPembanding(lama).length > 0 && !alamatSama(baru, lama);
 
 const KATA_UMUM = new Set(["jl", "jln", "jalan", "gg", "gang", "no", "nomor", "rt", "rw", "km", "blok", "perum", "perumahan", "dusun", "dsn", "desa", "ds", "kel", "kec", "dekat", "depan", "belakang", "samping", "sebelah", "di"]);
 
@@ -56,7 +86,10 @@ export function teksSaranPelanggan(nama: string, lama: Pick<PelangganTersimpan, 
   return `Sudah ada ${lama.nama}${keterangan ? ` (${keterangan})` : ""}. Pelanggan yang sama? Bila beda orang, beri pembeda, misalnya '${contoh}'.`;
 }
 
-/** Saran pembeda, atau null bila nama tidak cocok, pemilik sudah memilih, atau alamat/telepon sama atau kosong. */
+/**
+ * Saran pembeda, atau null bila nama tidak cocok, pemilik sudah memilih, atau ada pelanggan senama
+ * yang alamat/teleponnya sama (itu orangnya). Semua pelanggan senama dibandingkan.
+ */
 export function saranPelangganSama(masukan: {
   data: Pick<EkstraksiV1, "pelanggan" | "kirim">;
   teks?: string | null;
@@ -65,11 +98,14 @@ export function saranPelangganSama(masukan: {
   const { data, teks, pelanggan } = masukan;
   const nama = data.pelanggan.nama?.trim();
   if (!nama || !pelanggan?.length || data.pelanggan.pilihan) return null;
-  const lama = cocokPelanggan(nama, pelanggan);
-  if (!lama) return null;
+  const senama = pelangganSenama(nama, pelanggan);
+  if (!senama.length) return null;
   const teleponBaru = teleponDiPesan(teks);
-  const teleponLama = rapikanTelepon(lama.telepon);
-  const beda = alamatBeda(data.kirim.alamat, lama.alamat)
-    || Boolean(teleponBaru && teleponLama && teleponBaru !== teleponLama);
-  return beda ? { kolom: KOLOM_SARAN_PELANGGAN, pesan: teksSaranPelanggan(nama, lama, data.kirim.alamat) } : null;
+  const alamatBaru = data.kirim.alamat;
+  const sama = senama.some((satu) => alamatSama(alamatBaru, satu.alamat)
+    || Boolean(teleponBaru && teleponBaru === rapikanTelepon(satu.telepon)));
+  if (sama) return null;
+  const lama = senama.find((satu) => alamatBeda(alamatBaru, satu.alamat)
+    || Boolean(teleponBaru && rapikanTelepon(satu.telepon) && teleponBaru !== rapikanTelepon(satu.telepon)));
+  return lama ? { kolom: KOLOM_SARAN_PELANGGAN, pesan: teksSaranPelanggan(nama, lama, alamatBaru) } : null;
 }

@@ -216,7 +216,7 @@ export function KartuKeputusan({ draf, menu, judul, deskripsi, posisi, selesai, 
     void kerjakan(async () => {
       const simpanan = await simpan();
       if (kekuranganDraf(simpanan).length) {
-        setGalat("Lengkapi menu, jumlah, dan tanggal kirim sebelum menyetujui.");
+        setGalat("Lengkapi menu, harga menu di luar daftar, jumlah, dan tanggal kirim sebelum menyetujui.");
         return;
       }
       const masihRagu = pesanRagu(simpanan);

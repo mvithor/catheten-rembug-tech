@@ -21,6 +21,16 @@ describe("unduhan Excel", () => {
     expect(amankanTeks("Bu Rina = lunas")).toBe("Bu Rina = lunas");
   });
 
+  it("butir 10 daftar masak mengelompokkan nama menu lain yang dinormalkan", async () => {
+    const satu = (id: string, namaMenu: string) => ({ ...contoh[1], id, tanggalKirim: "2026-12-06",
+      item: [{ namaMenu, jumlah: 10, hargaSatuan: 30000 }] });
+    const buku = await buka(await susunEkspor([satu("a", "Nasi Liwet"), satu("b", "nasi liwet.")], ["masak"]));
+    const lembar = buku.worksheets[0];
+    expect(lembar.rowCount).toBe(2);
+    expect(lembar.getRow(2).getCell(2).value).toBe("Nasi Liwet");
+    expect(lembar.getRow(2).getCell(3).value).toBe(20);
+  });
+
   it("membuat lembar sesuai isi dengan nilai yang bisa dijumlahkan", async () => {
     const jahat = { ...contoh[1], namaTampil: '=HYPERLINK("x")', alamat: "@rumah" };
     const buku = await buka(await susunEkspor([jahat, contoh[2]], ["pesanan", "masak", "bayar"]));

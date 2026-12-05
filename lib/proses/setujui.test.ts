@@ -537,6 +537,18 @@ describe("putusan draf", () => {
     expect(total).toBe(20 * 30000 + 5 * MENU.find(({ nama }) => nama === "Snack Box")!.harga);
   });
 
+  it("butir 6: pesanan aktif berisi menu lain bisa diubah lewat WhatsApp ('nasi liwet jadi 25')", async () => {
+    draf = { jenis: "ubah", status: "menunggu", orderId: "pesanan-1", data: ekstraksi({ intent: "ubah",
+      item: [item({ teks: "nasi liwet", jumlah: 25, bukti: "nasi liwet jadi 25" })] }) };
+    kueri.pesanan.findOne.mockResolvedValue(model({ id: "pesanan-1", tanggalKirim: "2026-12-06", jamKirim: "10:00:00", total: 600000, status: "aktif" }));
+    kueri.itemPesanan.findAll.mockResolvedValue([model({ menuItemId: null, namaMenu: "Nasi Liwet", jumlah: 20, hargaSatuan: 30000 })]);
+    kueri.pembayaran.findAll.mockResolvedValue([]);
+    await expect(putuskanDraf({ ...setujui, pesanId: "pesan-wa" })).resolves.toMatchObject({ status: "disetujui", orderId: "pesanan-1" });
+    expect(kueri.itemPesanan.bulkCreate).toHaveBeenCalledExactlyOnceWith([
+      { orderId: "pesanan-1", menuItemId: null, namaMenu: "Nasi Liwet", jumlah: 25, hargaSatuan: 30000 },
+    ], { transaction });
+  });
+
   it("pilihan pelanggan baru membuat pelanggan baru walau namanya sama dengan pelanggan lama", async () => {
     kueri.pelanggan.create.mockResolvedValue(model({ id: "pelanggan-baru" }));
     draf.data = { ...data, pelanggan: { nama: "Bu Uji", bukti: "Bu Uji", pilihan: "baru" },

@@ -24,6 +24,8 @@ export const EkstraksiV1Schema = z.strictObject({
     selisih: z.int().nullable(),
     harga_satuan: z.int().min(0).max(2_147_483_647).nullable().optional(),
     bukti_harga: z.string().nullable().optional(),
+    /** Disetel program: harga diisi pemilik di web. Hanya berlaku pada draf tersimpan. */
+    harga_manual: z.boolean().optional(),
     bukti: z.string().nullable(),
   })),
   kirim: z.strictObject({

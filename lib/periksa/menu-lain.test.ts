@@ -25,7 +25,7 @@ describe("menu di luar daftar", () => {
   it("harga wajib >= Rp1.000 dengan kutipan harga sah, termasuk isian web", () => {
     expect(hargaMenuLain({ harga_satuan: 30000, bukti_harga: "harga 30rb" })).toBe(30000);
     expect(hargaMenuLain({ harga_satuan: 500, bukti_harga: "harga 500" })).toBeNull();
-    expect(hargaMenuLain({ harga_satuan: 30000, bukti_harga: "30000" })).toBeNull();
+    expect(hargaMenuLain({ harga_satuan: 30000, bukti_harga: "30000" })).toBe(30000);
     expect(hargaMenuLain({ harga_satuan: 30000, bukti_harga: buktiHargaManual(30000) })).toBe(30000);
     expect(itemMenuLain(item({ teks: "nasi liwet", harga_satuan: 30000, bukti_harga: "30rb" })))
       .toEqual({ menuItemId: null, namaMenu: "Nasi Liwet", hargaSatuan: 30000 });

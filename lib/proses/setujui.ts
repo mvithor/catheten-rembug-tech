@@ -179,7 +179,7 @@ async function ubahPesanan(konteks: Konteks, pesanan: Attributes<Order>): Promis
       const dasar = gabungItem(lengkap);
       for (const usulan of draf.data.item) {
         const sebutan = sebutanMenu(usulan);
-        const dikenal = sebutan ? cariMenu(usulan.menu, menu) || cariMenu(usulan.teks, menu) || idMenu.get(samakan(sebutan))
+        const dikenal = sebutan ? cariMenu(usulan.menu, menu) || cariMenu(usulan.teks, menu) || idMenu.has(samakan(sebutan))
           : dasar.length === 1;
         if (!dikenal || (usulan.harga_satuan != null && !hargaPesanSah(usulan))) return belumLengkap(tanyaMenu(menu));
         if (usulan.jumlah === null && usulan.selisih === null) {

@@ -4,6 +4,7 @@ import type { ModelDb } from "@/db/models";
 import type { Draf, HariIni, PesananRingkas } from "@/lib/kontrak";
 import { kueriAkun } from "@/lib/db";
 import { formatUang } from "@/lib/format";
+import { kunciRekapMenu } from "@/lib/periksa/perubahan";
 import { tanggalJakarta } from "@/lib/periksa/tanggal";
 import { ambilPesananRingkas } from "./pesanan-ringkas";
 
@@ -62,9 +63,13 @@ export function susunHariIni(
     });
   }
 
-  const masak = new Map<string, number>();
+  // Kunci rekap dinormalkan: menu di luar daftar ditulis bebas oleh pelanggan.
+  const masak = new Map<string, { namaMenu: string; jumlah: number }>();
   for (const { namaMenu, jumlah } of jadwal.flatMap((baris) => baris.item)) {
-    masak.set(namaMenu, (masak.get(namaMenu) ?? 0) + jumlah);
+    const kunci = kunciRekapMenu(namaMenu);
+    const ada = masak.get(kunci);
+    if (ada) ada.jumlah += jumlah;
+    else masak.set(kunci, { namaMenu, jumlah });
   }
 
   return {
@@ -79,7 +84,7 @@ export function susunHariIni(
     }),
     perluTindakan,
     jadwal,
-    daftarMasak: [...masak].map(([namaMenu, jumlah]) => ({ namaMenu, jumlah })),
+    daftarMasak: [...masak.values()],
     pembayaran: {
       nilai: jumlahkan(jadwal, (baris) => baris.total),
       masuk: jumlahkan(jadwal, (baris) => baris.dibayar),

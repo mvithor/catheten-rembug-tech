@@ -189,6 +189,45 @@ describe("ubah draf dari web", () => {
     expect(kueri.draf.update).not.toHaveBeenCalled();
   });
 
+  it("butir 2: harga menu lain dari web bertahan setelah PATCH kolom lain", async () => {
+    const pertama = await ubahDraf("akun-a", "draf-1", {
+      item: [{ menuItemId: null, namaMenu: "Nasi Liwet", hargaSatuan: 30000, jumlah: 20 }],
+    }, SEKARANG);
+    if (pertama.status !== "ok") throw new Error(pertama.status);
+    expect(pertama.draf.data.item[0]).toMatchObject({ harga_satuan: 30000, harga_manual: true });
+    kueri.draf.findOne.mockResolvedValue(model({
+      id: "draf-1", status: "menunggu", jenis: "pesanan_baru", orderId: null, createdAt: SEKARANG,
+      pemeriksaan: pertama.draf.pemeriksaan, data: pertama.draf.data,
+    }));
+    const kedua = await ubahDraf("akun-a", "draf-1", { jamKirim: "10:00" }, SEKARANG);
+    if (kedua.status !== "ok") throw new Error(kedua.status);
+    expect(kedua.draf.data.item[0]).toMatchObject({ teks: "Nasi Liwet", harga_satuan: 30000 });
+    expect(kedua.draf.pertanyaan).not.toContain("Berapa harga per box untuk Nasi Liwet?");
+  });
+
+  it("butir 4: nama pelanggan diubah mereset pilihan pelanggan baru", async () => {
+    kueri.draf.findOne.mockResolvedValue(model({
+      id: "draf-1", status: "menunggu", jenis: "pesanan_baru", orderId: null, createdAt: SEKARANG, pemeriksaan: [],
+      data: ekstraksi({ pelanggan: { nama: "Bu Rina", bukti: null, pilihan: "baru" } }),
+    }));
+    const sama = await ubahDraf("akun-a", "draf-1", { namaPelanggan: "bu rina" }, SEKARANG);
+    if (sama.status !== "ok") throw new Error(sama.status);
+    expect(sama.draf.data.pelanggan.pilihan).toBe("baru");
+    const lain = await ubahDraf("akun-a", "draf-1", { namaPelanggan: "Bu Sari" }, SEKARANG);
+    if (lain.status !== "ok") throw new Error(lain.status);
+    expect(lain.draf.data.pelanggan.pilihan).toBeUndefined();
+  });
+
+  it("butir 9: ID menu tidak aktif tidak mewarisi harga menu lain dan ditolak", async () => {
+    kueri.draf.findOne.mockResolvedValue(model({
+      id: "draf-1", status: "menunggu", jenis: "pesanan_baru", orderId: null, createdAt: SEKARANG, pemeriksaan: [],
+      data: ekstraksi({ item: [item({ teks: "Nasi Liwet", jumlah: 20, harga_satuan: 30000, bukti_harga: "harga 30rb" })] }),
+    }));
+    await expect(ubahDraf("akun-a", "draf-1", { item: [{ menuItemId: "menu-nonaktif", jumlah: 20 }] }, SEKARANG))
+      .resolves.toEqual({ status: "isian_salah", pesan: "Pilih menu yang masih aktif." });
+    expect(kueri.draf.update).not.toHaveBeenCalled();
+  });
+
   it("menolak sasaran di luar daftar pesanan aktif", async () => {
     kueri.draf.findOne.mockResolvedValue(model({
       id: "draf-1", status: "menunggu", jenis: "batal", orderId: null,
