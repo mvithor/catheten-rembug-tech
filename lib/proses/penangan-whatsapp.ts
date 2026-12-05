@@ -1,4 +1,4 @@
-import { kontrakWeb, type PesananRingkas } from "@/lib/kontrak";
+import { kontrakWeb } from "@/lib/kontrak";
 import { ambilMenuDraf } from "@/lib/layanan/konteks-draf";
 import { cariMenu } from "@/lib/periksa/perubahan";
 import { getDb, kueriAkun } from "@/lib/db";
@@ -12,7 +12,7 @@ import {
 } from "@/lib/wa";
 import { ambilDrafLama, teksKartuLama, teksUsahaTersimpan } from "./balasan-draf";
 import { buatDrafDariWhatsApp, kirimUlangKartu } from "./buat-draf";
-import { TEKS_FORMAT_PESAN, TEKS_PERIKSA_KARTU_TERBARU, TEKS_PUTUSAN_DITUNDA } from "@/lib/wa/teks";
+import { TEKS_FORMAT_PESAN, TEKS_PERIKSA_KARTU_TERBARU, TEKS_PUTUSAN_DITUNDA, teksKartuAmbigu } from "@/lib/wa/teks";
 import { putuskanDraf } from "./setujui";
 import { teksSelesaiTersimpan } from "@/lib/wa/teks-selesai";
 import { ringkasSatu } from "@/lib/layanan/pembayaran";
@@ -25,14 +25,24 @@ async function balas(kelompok: KelompokPesan, teks: string, kunci: string) {
   if (!hasil.ok) throw new Error("Balasan WhatsApp gagal dikirim.");
 }
 
-async function konfirmasi(accountId: string, draftId: string, orderId: string) {
+type MenuKatalog = Awaited<ReturnType<typeof ambilMenuDraf>>;
+
+/** Satuan dari daftar menu (termasuk yang nonaktif); menu di luar daftar dihitung box. */
+function denganSatuan<T extends { menuItemId?: string | null; namaMenu: string }>(item: T[], menu: MenuKatalog) {
+  return item.map((satu) => ({
+    ...satu, satuan: (menu.find((m) => satu.menuItemId && m.id === satu.menuItemId) ?? cariMenu(satu.namaMenu, menu))?.satuan ?? "box",
+  }));
+}
+
+async function konfirmasi(accountId: string, draftId: string, orderId: string, kunciTautan: string) {
   const kueri = kueriAkun(accountId);
   const pesanan = await kueri.pesanan.findOne({
     where: { id: orderId }, attributes: ["id", "tanggalKirim", "namaTampil"],
   });
   if (!pesanan) throw new Error("Pesanan tersimpan tidak ditemukan.");
   const draf = await kueri.draf.findOne({ where: { id: draftId }, attributes: ["jenis"] });
-  const tautan = () => buatTautanMasuk(accountId, { tujuan: `/pesanan/${orderId}` });
+  // Token diturunkan dari ID pesan: percobaan ulang menghasilkan tautan dan isi pesan yang sama.
+  const tautan = () => buatTautanMasuk(accountId, { tujuan: `/pesanan/${orderId}`, kunci: kunciTautan });
   if (draf?.getDataValue("jenis") === "selesai") {
     // Sisa dihitung layanan yang sama dengan halaman pesanan.
     const ringkas = await ringkasSatu(accountId, orderId, getDb());
@@ -41,19 +51,14 @@ async function konfirmasi(accountId: string, draftId: string, orderId: string) {
   }
   const tanggalKirim = pesanan.getDataValue("tanggalKirim");
   const { jadwal } = await ambilHariIni(accountId, tanggalKirim);
-  // Satuan dari daftar menu (termasuk yang nonaktif); menu di luar daftar dihitung box.
-  const menu = jadwal.length ? await ambilMenuDraf(kueri) : [];
-  const denganSatuan = (item: PesananRingkas["item"]) => item.map(({ menuItemId, namaMenu, jumlah }) => ({
-    namaMenu, jumlah,
-    satuan: (menu.find((m) => menuItemId && m.id === menuItemId) ?? cariMenu(namaMenu, menu))?.satuan ?? "box",
-  }));
   const tersimpan = jadwal.find((satu) => satu.id === orderId);
+  const menu = jadwal.length ? await ambilMenuDraf(kueri) : [];
   return teksTersimpan({
     tanggalKirim,
     jumlahPesanan: jadwal.length,
-    itemHarian: denganSatuan(jadwal.flatMap((satu) => satu.item)),
+    itemHarian: denganSatuan(jadwal.flatMap((satu) => satu.item), menu),
     pesanan: tersimpan
-      ? { nama: tersimpan.namaTampil === "Tanpa nama" ? null : tersimpan.namaTampil, item: denganSatuan(tersimpan.item) }
+      ? { nama: tersimpan.namaTampil === "Tanpa nama" ? null : tersimpan.namaTampil, item: denganSatuan(tersimpan.item, menu) }
       : null,
     untukPelanggan: draf?.getDataValue("jenis") === "pesanan_baru",
     tautan: await tautan(),
@@ -63,7 +68,7 @@ async function konfirmasi(accountId: string, draftId: string, orderId: string) {
 /**
  * Setiap tombol, teks, atau suara ya/setujui/tolak dibalas tepat sekali per pesan: kunci kirim memakai
  * ID pesan, sehingga percobaan ulang tidak menggandakan balasan, dan dua ketukan menjadi dua pesan.
- * Teks untuk pelanggan dikirim sebagai pesan kedua dengan kuncinya sendiri.
+ * Teks untuk pelanggan dikirim lebih dulu dengan kuncinya sendiri, lalu konfirmasi pemilik.
  */
 const aksiDraf: NonNullable<PenanganPesan["aksi_draf"]> = async (kelompok, { aksi, draftId }) => {
   const { accountId, pesan: [pesan] } = kelompok;
@@ -101,9 +106,11 @@ const aksiDraf: NonNullable<PenanganPesan["aksi_draf"]> = async (kelompok, { aks
       await balas(kelompok, await teksUsahaTersimpan(accountId, hasil.jenisUsaha), kunci);
       return;
     }
-    const { pemilik, pelanggan } = await konfirmasi(accountId, draftId, hasil.orderId);
-    await balas(kelompok, pemilik, kunci);
+    const { pemilik, pelanggan } = await konfirmasi(accountId, draftId, hasil.orderId, kunci);
+    // Teks pelanggan tidak berisi tautan dan tidak berubah antar percobaan, jadi dikirim lebih dulu dengan
+    // kuncinya sendiri: percobaan ulang setelah salah satu pesan gagal tidak pernah menggandakannya.
     if (pelanggan) await balas(kelompok, pelanggan, `${aksi}-pelanggan:${pesan.id}`);
+    await balas(kelompok, pemilik, kunci);
   } else {
     // Kartu sudah diputus oleh pesan lain, digantikan, atau tidak ada.
     const draf = hasil.status === "tidak_ada" ? null : await ambilDrafLama(accountId, draftId);
@@ -133,7 +140,14 @@ async function denganBatasAi(kelompok: KelompokPesan, buat: () => Promise<unknow
 /** Suara satu kata atas kartu aktif baru terbaca setelah AI; putusannya lewat jalur yang sama dengan teks. */
 async function buatDanPutuskan(kelompok: KelompokPesan, draftAktifId?: string) {
   const aksi = await buatDrafDariWhatsApp(kelompok, new Date(), draftAktifId);
-  if (aksi) await aksiDraf(kelompok, { jenis: "aksi_draf", aksi: aksi.aksi, draftId: aksi.draftId });
+  if (!aksi) return;
+  const id = kelompok.pesan[0].id;
+  // Suara yang datang setelah pesan baru, atau saat beberapa kartu menunggu, tidak menunjuk kartu mana.
+  if (aksi.ditunda) await balas(kelompok, TEKS_PUTUSAN_DITUNDA, `putusan-ditunda:${id}`);
+  // Pesan yang sudah tertaut draf adalah percobaan ulang putusan: balasannya tetap diulang.
+  else if ((kelompok.drafAktif?.jumlahMenunggu ?? 1) > 1 && !kelompok.pesan[0].draftId) {
+    await balas(kelompok, teksKartuAmbigu(kelompok.drafAktif!.jumlahMenunggu!), `aksi-ambigu:${id}`);
+  } else await aksiDraf(kelompok, { jenis: "aksi_draf", aksi: aksi.aksi, draftId: aksi.draftId });
 }
 
 export const penanganWhatsApp: PenanganPesan = {
@@ -143,10 +157,13 @@ export const penanganWhatsApp: PenanganPesan = {
   draf_baru: (kelompok) => denganBatasAi(kelompok, () => buatDanPutuskan(kelompok)),
   jawaban_draf: (kelompok, { draftId }) => denganBatasAi(kelompok, () => buatDanPutuskan(kelompok, draftId)),
   aksi_draf: aksiDraf,
+  aksi_ambigu: (kelompok, { jumlah }) => balas(kelompok, teksKartuAmbigu(jumlah), `aksi-ambigu:${kelompok.pesan[0].id}`),
   putusan_ditunda: (kelompok) => balas(kelompok, TEKS_PUTUSAN_DITUNDA, `putusan-ditunda:${kelompok.pesan[0].id}`),
   hari_ini: async (kelompok) => {
     const { tanggal, jadwal } = await ambilHariIni(kelompok.accountId);
-    await balas(kelompok, teksHariIni(tanggal, jadwal), `hari-ini:${kelompok.pesan[0].id}`);
+    const menu = jadwal.length ? await ambilMenuDraf(kueriAkun(kelompok.accountId)) : [];
+    const denganSatuanJadwal = jadwal.map((satu) => ({ ...satu, item: denganSatuan(satu.item, menu) }));
+    await balas(kelompok, teksHariIni(tanggal, denganSatuanJadwal), `hari-ini:${kelompok.pesan[0].id}`);
   },
   tautan_masuk: async (kelompok) => {
     const tautan = await buatTautanMasuk(kelompok.accountId);

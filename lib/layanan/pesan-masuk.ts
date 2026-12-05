@@ -3,6 +3,7 @@ import type { InboxMessage } from "@/db/models";
 import { getDb, kueriAkun } from "@/lib/db";
 import type { DrafAktif } from "@/lib/proses/pemilah";
 import type { PesanWa } from "@/lib/wa/payload";
+import { PENANDA_DITERUSKAN, PENANDA_SUARA_DITUNDA, tambahPenanda } from "./penanda-pesan";
 
 // Tombol tidak punya media. Kolom media_url baris tombol menyimpan wamid kartu yang dibalas
 // (context.id), supaya ketukan pada kartu lama dapat dikenali tanpa kolom baru.
@@ -18,6 +19,29 @@ export function putusanSudahDitunda(pesan: Pick<PesanDiklaim, "tipe" | "mediaUrl
 /** Disimpan sebelum balasan dikirim: percobaan ulang hanya mengulang balasan, tidak memutuskan. */
 export async function tandaiPutusanDitunda(accountId: string, id: string[]) {
   await kueriAkun(accountId).pesanMasuk.update({ mediaUrl: PENANDA_DITUNDA }, { where: { id: { [Op.in]: id } } });
+}
+
+// Teks "ya"/"tolak" saat lebih dari satu kartu menunggu: ditandai bersama jumlahnya, supaya percobaan
+// ulang mengulang jawaban yang sama dan tidak memutus kartu yang kebetulan tinggal satu.
+const AWALAN_AMBIGU = "putusan-ambigu:";
+
+/** Jumlah kartu menunggu saat pesan ini ditandai ambigu; null bila belum ditandai. */
+export function aksiSudahAmbigu(pesan: Pick<PesanDiklaim, "tipe" | "mediaUrl">): number | null {
+  if (pesan.tipe !== "teks" || !pesan.mediaUrl?.startsWith(AWALAN_AMBIGU)) return null;
+  const jumlah = Number(pesan.mediaUrl.slice(AWALAN_AMBIGU.length));
+  return Number.isInteger(jumlah) && jumlah > 1 ? jumlah : null;
+}
+
+export async function tandaiAksiAmbigu(accountId: string, id: string[], jumlah: number) {
+  await kueriAkun(accountId).pesanMasuk.update({ mediaUrl: `${AWALAN_AMBIGU}${jumlah}` }, { where: { id: { [Op.in]: id } } });
+}
+
+/** Suara ditandai lewat awalan media_url agar rujukan medianya tetap ada. */
+export async function tandaiSuaraDitunda(accountId: string, id: string[]) {
+  await kueriAkun(accountId).pesanMasuk.update(
+    { mediaUrl: getDb().sequelize.literal(`'${tambahPenanda(null, PENANDA_SUARA_DITUNDA)}' || COALESCE(media_url, '')`) as unknown as string },
+    { where: { id: { [Op.in]: id }, tipe: "suara" } },
+  );
 }
 
 /** wamid kartu tempat tombol ditekan, bila payload membawanya. */
@@ -36,7 +60,7 @@ export async function simpanPesanWhatsApp(accountId: string, eventId: string, pe
       isi: pesan.isi,
       mediaUrl: pesan.tipe === "tombol"
         ? (pesan.konteksWamid ? `${AWALAN_KONTEKS}${pesan.konteksWamid}` : null)
-        : pesan.mediaUrl,
+        : pesan.diteruskan ? tambahPenanda(pesan.mediaUrl, PENANDA_DITERUSKAN) : pesan.mediaUrl,
       nomorPengirim: pesan.from,
       diterimaPada,
       status: "baru",
@@ -73,7 +97,7 @@ type BarisKlaim = Omit<PesanDiklaim, "draftId"> & {
 } & (
   | { draftId: string; drafDibuatPada: Date; pertanyaan: string[] }
   | { draftId: null; drafDibuatPada: null; pertanyaan: null }
-);
+) & { jumlahMenunggu: number };
 
 export const MAKS_PERCOBAAN_PESAN = 3;
 
@@ -116,10 +140,11 @@ export async function klaimPesanMasuk(): Promise<KelompokPesan[]> {
     ), pengirim AS (
       SELECT DISTINCT klaim.account_id, klaim.nomor_balas FROM klaim
     ), konteks AS (
-      SELECT pengirim.account_id, pengirim.nomor_balas, draf.id AS draft_id, draf.created_at, draf.pertanyaan
+      SELECT pengirim.account_id, pengirim.nomor_balas, draf.id AS draft_id, draf.created_at, draf.pertanyaan,
+             COALESCE(draf.jumlah, 0) AS jumlah
       FROM pengirim
       LEFT JOIN LATERAL (
-        SELECT id, created_at, pertanyaan FROM public.drafts
+        SELECT id, created_at, pertanyaan, COUNT(*) OVER () AS jumlah FROM public.drafts
         WHERE account_id = pengirim.account_id AND status = 'menunggu'
           AND nomor_wa = pengirim.nomor_balas
         ORDER BY created_at DESC, id DESC LIMIT 1
@@ -129,7 +154,7 @@ export async function klaimPesanMasuk(): Promise<KelompokPesan[]> {
            pesan.media_url AS "mediaUrl", pesan.draft_id AS "drafTertautId",
            pesan.diterima_pada AS "diterimaPada", pesan.percobaan,
            akun.account_id AS "accountId", akun.nomor_balas AS "nomorWa", akun.draft_id AS "draftId",
-           akun.created_at AS "drafDibuatPada", akun.pertanyaan
+           akun.created_at AS "drafDibuatPada", akun.pertanyaan, akun.jumlah::int AS "jumlahMenunggu"
     FROM klaim AS pesan
     JOIN konteks AS akun ON akun.account_id = pesan.account_id AND akun.nomor_balas = pesan.nomor_balas
     WHERE pesan.status = 'diproses'
@@ -137,14 +162,14 @@ export async function klaimPesanMasuk(): Promise<KelompokPesan[]> {
   `, { type: QueryTypes.SELECT, bind: { maks: MAKS_PERCOBAAN_PESAN } });
 
   const kelompok = new Map<string, KelompokPesan>();
-  for (const { accountId, nomorWa, draftId, drafTertautId, drafDibuatPada, pertanyaan, ...pesan } of baris) {
+  for (const { accountId, nomorWa, draftId, drafTertautId, drafDibuatPada, pertanyaan, jumlahMenunggu, ...pesan } of baris) {
     const kunci = `${accountId}:${nomorWa}`;
     let akun = kelompok.get(kunci);
     if (!akun) {
       akun = {
         accountId,
         nomorWa,
-        drafAktif: draftId ? { id: draftId, dibuatPada: drafDibuatPada, pertanyaan } : null,
+        drafAktif: draftId ? { id: draftId, dibuatPada: drafDibuatPada, pertanyaan, jumlahMenunggu } : null,
         pesan: [],
       };
       kelompok.set(kunci, akun);

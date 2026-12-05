@@ -1,11 +1,15 @@
 import type { TipePesanMasuk } from "@/lib/kontrak";
+import { pesanDiteruskan } from "@/lib/layanan/penanda-pesan";
 import { kenaliKataAksi } from "./kata-aksi";
 
-export type DrafAktif = { id: string; dibuatPada: Date; pertanyaan: string[] };
+/** `jumlahMenunggu`: semua kartu berstatus menunggu untuk nomor pengirim, bukan hanya yang terbaru. */
+export type DrafAktif = { id: string; dibuatPada: Date; pertanyaan: string[]; jumlahMenunggu?: number };
 type AksiDraf = "setujui" | "ubah" | "tolak";
 
 type DataRute = {
   aksi_draf: { aksi: AksiDraf; draftId: string };
+  /** Teks/suara "ya"/"tolak" saat lebih dari satu kartu menunggu: tidak ada yang diputus. */
+  aksi_ambigu: { jumlah: number };
   hari_ini: unknown;
   tautan_masuk: unknown;
   jawaban_draf: { draftId: string };
@@ -26,7 +30,7 @@ export function drafMasihBaru(dibuatPada: Date, sekarang: Date) {
 }
 
 export function pilahPesan(
-  pesan: { tipe: TipePesanMasuk; isi: string | null; draftId?: string | null },
+  pesan: { tipe: TipePesanMasuk; isi: string | null; draftId?: string | null; mediaUrl?: string | null },
   drafAktif: DrafAktif | null,
   sekarang: Date,
 ): RutePesan {
@@ -40,9 +44,15 @@ export function pilahPesan(
     const teks = pesan.isi?.trim().toLowerCase();
     if (teks === "hari ini") return { jenis: "hari_ini" };
     if (teks === "web" || teks === "rekap") return { jenis: "tautan_masuk" };
-    const draftId = pesan.draftId ?? drafAktif?.id;
+    // Percobaan ulang memakai draf yang sudah tertaut; pesan baru hanya untuk kartu yang masih baru.
+    const draftId = pesan.draftId ?? (drafAktif && drafMasihBaru(drafAktif.dibuatPada, sekarang) ? drafAktif.id : null);
     // Transkrip suara baru ada setelah AI; suara satu kata dikenali di buat-draf.ts.
-    const aksi = kenaliKataAksi(teks);
+    // Pesan terusan ("Ya" dari pelanggan) bukan keputusan pemilik.
+    const aksi = pesanDiteruskan({ tipe: pesan.tipe, mediaUrl: pesan.mediaUrl ?? null }) ? null : kenaliKataAksi(teks);
+    // Dengan lebih dari satu kartu menunggu, kata aksi tidak menunjuk kartu mana. Percobaan ulang
+    // yang sudah tertaut ke draf tetap memutus kartu itu.
+    const jumlah = drafAktif?.jumlahMenunggu ?? 1;
+    if (draftId && aksi && jumlah > 1 && !pesan.draftId) return { jenis: "aksi_ambigu", jumlah };
     if (draftId && aksi) return { jenis: "aksi_draf", aksi, draftId };
   }
 

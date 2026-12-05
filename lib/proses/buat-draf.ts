@@ -10,6 +10,7 @@ import {
   teksPesanDraf,
 } from "@/lib/layanan/konteks-draf";
 import { kapasitasUntuk } from "@/lib/layanan/kapasitas";
+import { pesanDiteruskan, rujukanMedia, suaraDitunda } from "@/lib/layanan/penanda-pesan";
 import { teksTanyaPelanggan } from "@/lib/layanan/teks-tanya";
 import type { KelompokPesan, PesanDiklaim } from "@/lib/layanan/pesan-masuk";
 import { gabungJawaban, periksa, type MenuAktif, type PesananAktif } from "@/lib/periksa";
@@ -22,7 +23,7 @@ import { buatKlienWa, TEKS_BUKAN_PESANAN, TEKS_JUDUL_TANYA, teksKartu } from "@/
 import { TEKS_KARTU_TANPA_PERUBAHAN, TEKS_TANPA_PERUBAHAN, teksSasaranDraf } from "@/lib/wa/teks";
 import { kenaliKataAksi, type KataAksi } from "./kata-aksi";
 import { jawabTanya } from "./jawab-tanya";
-import { teksKartuLama } from "./balasan-draf";
+import { ambilDrafLama, teksKartuLama } from "./balasan-draf";
 import { siapkanDrafDataUsaha } from "./buat-draf-data-usaha";
 import { siapkanDrafSelesai } from "./buat-draf-selesai";
 
@@ -108,7 +109,7 @@ async function unduhLampiran(media: PesanDiklaim[]): Promise<BerkasAI[]> {
   const klien = buatKlienWa();
   const berkas: BerkasAI[] = [];
   for (const pesan of media) {
-    const hasil = await klien.unduhMedia({ wamid: pesan.waMessageId ?? "", mediaUrl: pesan.mediaUrl });
+    const hasil = await klien.unduhMedia({ wamid: pesan.waMessageId ?? "", mediaUrl: rujukanMedia(pesan) });
     if (!hasil.ok) throw new Error("Lampiran tidak dapat diunduh.");
     const jenis = pesan.tipe === "suara" ? "audio/" : "image/";
     const mimeType = hasil.mimeType?.toLowerCase().startsWith(jenis)
@@ -130,8 +131,11 @@ async function simpanPesanDraf(
   if (mediaId && transkrip) await kueri.pesanMasuk.update({ transkrip }, { where: { id: mediaId }, transaction });
 }
 
-/** Pesan suara satu kata ("setujui", "tolak") atas kartu aktif. Pemanggil memutus draf seperti teks. */
-export type AksiSuara = { status: "aksi"; aksi: KataAksi; draftId: string };
+/**
+ * Pesan suara satu kata ("setujui", "tolak") atas kartu aktif. Pemanggil memutus draf seperti teks,
+ * kecuali `ditunda`: suara datang setelah pesan baru, jadi pemilik diminta memeriksa kartu terbaru.
+ */
+export type AksiSuara = { status: "aksi"; aksi: KataAksi; draftId: string; ditunda: boolean };
 
 export async function buatDrafDariWhatsApp(
   kelompok: KelompokPesan, sekarang = new Date(), draftAktifId?: string,
@@ -144,6 +148,13 @@ export async function buatDrafDariWhatsApp(
 }
 
 const suaraTunggal = (pesan: PesanDiklaim[]) => pesan.length === 1 && pesan[0].tipe === "suara";
+
+/** Kata aksi dari transkrip suara tunggal yang bukan terusan. */
+function aksiDariSuara(pesan: PesanDiklaim[], transkrip: string | null | undefined, draftId: string) {
+  if (!suaraTunggal(pesan) || pesanDiteruskan(pesan[0])) return null;
+  const aksi = kenaliKataAksi(transkrip);
+  return aksi ? { status: "aksi", aksi, draftId, ditunda: suaraDitunda(pesan[0]) } as const : null;
+}
 
 /** Berkas web (suara/foto) diteruskan langsung ke AI; tidak diunduh atau disimpan. */
 export function buatDrafDariWeb(kueri: Kueri, pesan: PesanDiklaim, berkas?: BerkasAI) {
@@ -158,15 +169,19 @@ async function buatDraf(
   const kelompok = whatsapp?.kelompok;
   const draftAktifId = whatsapp?.draftAktifId;
   const tertaut = pertama.draftId;
+  // Percobaan ulang suara satu kata memakai transkrip tersimpan: AI tidak dipanggil dan tidak dicatat lagi.
+  const transkripTersimpan = kelompok && suaraTunggal(pesan) && (tertaut || draftAktifId)
+    ? (await kueri.pesanMasuk.findOne({ where: { id: pertama.id }, attributes: ["transkrip"] }))?.getDataValue("transkrip")
+    : null;
+  const aksiTersimpan = aksiDariSuara(pesan, transkripTersimpan, tertaut ?? draftAktifId ?? "");
+  if (kelompok && aksiTersimpan) return aksiTersimpan;
   if (kelompok && tertaut) {
-    // Percobaan ulang suara "setujui" yang sudah memutus draf: balasan putusan diulang dengan kunci yang sama.
-    if (suaraTunggal(pesan)) {
-      const simpanan = await kueri.pesanMasuk.findOne({ where: { id: pertama.id }, attributes: ["transkrip"] });
-      const aksi = kenaliKataAksi(simpanan?.getDataValue("transkrip"));
-      if (aksi) return { status: "aksi", aksi, draftId: tertaut } as const;
-    }
     const baris = await kueri.draf.findOne({ where: { id: tertaut, status: "menunggu" } });
-    if (!baris) return;
+    if (!baris) {
+      // Draf sudah diputus (mis. di web) sebelum percobaan ulang: jelaskan, jangan diam.
+      await balasTeks(kelompok, await teksKartuLama(kelompok.accountId, await ambilDrafLama(kelompok.accountId, tertaut)), "kartu-lama");
+      return;
+    }
     const draf = baris.get({ plain: true });
     if (draf.kartuWaId) return;
     if (jenisDrafUsaha(draf.jenis)) {
@@ -209,11 +224,14 @@ async function buatDraf(
     throw new Error("Pesan belum berhasil dibaca.");
   }
   // Suara yang seluruhnya satu kata aksi atas kartu aktif diperlakukan seperti teks "setujui"/"tolak".
-  const aksiSuara = kelompok && aktif && hasil && suaraTunggal(pesan) ? kenaliKataAksi(hasil.data.transkrip) : null;
+  // Transkrip disimpan sebelum putusan, jadi panggilan AI tercatat sekali per pesan.
+  const aksiSuara = kelompok && aktif && hasil ? aksiDariSuara(pesan, hasil.data.transkrip, aktif.id) : null;
   if (aktif && hasil && aksiSuara) {
-    await kueri.panggilanAi.create(catatanAi(hasil, aktif.id));
-    await kueri.pesanMasuk.update({ transkrip: hasil.data.transkrip }, { where: { id: pertama.id } });
-    return { status: "aksi", aksi: aksiSuara, draftId: aktif.id } as const;
+    await getDb().sequelize.transaction(async (transaction) => {
+      await kueri.panggilanAi.create(catatanAi(hasil, aktif.id), { transaction });
+      await kueri.pesanMasuk.update({ transkrip: hasil.data.transkrip }, { where: { id: pertama.id }, transaction });
+    });
+    return aksiSuara;
   }
   if (hasil?.data.intent === "tanya_pesanan") {
     // Tanpa draf. AI hanya mengisi formulir; pencarian dan kalimat jawaban dari program.
@@ -272,8 +290,11 @@ async function buatDraf(
       const { pemeriksaan, pertanyaan, orderId } = hasilPeriksa;
       const data = { ...hasilPeriksa.data, ...(lama.data.menuDiperbarui && { menuDiperbarui: lama.data.menuDiperbarui }) };
       // Kartu yang sudah terkirim dan isinya sama tidak dikirim ulang; pemilik diberi penjelasan.
+      // Peringatan "dari foto/suara" diabaikan: suara "oke" tidak mengubah isi kartu.
+      const tanpaMedia = (daftar: typeof pemeriksaan) => daftar.filter(({ kolom }) => kolom !== "media");
       if (lama.kartuWaId && orderId === lama.orderId
-        && isiKartu({ ...lama, data, pemeriksaan, orderId }, katalog, sasaranLama) === isiKartu(lama, katalog, sasaranLama)) {
+        && isiKartu({ ...lama, data, pemeriksaan: tanpaMedia(pemeriksaan), orderId }, katalog, sasaranLama)
+          === isiKartu({ ...lama, pemeriksaan: tanpaMedia(lama.pemeriksaan ?? []) }, katalog, sasaranLama)) {
         return { jenis: "tetap" } as const;
       }
       const updatedAt = new Date(Math.max(Date.now(), (lama.updatedAt?.getTime() ?? 0) + 1));

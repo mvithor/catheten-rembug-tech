@@ -271,7 +271,7 @@ describe("teks bot", () => {
       "",
       "Total Selasa, 8 Des: 1 pesanan, 25 box",
       "Lihat pesanan: <tautan>",
-      "Pesan berikut bisa diteruskan ke pelanggan.",
+      "Pesan di atas bisa diteruskan ke pelanggan.",
     ].join("\n"));
     expect(hasil.pelanggan).toBe("Baik Mbak Ayu, pesanan Snack Box 25 box untuk Selasa 8 Des sudah kami catat.");
   });
@@ -324,6 +324,15 @@ describe("teks bot", () => {
       ].join("\n"),
     );
     expect(teksHariIni("2026-12-06", [])).toBe("Hari ini belum ada kiriman.");
+    // Satuan campur ditulis per satuan, bukan semuanya box.
+    const campur = (namaMenu: string, jumlah: number, satuan: string, jam: string): PesananHariIni =>
+      ({ ...baris("Bu Rina", jam, namaMenu, jumlah, "lunas", 0), item: [{ namaMenu, jumlah, hargaSatuan: 0, satuan }] });
+    expect(teksHariIni("2026-12-06", [campur("Paket A", 20, "box", "10:00"), campur("Tumpeng Mini", 10, "porsi", "11:00")])).toBe([
+      "Minggu, 6 Des: 2 pesanan, 20 box, 10 porsi",
+      "10.00 Bu Rina, Paket A 20, lunas",
+      "11.00 Bu Rina, Tumpeng Mini 10 porsi, lunas",
+    ].join("\n"));
+    expect(teksHariIni("2026-12-06", [campur("Tumpeng Mini", 10, "porsi", "11:00")]).split("\n")[0]).toBe("Minggu, 6 Des: 1 pesanan, 10 porsi");
     expect(teksHariIni("2026-12-06", [{ ...baris("Bu Rina", "10:00", "Paket A", 20, "dp", 200000), status: "batal" }]))
       .toBe("Hari ini belum ada kiriman.");
   });

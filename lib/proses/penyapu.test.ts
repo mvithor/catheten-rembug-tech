@@ -2,8 +2,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { KelompokPesan, PesanDiklaim } from "@/lib/layanan/pesan-masuk";
 import { sapuPesanMasuk } from "./penyapu";
 
-const { ambilKlaim, simpanHasil, denganKunci, tandai } = vi.hoisted(() => ({
+const { ambilKlaim, simpanHasil, denganKunci, tandai, tandaiSuara, tandaiAmbigu } = vi.hoisted(() => ({
   tandai: vi.fn(),
+  tandaiSuara: vi.fn(),
+  tandaiAmbigu: vi.fn(),
   ambilKlaim: vi.fn(),
   simpanHasil: vi.fn(),
   denganKunci: vi.fn(),
@@ -16,6 +18,9 @@ vi.mock("@/lib/layanan/pesan-masuk", () => ({
   denganKunciPenyapu: denganKunci,
   tandaiPutusanDitunda: tandai,
   putusanSudahDitunda: ({ mediaUrl }: { mediaUrl: string | null }) => mediaUrl === "putusan-ditunda",
+  tandaiSuaraDitunda: tandaiSuara,
+  tandaiAksiAmbigu: tandaiAmbigu,
+  aksiSudahAmbigu: ({ mediaUrl }: { mediaUrl: string | null }) => Number(mediaUrl?.match(/^putusan-ambigu:(\d+)$/)?.[1]) || null,
 }));
 
 const sekarang = new Date("2026-12-05T04:00:00Z");
@@ -165,5 +170,86 @@ describe("sapuPesanMasuk", () => {
       { jenis: "draf_baru" },
     );
     expect(aksi).not.toHaveBeenCalled();
+  });
+
+  it("dua kartu menunggu: ya dijawab ambigu tanpa memutus, ditandai bersama jumlahnya, dan stabil pada percobaan ulang", async () => {
+    denganKunci.mockImplementation((jalan) => jalan());
+    const drafAktif = { id: "draf-baru", dibuatPada: sekarang, pertanyaan: [], jumlahMenunggu: 2 };
+    ambilKlaim
+      .mockResolvedValueOnce([{ ...kelompok("akun-a", pesan("1", "ya")), drafAktif }])
+      .mockResolvedValueOnce([{ ...kelompok("akun-a", { ...pesan("1", "ya"), mediaUrl: "putusan-ambigu:2", percobaan: 2 }),
+        drafAktif: { ...drafAktif, jumlahMenunggu: 1 } }]);
+    const aksi = vi.fn();
+    const ambigu = vi.fn().mockRejectedValueOnce(new Error("kirim gagal")).mockResolvedValue(undefined);
+    vi.useFakeTimers({ now: sekarang });
+    try {
+      await sapuPesanMasuk({ aksi_draf: aksi, aksi_ambigu: ambigu });
+      await sapuPesanMasuk({ aksi_draf: aksi, aksi_ambigu: ambigu });
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(aksi).not.toHaveBeenCalled();
+    expect(ambigu.mock.calls.map(([, rute]) => rute)).toEqual([{ jenis: "aksi_ambigu", jumlah: 2 }, { jenis: "aksi_ambigu", jumlah: 2 }]);
+    expect(tandaiAmbigu).toHaveBeenCalledExactlyOnceWith("akun-a", ["1"], 2);
+  });
+
+  it("satu kartu menunggu atau pesan tertaut draf (percobaan ulang putusan): ya tetap memutus", async () => {
+    denganKunci.mockImplementation((jalan) => jalan());
+    const drafAktif = { id: "draf-a", dibuatPada: sekarang, pertanyaan: [], jumlahMenunggu: 1 };
+    ambilKlaim.mockResolvedValue([
+      { ...kelompok("akun-a", pesan("1", "ya")), drafAktif },
+      { ...kelompok("akun-b", { ...pesan("2", "ya"), draftId: "draf-b" }), drafAktif: { ...drafAktif, jumlahMenunggu: 3 } },
+    ]);
+    const aksi = vi.fn();
+    const ambigu = vi.fn();
+    vi.useFakeTimers({ now: sekarang });
+    try {
+      await sapuPesanMasuk({ aksi_draf: aksi, aksi_ambigu: ambigu });
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(aksi.mock.calls.map(([, rute]) => rute)).toEqual([
+      { jenis: "aksi_draf", aksi: "setujui", draftId: "draf-a" },
+      { jenis: "aksi_draf", aksi: "setujui", draftId: "draf-b" },
+    ]);
+    expect(ambigu).not.toHaveBeenCalled();
+  });
+
+  it("suara sesudah pesan baru dalam satu batch ditandai ditunda sebelum diproses; suara di depan tidak", async () => {
+    denganKunci.mockImplementation((jalan) => jalan());
+    const drafAktif = { id: "draf-lama", dibuatPada: sekarang, pertanyaan: [], jumlahMenunggu: 1 };
+    const suara = (id: string) => ({ ...pesan(id, ""), tipe: "suara" as const, isi: null, mediaUrl: "meta-media:m1" });
+    ambilKlaim.mockResolvedValue([
+      { ...kelompok("akun-a", pesan("1", "Pak Darto pesan 30"), suara("2")), drafAktif },
+      { ...kelompok("akun-b", suara("3"), pesan("4", "Bu Ani pesan 10")), drafAktif },
+    ]);
+    const jawaban = vi.fn();
+    vi.useFakeTimers({ now: sekarang });
+    try {
+      await sapuPesanMasuk({ jawaban_draf: jawaban });
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(tandaiSuara).toHaveBeenCalledExactlyOnceWith("akun-a", ["2"]);
+    const mediaUrl = (akun: string, id: string) => jawaban.mock.calls
+      .map(([k]) => k).filter((k) => k.accountId === akun).flatMap((k) => k.pesan).find((p: PesanDiklaim) => p.id === id)?.mediaUrl;
+    expect(mediaUrl("akun-a", "2")).toBe("~ditunda~meta-media:m1");
+    expect(mediaUrl("akun-b", "3")).toBe("meta-media:m1");
+  });
+
+  it("pesan terusan \"Ya\" dari pelanggan bukan putusan: diproses seperti pesan biasa", async () => {
+    denganKunci.mockImplementation((jalan) => jalan());
+    const drafAktif = { id: "draf-a", dibuatPada: sekarang, pertanyaan: [], jumlahMenunggu: 1 };
+    ambilKlaim.mockResolvedValue([{ ...kelompok("akun-a", { ...pesan("1", "Ya"), mediaUrl: "~diteruskan~" }), drafAktif }]);
+    const aksi = vi.fn();
+    const jawaban = vi.fn();
+    vi.useFakeTimers({ now: sekarang });
+    try {
+      await sapuPesanMasuk({ aksi_draf: aksi, jawaban_draf: jawaban });
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(aksi).not.toHaveBeenCalled();
+    expect(jawaban).toHaveBeenCalledOnce();
   });
 });
