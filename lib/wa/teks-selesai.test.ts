@@ -9,7 +9,7 @@ describe("teks bot tandai selesai", () => {
   it("kartu lunas memakai Ambil sendiri dan tidak menulis sisa; teksKartu bercabang ke kartu selesai", () => {
     const teks = teksKartuSelesai(sasaran, "bu rina");
     expect(teks).toContain("Ambil sendiri: Minggu, 6 Des, jam 11.00");
-    expect(teks).toContain("Bayar: lunas");
+    expect(teks).toContain("Bayar: Lunas");
     expect(teks).not.toContain("Sisa tagihan");
     expect(teks).not.toContain("—");
     expect(teksKartu({ jenis: "selesai", data: { pelanggan: { nama: "bu rina" } } as never, pemeriksaan: [], sasaran })).toBe(teks);

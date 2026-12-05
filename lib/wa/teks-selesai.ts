@@ -24,7 +24,7 @@ export function teksKartuSelesai(sasaran: PesananAktif | null | undefined, nama:
     `Atas nama: ${sasaran.namaTampil}`,
     sasaran.item.map((i) => `${i.namaMenu} x ${i.jumlah}`).join(", "),
     `${label}: ${waktu}`,
-    sisa ? `Sisa tagihan: ${formatUang(sisa)}` : sisa === 0 ? "Bayar: lunas" : null,
+    sisa ? `Sisa tagihan: ${formatUang(sisa)}` : sisa === 0 ? "Bayar: Lunas" : null,
     "Setelah selesai, pesanan tidak bisa diubah. Pembayaran tetap bisa dicatat.",
     PENUTUP,
   ].filter(Boolean).join("\n").slice(0, 1024);
