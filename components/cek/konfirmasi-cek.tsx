@@ -13,9 +13,10 @@ const kelasDialog = "max-h-[calc(100dvh-2rem)] w-[calc(100%-2.5rem)] max-w-[350p
 const kelasKaki = "flex flex-col-reverse gap-2 md:flex-row md:justify-end";
 const kelasTombol = "h-touch w-full md:h-9 md:w-auto";
 
-export function KonfirmasiSetujui({ nama, pesan, onSetujui, open, onOpenChange }: {
+export function KonfirmasiSetujui({ nama, pesan, deskripsi, onSetujui, open, onOpenChange }: {
   nama: string;
   pesan: string[];
+  deskripsi: string;
   onSetujui: () => void;
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -34,7 +35,7 @@ export function KonfirmasiSetujui({ nama, pesan, onSetujui, open, onOpenChange }
               {pesan.length > 0 ? "Setujui dengan " + pesan.length + " kolom belum dicek?" : "Setujui pesanan " + nama + "?"}
             </AlertDialogTitle>
             <AlertDialogDescription className="mt-1 text-tinta-700">
-              {pesan.length > 0 ? "Pesanan akan masuk jadwal. Kolom ini bisa diubah nanti." : "Pesanan akan masuk jadwal dan daftar masak."}
+              {deskripsi}
             </AlertDialogDescription>
             {pesan.length > 0 && <ul className="mt-3 grid gap-2">{pesan.map((teks) => (
               <li className="flex items-start gap-2" key={teks}><TriangleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-perlu-cek" />{teks}</li>
@@ -88,7 +89,7 @@ export function KonfirmasiTolak({ nama, onTolak, sibuk }: {
         {alasan === "Alasan lain" && (
           <div className="grid gap-2">
             <Label htmlFor={id + "lain"}>Tulis alasan</Label>
-            <Input id={id + "lain"} className="h-touch text-base" value={lain} onChange={(event) => setLain(event.target.value)} />
+            <Input id={id + "lain"} className="h-touch text-base" maxLength={255} value={lain} onChange={(event) => setLain(event.target.value)} />
           </div>
         )}
         <div className={kelasKaki}>

@@ -1,9 +1,10 @@
 "use client";
 
-import { ChevronRight, LogOut, SlidersHorizontal, X } from "lucide-react";
+import { ChevronRight, SlidersHorizontal, X } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { cn } from "cn";
+import { TombolKeluar } from "./tombol-keluar";
 import { Button } from "@/components/ui/button";
 import {
   Drawer,
@@ -78,12 +79,7 @@ function MoreMenu({ pathname, open, setOpen }: {
               </li>
             ))}
             <li>
-              {/* TODO(FE-5): sambungkan dengan aksi keluar dari sesi. */}
-              <button type="button" disabled className="flex min-h-15 w-full items-center gap-3 px-1 text-muted-foreground">
-                <LogOut className="size-5 shrink-0" aria-hidden="true" strokeWidth={1.75} />
-                <span>Keluar</span>
-                <span className="ml-auto text-caption">Segera</span>
-              </button>
+              <TombolKeluar className="min-h-15 w-full px-1 text-tinta-700 [&_svg]:text-primary" />
             </li>
           </ul>
         </nav>

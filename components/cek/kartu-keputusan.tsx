@@ -1,14 +1,15 @@
 "use client";
 
 import { Check, Plus, TriangleAlert, X } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { cn } from "cn";
 import { DatePicker } from "@/components/dashboard/date-picker";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { tanggalDemo, kekuranganDraf, ubahDraf, setujuiDraf, tolakDraf, urungkanPersetujuan } from "@/lib/ui/data/harian";
+import { tanggalDemo, kekuranganDraf, ubahDraf } from "@/lib/ui/data/harian";
+import { usePutusanDraf, type PutusanDraf } from "@/hooks/use-putusan-draf";
 import { CaraKirimSchema, type Draf, type Menu, type UbahDraf } from "@/lib/kontrak";
 import { formatTanggal, formatUang } from "@/lib/ui/format";
 import { toast } from "sonner";
@@ -23,7 +24,7 @@ function raguPada(draf: Draf, kolom: string) {
     ?? draf.data.ragu.find((item) => item.kolom === kolom)?.alasan;
 }
 
-function pesanRagu(draf: Draf) {
+export function pesanRagu(draf: Draf) {
   const cek = new Map(draf.data.ragu.map(({ kolom, alasan }) => [kolom, alasan]));
   for (const { kolom, lulus, pesan } of draf.pemeriksaan) {
     if (!lulus) cek.set(kolom, pesan);
@@ -55,12 +56,13 @@ export function KartuKeputusan({ draf, menu, posisi, selesai }: {
   draf: Draf;
   menu: Menu[];
   posisi: string;
-  selesai: () => void;
+  selesai: (status: PutusanDraf) => void;
 }) {
   const [asal, setAsal] = useState(draf);
   const [ubah, setUbah] = useState<UbahDraf>({});
   const [itemDiubah, setItemDiubah] = useState(false);
-  const [memuat, setMemuat] = useState(false);
+  const [menyimpan, setMenyimpan] = useState(false);
+  const kunciSimpan = useRef(false);
   const [galat, setGalat] = useState("");
   const [konfirmasi, setKonfirmasi] = useState(false);
   const [items, setItems] = useState<IsianItem[]>(() => {
@@ -74,6 +76,8 @@ export function KartuKeputusan({ draf, menu, posisi, selesai }: {
 
   const { data, saran } = asal;
   const nama = ubah.namaPelanggan ?? data.pelanggan.nama ?? "";
+  const { sibuk, putuskan } = usePutusanDraf(draf.id, nama || "pelanggan", selesai);
+  const memuat = menyimpan || sibuk;
   const tanggal = ubah.tanggalKirim ?? data.kirim.tanggal;
   const jam = ubah.jamKirim ?? data.kirim.jam;
   const cara = ubah.cara ?? data.kirim.cara;
@@ -116,14 +120,17 @@ export function KartuKeputusan({ draf, menu, posisi, selesai }: {
   }
 
   async function kerjakan(aksi: () => Promise<void>) {
+    if (kunciSimpan.current || sibuk) return;
+    kunciSimpan.current = true;
     setGalat("");
-    setMemuat(true);
+    setMenyimpan(true);
     try {
       await aksi();
     } catch (sebab) {
       setGalat(sebab instanceof Error ? sebab.message : "Perubahan belum tersimpan. Coba lagi.");
     } finally {
-      setMemuat(false);
+      kunciSimpan.current = false;
+      setMenyimpan(false);
     }
   }
 
@@ -135,30 +142,6 @@ export function KartuKeputusan({ draf, menu, posisi, selesai }: {
         return;
       }
       setKonfirmasi(true);
-    });
-  }
-
-  function putuskan(alasan?: string) {
-    void kerjakan(async () => {
-      if (alasan) {
-        await tolakDraf(asal.id, { alasan });
-        toast.success("Pesanan " + (nama || "pelanggan") + " ditolak");
-      } else {
-        await setujuiDraf(asal.id);
-        toast.success("Pesanan " + (nama || "pelanggan") + " disetujui", {
-          description: tanggal ? "Masuk jadwal " + formatTanggal(tanggal) + "." : undefined,
-          duration: 5_000,
-          action: {
-            label: "Urungkan",
-            onClick: () => {
-              void urungkanPersetujuan(asal.id)
-                .then(() => toast.success("Pesanan kembali ke Perlu dicek"))
-                .catch(() => toast.error("Persetujuan sudah lewat batas waktu untuk diurungkan."));
-            },
-          },
-        });
-      }
-      selesai();
     });
   }
 
@@ -290,7 +273,8 @@ export function KartuKeputusan({ draf, menu, posisi, selesai }: {
           </Button>
         </div>
       </div>
-      <KonfirmasiSetujui nama={nama || "pelanggan"} pesan={pesan} open={konfirmasi} onOpenChange={setKonfirmasi} onSetujui={() => putuskan()} />
+      <KonfirmasiSetujui nama={nama || "pelanggan"} pesan={pesan} deskripsi="Pesanan akan masuk jadwal dan daftar masak."
+        open={konfirmasi} onOpenChange={setKonfirmasi} onSetujui={() => void putuskan()} />
     </article>
   );
 }

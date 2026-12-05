@@ -67,7 +67,7 @@ describe("alur pesanan demo", () => {
 });
 
 describe("API harian", () => {
-  it("memuat data dari tiga endpoint dan menolak keputusan sampai rute aksi tersedia", async () => {
+  it("memuat data dari tiga endpoint", async () => {
     vi.stubEnv("NEXT_PUBLIC_HARIAN_CONTOH", "");
     const hari = await import("@/mock/hari-ini.json");
     const draf = await import("@/mock/draf.json");
@@ -77,14 +77,52 @@ describe("API harian", () => {
       .mockResolvedValueOnce(Response.json(hari.default))
       .mockResolvedValueOnce(Response.json(hari.default));
     vi.stubGlobal("fetch", fetch);
-    const { ambilRingkas, ambilDraf, ambilHariIni, setujuiDraf } = await demo();
+    const { ambilRingkas, ambilDraf, ambilHariIni } = await demo();
     await expect(ambilRingkas()).resolves.toEqual({ menunggu: 2 });
     await expect(ambilDraf()).resolves.toEqual(draf.default);
     await expect(ambilHariIni()).resolves.toMatchObject({ tanggal: hari.tanggal });
     await expect(ambilHariIni(hari.tanggal)).resolves.toMatchObject({ tanggal: hari.tanggal });
-    await expect(setujuiDraf(draf.default.draf[0].id)).rejects.toMatchObject({ status: 503 });
     expect(fetch.mock.calls.map(([jalur]) => jalur)).toEqual([
       "/api/web/ringkas", "/api/web/draf", "/api/web/hari-ini", "/api/web/hari-ini?tanggal=" + hari.tanggal,
     ]);
+  });
+
+  it("mengirim putusan ke endpoint yang tepat dan menyegarkan data setelah berhasil", async () => {
+    vi.stubEnv("NEXT_PUBLIC_HARIAN_CONTOH", "");
+    const orderId = crypto.randomUUID();
+    const id = crypto.randomUUID();
+    const fetch = vi.fn()
+      .mockResolvedValueOnce(Response.json({ orderId }))
+      .mockResolvedValueOnce(Response.json({ ok: true }));
+    vi.stubGlobal("fetch", fetch);
+    const { langgananHarian, setujuiDraf, tolakDraf, ubahDraf } = await demo();
+    const kabar = vi.fn();
+    const berhenti = langgananHarian(kabar);
+
+    await expect(setujuiDraf(id)).resolves.toEqual({ orderId });
+    await expect(tolakDraf(id, { alasan: "Pesanan ganda" })).resolves.toEqual({ ok: true });
+    await expect(ubahDraf(id, { jamKirim: "16:00" })).rejects.toMatchObject({ status: 503 });
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(fetch).toHaveBeenNthCalledWith(1, `/api/web/draf/${id}/setujui`, expect.objectContaining({ method: "POST" }));
+    expect(fetch).toHaveBeenNthCalledWith(2, `/api/web/draf/${id}/tolak`, expect.objectContaining({
+      method: "POST", body: JSON.stringify({ alasan: "Pesanan ganda" }),
+    }));
+    expect(kabar).toHaveBeenCalledTimes(2);
+    berhenti();
+  });
+
+  it("meneruskan pesan konflik dan tidak mengabarkan mutasi gagal", async () => {
+    vi.stubEnv("NEXT_PUBLIC_HARIAN_CONTOH", "");
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({
+      galat: "draf_belum_lengkap", pesan: "Lengkapi tanggal kirim.",
+    }, { status: 409 })));
+    const { langgananHarian, setujuiDraf } = await demo();
+    const kabar = vi.fn();
+    const berhenti = langgananHarian(kabar);
+    await expect(setujuiDraf(crypto.randomUUID())).rejects.toMatchObject({
+      status: 409, galat: "draf_belum_lengkap", message: "Lengkapi tanggal kirim.",
+    });
+    expect(kabar).not.toHaveBeenCalled();
+    berhenti();
   });
 });

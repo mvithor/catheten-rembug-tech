@@ -11,7 +11,7 @@ import { Wordmark } from "@/components/dashboard/wordmark";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useData } from "@/hooks/use-data";
-import { usePerubahanHarian } from "@/hooks/use-harian";
+import { INTERVAL_HARIAN_MS, usePerubahanHarian } from "@/hooks/use-harian";
 import type { HariIni, PesananRingkas } from "@/lib/kontrak";
 import { ambilHariIni, ambilTeksTagihan, geserTanggal, HARIAN_MEMAKAI_CONTOH, tanggalDemo } from "@/lib/ui/data/harian";
 import { waktuWib } from "@/lib/ui/data/pesanan";
@@ -101,7 +101,7 @@ export function HariIniScreen() {
   const [tanggal, gantiTanggal] = useState<string>();
   const { data, memuat, galat, muatUlang } = useData(
     (signal) => ambilHariIni(tanggal, signal),
-    { kunci: tanggal ?? "hari-ini", segarkanMs: 10_000 },
+    { kunci: tanggal ?? "hari-ini", segarkanMs: INTERVAL_HARIAN_MS },
   );
   usePerubahanHarian(muatUlang);
   const hari = tanggal ?? data?.tanggal ?? (HARIAN_MEMAKAI_CONTOH ? tanggalDemo : undefined);

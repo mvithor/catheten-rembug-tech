@@ -1,19 +1,22 @@
 "use client";
 
-import { TriangleAlert } from "lucide-react";
+import { Check, TriangleAlert } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
 import { cn } from "cn";
 import { EmptyState, ErrorState, LoadingState, PageTitle } from "@/components/dashboard/states";
 import { StatusChip } from "@/components/dashboard/status-chip";
 import { Button } from "@/components/ui/button";
 import { useData } from "@/hooks/use-data";
-import { usePerubahanHarian } from "@/hooks/use-harian";
+import { INTERVAL_HARIAN_MS, usePerubahanHarian } from "@/hooks/use-harian";
+import { usePutusanDraf, type PutusanDraf } from "@/hooks/use-putusan-draf";
 import type { Draf } from "@/lib/kontrak";
-import { AKSI_DRAF_TERSEDIA, ambilDraf, ambilMenuCek, labelSumber } from "@/lib/ui/data/harian";
+import { HARIAN_MEMAKAI_CONTOH, ambilDraf, ambilMenuCek, labelSumber } from "@/lib/ui/data/harian";
 import { formatJam, formatTanggal, formatUang } from "@/lib/ui/format";
 import { KutipanDraf, PemeriksaanDraf } from "./bukti-cek";
-import { KartuKeputusan } from "./kartu-keputusan";
+import { KartuKeputusan, pesanRagu } from "./kartu-keputusan";
+import { KonfirmasiSetujui, KonfirmasiTolak } from "./konfirmasi-cek";
 
 const labelJenis = { pesanan_baru: "Pesanan baru", ubah: "Perubahan", batal: "Pembatalan", info_bayar: "Pembayaran" };
 const labelBayar = { belum_bayar: "Belum bayar", dp: "DP", lunas: "Lunas" };
@@ -21,6 +24,18 @@ const keputusanSelesai = {
   disetujui: "Pesanan sudah masuk jadwal dan daftar masak.",
   ditolak: "Pesanan ditolak dan tidak masuk jadwal.",
   digantikan: "Pesanan ini sudah digantikan oleh catatan yang lebih baru.",
+};
+const deskripsiSetujui = {
+  pesanan_baru: "Pesanan akan masuk jadwal dan daftar masak.",
+  ubah: "Perubahan akan dicatat pada pesanan terkait.",
+  batal: "Pesanan terkait akan dibatalkan.",
+  info_bayar: "Pembayaran akan dicatat pada pesanan terkait.",
+};
+const hasilSetujui = {
+  pesanan_baru: keputusanSelesai.disetujui,
+  ubah: "Perubahan sudah dicatat pada pesanan terkait.",
+  batal: "Pesanan terkait sudah dibatalkan.",
+  info_bayar: "Pembayaran sudah dicatat pada pesanan terkait.",
 };
 const namaPelanggan = (draf: Draf) => draf.data.pelanggan.nama ?? draf.sasaran?.namaTampil ?? "Pelanggan";
 
@@ -70,7 +85,14 @@ function Antrean({ antrean, terpilih }: { antrean: Draf[]; terpilih?: string }) 
   );
 }
 
-function RingkasanKeputusan({ draf, posisi }: { draf: Draf; posisi: string }) {
+function RingkasanKeputusan({ draf, posisi, selesai }: {
+  draf: Draf;
+  posisi: string;
+  selesai: (status: PutusanDraf) => void;
+}) {
+  const [konfirmasi, setKonfirmasi] = useState(false);
+  const nama = namaPelanggan(draf);
+  const { sibuk, putuskan } = usePutusanDraf(draf.id, nama, selesai);
   const { item, kirim, bayar } = draf.data;
   const status = bayar.status;
   const jam = kirim.jam ?? draf.saran.jamKirim;
@@ -85,7 +107,7 @@ function RingkasanKeputusan({ draf, posisi }: { draf: Draf; posisi: string }) {
     { label: "Pembayaran", isi: status ? labelBayar[status] + (status === "dp" && bayar.nominal ? " " + formatUang(bayar.nominal) : "") : "Belum disebut", kunci: "bayar.status" },
   ];
   return (
-    <article aria-labelledby="keputusan-baca" className="min-w-0">
+    <article aria-labelledby="keputusan-baca" className="min-w-0 pb-20 md:pb-0">
       <header className="mb-3 flex flex-wrap items-baseline justify-between gap-1">
         <h2 id="keputusan-baca" className="text-card-title font-bold wrap-anywhere">{labelJenis[draf.jenis]} dari {namaPelanggan(draf)}</h2>
         <p className="text-caption text-muted-foreground">{posisi}</p>
@@ -106,32 +128,51 @@ function RingkasanKeputusan({ draf, posisi }: { draf: Draf; posisi: string }) {
               );
             })}
           </dl>
-          <div className="mt-4 flex flex-wrap justify-end gap-2 border-t pt-3">
-            <Button type="button" disabled variant="secondary" className="h-touch md:h-9">Tolak · Segera</Button>
-            <Button type="button" disabled className="h-touch md:h-9">Setujui · Segera</Button>
-          </div>
+          <Button type="button" disabled variant="secondary" className="mt-4 h-touch md:h-9">Ubah · Segera</Button>
         </div>
         <PemeriksaanDraf pemeriksaan={draf.pemeriksaan} />
       </div>
+      <div className="fixed inset-x-0 bottom-(--bottom-bar-height) z-30 flex items-center gap-3 border-t bg-card px-5 py-3 md:static md:mt-5 md:justify-between md:px-0">
+        <KonfirmasiTolak nama={nama} sibuk={sibuk} onTolak={(alasan) => void putuskan(alasan)} />
+        <Button type="button" id="setujui-draf" disabled={sibuk} onClick={() => setKonfirmasi(true)} className="h-touch flex-1 md:h-9 md:flex-none">
+          <Check aria-hidden="true" /> Setujui
+        </Button>
+      </div>
+      <KonfirmasiSetujui nama={nama} pesan={pesanRagu(draf)} deskripsi={deskripsiSetujui[draf.jenis]}
+        open={konfirmasi} onOpenChange={setKonfirmasi} onSetujui={() => void putuskan()} />
     </article>
   );
 }
 
-export function CekScreen({ id }: { id?: string }) {
+export function CekScreen() {
   const router = useRouter();
+  const { id } = useParams<{ id?: string }>();
+  const [diputus, setDiputus] = useState<Set<string>>(() => new Set());
+  const [terakhir, setTerakhir] = useState<{ draf: Draf; status: PutusanDraf }>();
+  const isi = useRef<HTMLDivElement>(null);
   const { data, galat, memuat, muatUlang } = useData(async (signal) => {
     const [antrean, menu] = await Promise.all([ambilDraf(signal), ambilMenuCek(signal)]);
     return { draf: antrean.draf, menu };
-  }, { kunci: "antrean-draf", segarkanMs: 10_000 });
+  }, { kunci: "antrean-draf", segarkanMs: INTERVAL_HARIAN_MS });
   usePerubahanHarian(muatUlang);
 
-  const antrean = data?.draf.filter(({ status }) => status === "menunggu") ?? [];
-  const pilihan = id ? data?.draf.find((draf) => draf.id === id) : antrean[0];
+  const antrean = data?.draf.filter(({ id, status }) => status === "menunggu" && !diputus.has(id)) ?? [];
+  const idAktif = id && !diputus.has(id) ? id : undefined;
+  const pilihan = idAktif ? data?.draf.find((draf) => draf.id === idAktif) : antrean[0];
   const indeks = pilihan ? antrean.findIndex(({ id }) => id === pilihan.id) : -1;
 
-  function selesai() {
-    muatUlang();
-    if (id) router.replace("/cek");
+  useEffect(() => {
+    if (terakhir) isi.current?.focus();
+  }, [terakhir]);
+
+  function selesai(status: PutusanDraf) {
+    if (!pilihan) return;
+    setDiputus((sebelum) => new Set(sebelum).add(pilihan.id));
+    setTerakhir({ draf: pilihan, status });
+    if (id) {
+      const berikutnya = antrean[indeks + 1] ?? antrean.find((draf) => draf.id !== pilihan.id);
+      router.replace(berikutnya ? "/cek/" + berikutnya.id : "/cek", { scroll: false });
+    }
   }
 
   return (
@@ -140,15 +181,15 @@ export function CekScreen({ id }: { id?: string }) {
       <p className="-mt-2 mb-5 hidden text-muted-foreground md:block">Pesanan masuk jadwal setelah disetujui.</p>
       {memuat && <LoadingState message="Memuat pesanan yang perlu dicek…" />}
       {galat && <ErrorState message="Pesanan belum bisa dimuat. Periksa sambungan lalu coba lagi." onRetry={muatUlang} />}
-      {!galat && data && (
-        <>
+      {data && (
+        <div ref={isi} tabIndex={-1} aria-label="Hasil pemeriksaan pesanan">
           {pilihan?.status === "menunggu" ? (
             <div className="grid items-start gap-5 md:gap-6 lg:grid-cols-[minmax(10rem,15rem)_minmax(0,1fr)]">
               <Antrean antrean={antrean} terpilih={pilihan.id} />
-              {AKSI_DRAF_TERSEDIA ? (
+              {HARIAN_MEMAKAI_CONTOH ? (
                 <KartuKeputusan key={pilihan.id} draf={pilihan} menu={data.menu} posisi={(indeks + 1) + " dari " + antrean.length} selesai={selesai} />
               ) : (
-                <RingkasanKeputusan draf={pilihan} posisi={(indeks + 1) + " dari " + antrean.length} />
+                <RingkasanKeputusan key={pilihan.id} draf={pilihan} posisi={(indeks + 1) + " dari " + antrean.length} selesai={selesai} />
               )}
             </div>
           ) : pilihan ? (
@@ -162,14 +203,20 @@ export function CekScreen({ id }: { id?: string }) {
                 </div>
               }
             />
+          ) : terakhir && !idAktif ? (
+            <EmptyState
+              title={"Pesanan " + namaPelanggan(terakhir.draf) + " " + terakhir.status}
+              description={terakhir.status === "disetujui" ? hasilSetujui[terakhir.draf.jenis] : keputusanSelesai.ditolak}
+              action={<Button asChild className="h-touch md:h-9"><Link href="/">Lihat Hari ini</Link></Button>}
+            />
           ) : (
             <EmptyState
-              title={id ? "Pesanan tidak ditemukan di antrean" : "Semua pesanan sudah dicek"}
-              description={id ? "Pesanan mungkin sudah diputuskan. Kembali ke antrean untuk memeriksa pesanan lain." : "Pesanan baru muncul di sini setelah pesan pelanggan diteruskan ke CATHETEN."}
-              action={<Button asChild variant="secondary" className="h-touch md:h-9"><Link href={id ? "/cek" : "/"}>{id ? "Kembali ke Perlu dicek" : "Lihat Hari ini"}</Link></Button>}
+              title={idAktif ? "Pesanan tidak ditemukan di antrean" : "Semua pesanan sudah dicek"}
+              description={idAktif ? "Pesanan mungkin sudah diputuskan. Kembali ke antrean untuk memeriksa pesanan lain." : "Pesanan baru muncul di sini setelah pesan pelanggan diteruskan ke CATHETEN."}
+              action={<Button asChild variant="secondary" className="h-touch md:h-9"><Link href={idAktif ? "/cek" : "/"}>{idAktif ? "Kembali ke Perlu dicek" : "Lihat Hari ini"}</Link></Button>}
             />
           )}
-        </>
+        </div>
       )}
     </>
   );
