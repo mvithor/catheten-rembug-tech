@@ -30,7 +30,7 @@ export function langgananHarian(callback: () => void) {
   return () => { pendengar.delete(callback); };
 }
 
-function kabariPerubahan() {
+export function kabariPerubahan() {
   for (const callback of pendengar) callback();
 }
 

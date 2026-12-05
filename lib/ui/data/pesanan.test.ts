@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { DrafDitambahSchema, PenjualanSchema, TipeMediaEkspor } from "@/lib/kontrak";
+import { PenjualanSchema, TipeMediaEkspor } from "@/lib/kontrak";
 import contoh from "@/mock/pesanan.json";
 import detail from "@/mock/pesanan-detail.json";
 import { belumDibayarLainnya, bulanBerjalan, geserBulan, muatPenjualan } from "./penjualan";
@@ -54,9 +54,17 @@ describe("data pesanan", () => {
     await expect(muatDetailPesanan(detail.id)).rejects.toMatchObject({ status: 500, message: "Coba lagi." });
   });
 
-  it("menambah pesanan membuka kartu contoh dan menolak teks kosong", async () => {
-    DrafDitambahSchema.parse(await tambahPesanan("Pesan snack 10"));
+  it("membuka kartu hasil baca server dan menolak teks kosong tanpa POST kedua", async () => {
+    const draftId = crypto.randomUUID();
+    const fetch = vi.fn().mockResolvedValue(Response.json({ draftId }));
+    vi.stubGlobal("fetch", fetch);
+    const signal = new AbortController().signal;
+    await expect(tambahPesanan("Pesan snack 10", signal)).resolves.toEqual({ draftId });
+    expect(fetch).toHaveBeenCalledWith("/api/web/tambah", expect.objectContaining({
+      method: "POST", body: JSON.stringify({ teks: "Pesan snack 10" }), signal,
+    }));
     await expect(tambahPesanan("   ")).rejects.toThrow("Isi teks pesanan");
+    expect(fetch).toHaveBeenCalledTimes(1);
   });
 
   it("menghitung rentang cepat melewati batas bulan", () => {

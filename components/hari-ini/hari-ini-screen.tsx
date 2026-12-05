@@ -172,13 +172,9 @@ export function HariIniScreen() {
                       <Button asChild variant="secondary" className="h-touch md:h-9">
                         <Link href="/cek">Buka Perlu dicek</Link>
                       </Button>
-                      {HARIAN_MEMAKAI_CONTOH ? (
+                      {!HARIAN_MEMAKAI_CONTOH && (
                         <Button asChild variant="ghost" className="h-touch md:h-9">
                           <Link href="/tambah"><Plus aria-hidden="true" /> Tambah dari web</Link>
-                        </Button>
-                      ) : (
-                        <Button type="button" variant="ghost" disabled className="h-touch md:h-9">
-                          <Plus aria-hidden="true" /> Tambah dari web · Segera
                         </Button>
                       )}
                     </div>

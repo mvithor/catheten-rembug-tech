@@ -3,10 +3,12 @@ import {
   BerkasEksporSchema,
   CatatPembayaranSchema,
   DaftarPesananSchema,
+  DrafDitambahSchema,
   PesananDetailSchema,
   PesananRingkasSchema,
   QueryDaftarPesananSchema,
   QueryEksporSchema,
+  TambahSchema,
   TipeMediaEkspor,
   UbahPesananSchema,
   type CaraKirim,
@@ -18,11 +20,7 @@ import {
   type StatusBayar,
   type UbahPesanan,
 } from "@/lib/kontrak";
-import daftarDraf from "@/mock/draf.json";
 import { apiWeb, ApiWebError, berkasApiWeb } from "../api";
-
-/** POST /api/web/tambah belum ada: "Baca pesanan" membuka kartu contoh. */
-export const TAMBAH_MEMAKAI_CONTOH: boolean = true;
 
 export type SaringPesanan = {
   status?: StatusBayar;
@@ -84,12 +82,12 @@ export async function ubahPesanan(id: string, perubahan: UbahPesanan) {
   return hasil.data;
 }
 
-/** Mock tidak membaca teks: selalu mengembalikan kartu contoh dari chat. */
 export async function tambahPesanan(teks: string, signal?: AbortSignal): Promise<DrafDitambah> {
-  signal?.throwIfAborted();
-  if (!teks.trim()) throw new Error("Isi teks pesanan dulu.");
-  const contoh = daftarDraf.draf.find((d) => d.sumber === "chat") ?? daftarDraf.draf[0];
-  return { draftId: contoh.id };
+  const isi = TambahSchema.safeParse({ teks });
+  if (!isi.success) throw new Error("Isi teks pesanan dulu.");
+  const hasil = DrafDitambahSchema.safeParse(await apiWeb("tambah", { metode: "POST", isi: isi.data, signal }));
+  if (!hasil.success) throw new Error("Balasan pembacaan pesanan tidak bisa dibaca. Periksa antrean Perlu dicek.");
+  return hasil.data;
 }
 
 type PilihanEkspor = { dari?: string; sampai?: string; isi: IsiEkspor[] };
