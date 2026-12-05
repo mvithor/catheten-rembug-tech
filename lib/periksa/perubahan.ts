@@ -33,11 +33,19 @@ export function cariMenu(sebutan: string | null, menu: MenuAktif[]): MenuAktif |
   );
 }
 
+/** Identitas baris pesanan: ID menu bila ada (nama bisa diganti), selain itu nama tercatat. */
+export const kunciMenu = ({ menuItemId, namaMenu }: Pick<ItemPesanan, "menuItemId" | "namaMenu">) =>
+  menuItemId ?? samakan(namaMenu);
+
+/** Menu yang disebut dicocokkan lewat ID; nama hanya bila salah satu pihak tidak punya ID. */
+const barisCocok = (baris: ItemPesanan, nama: string, cocok?: MenuAktif) =>
+  cocok && baris.menuItemId ? baris.menuItemId === cocok.id : samakan(baris.namaMenu) === samakan(nama);
+
 /** Baris dengan menu dan harga yang sama dijumlahkan. Harga yang berbeda tetap baris terpisah. */
 export function gabungItem<T extends ItemPesanan>(item: T[]): T[] {
   const hasil = new Map<string, T>();
   for (const satu of item) {
-    const kunci = JSON.stringify([samakan(satu.namaMenu), satu.hargaSatuan]);
+    const kunci = JSON.stringify([kunciMenu(satu), satu.hargaSatuan]);
     const ada = hasil.get(kunci);
     if (ada) ada.jumlah += satu.jumlah;
     else hasil.set(kunci, { ...satu });
@@ -47,10 +55,10 @@ export function gabungItem<T extends ItemPesanan>(item: T[]): T[] {
 
 /** Menu yang masih tertulis di dua baris setelah digabung, artinya harganya berbeda. */
 export function menuDuaHarga(item: ItemPesanan[]): string | null {
-  const nama = new Set<string>();
-  for (const { namaMenu } of gabungItem(item)) {
-    if (nama.has(samakan(namaMenu))) return namaMenu;
-    nama.add(samakan(namaMenu));
+  const dilihat = new Set<string>();
+  for (const satu of gabungItem(item)) {
+    if (dilihat.has(kunciMenu(satu))) return satu.namaMenu;
+    dilihat.add(kunciMenu(satu));
   }
   return null;
 }
@@ -61,11 +69,13 @@ export function hargaBentrok(lama: ItemPesanan[], ubah: EkstraksiV1["item"], men
   const tunggal = gabungItem(lama);
   for (const u of ubah) {
     if (u.harga_satuan == null) continue;
-    const nama = (cariMenu(u.menu, menu) ?? cariMenu(u.teks, menu))?.nama ?? sebutanMenu(u)
-      ?? (tunggal.length === 1 ? tunggal[0].namaMenu : null);
-    if (!nama) continue;
-    const kunci = samakan(nama);
-    if (harga.has(kunci) && harga.get(kunci) !== u.harga_satuan) return nama;
+    const cocok = cariMenu(u.menu, menu) ?? cariMenu(u.teks, menu);
+    const nama = cocok?.nama ?? sebutanMenu(u);
+    const baris = nama ? tunggal.find((h) => barisCocok(h, nama, cocok)) : tunggal.length === 1 ? tunggal[0] : undefined;
+    // Nama lama dan nama baru menu yang sama bertemu di ID yang sama.
+    const kunci = cocok?.id ?? (baris ? kunciMenu(baris) : nama && samakan(nama));
+    if (!kunci) continue;
+    if (harga.has(kunci) && harga.get(kunci) !== u.harga_satuan) return nama ?? baris!.namaMenu;
     harga.set(kunci, u.harga_satuan);
   }
   return null;
@@ -90,7 +100,7 @@ export function terapkanPerubahan(
     const cocok = cariMenu(u.menu, menu) ?? cariMenu(u.teks, menu);
     const nama = cocok?.nama ?? sebutan;
     const posisi = nama
-      ? hasil.findIndex((h) => samakan(h.namaMenu) === samakan(nama))
+      ? hasil.findIndex((h) => barisCocok(h, nama, cocok))
       : hasil.length === 1 ? 0 : -1;
     const ada = hasil[posisi];
     const jumlah = u.jumlah ?? (u.selisih === null ? null : (ada?.jumlah ?? 0) + u.selisih);

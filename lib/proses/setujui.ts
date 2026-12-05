@@ -174,22 +174,24 @@ async function ubahPesanan(konteks: Konteks, pesanan: Attributes<Order>): Promis
       });
       const menu: MenuAktif[] = await ambilMenuDraf(kueri, transaction);
       const idMenu = new Map(lama.map(({ namaMenu, menuItemId }) => [samakan(namaMenu), menuItemId]));
+      // Baris ganda menu yang sama dihitung satu, sama dengan yang diterapkan.
+      const dasar = gabungItem(lama);
       for (const usulan of draf.data.item) {
         const sebutan = sebutanMenu(usulan);
         const dikenal = sebutan ? cariMenu(usulan.menu, menu) || cariMenu(usulan.teks, menu) || idMenu.get(samakan(sebutan))
-          : lama.length === 1;
+          : dasar.length === 1;
         if (!dikenal || (usulan.harga_satuan != null && !hargaPesanSah(usulan))) return belumLengkap(tanyaMenu(menu));
         if (usulan.jumlah === null && usulan.selisih === null) {
-          return belumLengkap(`Berapa jumlah ${cariMenu(sebutan, menu)?.nama ?? sebutan ?? lama[0].namaMenu}?`);
+          return belumLengkap(`Berapa jumlah ${cariMenu(sebutan, menu)?.nama ?? sebutan ?? dasar[0].namaMenu}?`);
         }
       }
-      const denganId = (satu: Omit<ItemSimpan, "menuItemId">) => ({
+      // Baris lama membawa ID-nya sendiri; baris baru mengambil ID dari menu sekarang.
+      const denganId = (satu: Omit<ItemSimpan, "menuItemId"> & { menuItemId?: string | null }) => ({
         ...satu,
-        menuItemId: idMenu.get(samakan(satu.namaMenu)) ?? cariMenu(satu.namaMenu, menu)?.id ?? null,
+        menuItemId: satu.menuItemId ?? cariMenu(satu.namaMenu, menu)?.id ?? idMenu.get(samakan(satu.namaMenu)) ?? null,
       });
       const bentrok = menuDuaHarga(lama) ?? hargaBentrok(lama, draf.data.item, menu);
       if (bentrok) return belumLengkap(teksHargaBentrok(bentrok));
-      const dasar = gabungItem(lama);
       item = terapkanPerubahan(dasar, draf.data.item, menu).map(denganId);
       const total = totalItem(item);
       if (!item.length) return belumLengkap(TEKS_ITEM_KOSONG);

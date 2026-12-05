@@ -13,8 +13,8 @@ export function hitungBayar(total: number, dibayar: number): Pick<PesananRingkas
 type BarisPesanan = Attributes<Order> & { item?: Attributes<OrderItem>[] };
 type ItemRingkas = PesananRingkas["item"][number];
 
-function ringkasItem({ namaMenu, jumlah, hargaSatuan }: Attributes<OrderItem>): ItemRingkas {
-  return { namaMenu, jumlah, hargaSatuan };
+function ringkasItem({ menuItemId, namaMenu, jumlah, hargaSatuan }: Attributes<OrderItem>): ItemRingkas {
+  return { namaMenu, jumlah, hargaSatuan, ...(menuItemId ? { menuItemId } : {}) };
 }
 
 /** Terurut menurut tanggal kirim lalu jam; pesanan tanpa jam di belakang. */

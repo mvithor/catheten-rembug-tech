@@ -4,7 +4,7 @@ import { formatUang } from "@/lib/format";
 import { bacaAngka, hargaPesanSah } from "./angka";
 import { periksaBatas } from "./batas";
 import { cariGanda, PERINGATAN_SASARAN_GANDA, type DrafMenunggu } from "./ganda";
-import { cariMenu, itemSama, sebutanMenu, terapkanPerubahan, totalItem, totalItemDraf, type MenuAktif } from "./perubahan";
+import { cariMenu, gabungItem, itemSama, sebutanMenu, terapkanPerubahan, totalItem, totalItemDraf, type MenuAktif } from "./perubahan";
 import { adaTandaBayarTambahan, PESAN_LEBIH_SISA, rencanaBayarDraf } from "./rencana-bayar";
 import { cariSasaran, namaDalamBukti, saranSasaran, sasaranPesananLengkap, teksSaranSasaran, type PesananAktif } from "./sasaran";
 import { hariDari, hariDisebut, tanggalJakarta } from "./tanggal";
@@ -319,7 +319,7 @@ function periksaIsian(masukan: MasukanPeriksa): HasilPeriksa {
         gagal(PERINGATAN_SASARAN_GANDA.kolom, PERINGATAN_SASARAN_GANDA.pesan);
       }
       // Item tanpa sebutan menu tidak bisa diterapkan bila pesanan lama berisi lebih dari satu item.
-      if (ubah && sasaran.item.length > 1) {
+      if (ubah && gabungItem(sasaran.item).length > 1) {
         data.item.forEach((item, i) => {
           if (item.menu || item.teks) return;
           gagal(`item.${i}.menu`, "Menu yang diubah belum jelas.");
