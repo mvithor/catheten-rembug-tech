@@ -16,7 +16,7 @@ const antrean = DaftarDrafSchema.parse(drafJson).draf;
 const jadwal = DaftarPesananSchema.parse(pesananJson).baris;
 const menu = DaftarMenuSchema.parse(menuJson).baris;
 const perubahan = [...hariAwal.perubahan];
-const keputusan = new Map<string, { orderId?: string; alasan?: string }>();
+const keputusan = new Map<string, { orderId?: string; alasan?: string; berlakuSampai?: number; kejadian?: HariIni["perubahan"][number] }>();
 const pelangganDraf = (draf: Draf) => draf.data.pelanggan.nama?.trim() || "Pelanggan";
 const pendengar = new Set<() => void>();
 
@@ -182,11 +182,29 @@ export async function setujuiDraf(id: string): Promise<DrafDisetujui> {
   }
   const orderId = crypto.randomUUID();
   jadwal.push(pesananDariDraf(draf, orderId, tanggal));
-  keputusan.set(id, { orderId });
+  const kejadian = { keterangan: "Pesanan " + pelangganDraf(draf) + " disetujui.", waktu: new Date().toISOString() };
+  keputusan.set(id, { orderId, berlakuSampai: Date.now() + 5_000, kejadian });
   draf.status = "disetujui";
-  perubahan.unshift({ keterangan: "Pesanan " + pelangganDraf(draf) + " disetujui.", waktu: new Date().toISOString() });
+  perubahan.unshift(kejadian);
   kabariPerubahan();
   return { orderId };
+}
+
+export async function urungkanPersetujuan(id: string) {
+  const hasil = keputusan.get(id);
+  if (!hasil?.orderId || !hasil.berlakuSampai || Date.now() > hasil.berlakuSampai) {
+    throw new ApiWebError("Persetujuan sudah lewat batas waktu untuk diurungkan.", 409);
+  }
+  const draf = cariDraf(id);
+  const indeks = jadwal.findIndex(({ id }) => id === hasil.orderId);
+  if (indeks >= 0) jadwal.splice(indeks, 1);
+  if (hasil.kejadian) {
+    const posisi = perubahan.indexOf(hasil.kejadian);
+    if (posisi >= 0) perubahan.splice(posisi, 1);
+  }
+  draf.status = "menunggu";
+  keputusan.delete(id);
+  kabariPerubahan();
 }
 
 export async function tolakDraf(id: string, { alasan }: TolakDraf): Promise<DrafDitolak> {
