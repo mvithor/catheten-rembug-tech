@@ -5,6 +5,9 @@ import { PESAN_LEBIH_SISA, PESAN_LUNAS_KURANG } from "./rencana-bayar";
 import type { EkstraksiV1 } from "@/lib/kontrak";
 
 export const BATAS_ISIAN = { nama: 60, kataNama: 6, alamat: 200, item: 60, transkrip: 4000 } as const;
+export const KOLOM_ANGKA_BELUM_DIPAKAI = "angka.belum_dipakai";
+export const pesanAngkaBelumDipakai = (pemeriksaan: { kolom: string; lulus: boolean; pesan: string }[]) =>
+  pemeriksaan.find(({ kolom, lulus }) => kolom === KOLOM_ANGKA_BELUM_DIPAKAI && !lulus)?.pesan;
 
 export type TemuanBatas = {
   kolom: string;
@@ -68,8 +71,7 @@ export const gagalBatas = ({ lulus, pesan }: { lulus: boolean; pesan: string }) 
   !lulus && [NAMA.pesan, ALAMAT.pesan, MENU.pesan].includes(pesan);
 
 /**
- * Pertanyaan yang harus dijawab sebelum draf boleh disetujui lewat WhatsApp: nama pelanggan
- * yang gagal diperiksa, atau alamat/menu yang gagal batas. Null bila tidak ada.
+ * Kegagalan yang harus dibereskan sebelum draf boleh disetujui. Null bila tidak ada.
  */
 export function tanyaSebelumSetujui(pemeriksaan: { kolom: string; lulus: boolean; pesan: string }[]): string | null {
   const tanya = new Set<string>();
@@ -79,6 +81,7 @@ export function tanyaSebelumSetujui(pemeriksaan: { kolom: string; lulus: boolean
     else if (kolom === "kirim.alamat" && pesan === ALAMAT.pesan) tanya.add(ALAMAT.tanya);
     else if (/^item\.\d+\.menu$/.test(kolom) && pesan === MENU.pesan) tanya.add(MENU.tanya);
     else if (kolom === "bayar.nominal" && (pesan === PESAN_LUNAS_KURANG || pesan === PESAN_LEBIH_SISA)) tanya.add(pesan);
+    else if (kolom === KOLOM_ANGKA_BELUM_DIPAKAI) tanya.add(pesan);
   }
   return tanya.size ? [...tanya].join("\n") : null;
 }
