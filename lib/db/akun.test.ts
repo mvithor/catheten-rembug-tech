@@ -116,6 +116,31 @@ describe("pembantu kueri per akun", () => {
     }
   });
 
+  it.each([
+    ["nomor utama", "628000000001"],
+    ["nomor tambahan anggota tim", "628000000002"],
+  ])("mencari akun lewat %s dengan satu kueri yang mencakup account_numbers", async (_jenis, nomor) => {
+    const sequelize = new Sequelize(opsiKoneksi("postgresql://fixture@invalid.example/contoh"));
+    try {
+      const model = siapkanModel(sequelize);
+      const sql: string[] = [];
+      vi.spyOn(sequelize, "query").mockImplementation((async (perintah: string) => {
+        sql.push(perintah);
+        return model.Account.build({ id: "akun-a", nomorWa: "628000000001" } as never, { raw: true });
+      }) as never);
+      const akun = await cariAkunDenganNomor(nomor, model);
+      expect(akun?.getDataValue("id")).toBe("akun-a");
+      expect(sql).toHaveLength(1);
+      expect(sql[0]).toContain(`"nomor_wa" = '${nomor}'`);
+      expect(sql[0]).toContain(
+        `"id" IN (SELECT "account_id" FROM "public"."account_numbers" WHERE "nomor_wa" = '${nomor}')`,
+      );
+      expect(sql[0]).toMatch(/ OR /);
+    } finally {
+      await sequelize.close();
+    }
+  });
+
   it("memetakan nama fisik setiap atribut tanpa menukarnya dengan atribut bertipe sama", async () => {
     const sequelize = new Sequelize(opsiKoneksi("postgresql://fixture@invalid.example/contoh"));
     try {

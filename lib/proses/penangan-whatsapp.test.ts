@@ -3,17 +3,17 @@ import type { KelompokPesan } from "@/lib/layanan/pesan-masuk";
 import { TEKS_BATAS_PEMAKAIAN } from "@/lib/wa/teks";
 import { penanganWhatsApp } from "./penangan-whatsapp";
 
-const { kueri, buatDraf, kirimTeks, ambilHariIni, buatTautanMasuk } = vi.hoisted(() => ({
+const { kueri, buatDraf, kirimTeks, ambilHariIni, buatTautanMasuk, putuskanDraf } = vi.hoisted(() => ({
   kueri: {
     panggilanAi: { count: vi.fn() },
     pesanMasuk: { update: vi.fn() },
   },
-  buatDraf: vi.fn(), kirimTeks: vi.fn(), ambilHariIni: vi.fn(), buatTautanMasuk: vi.fn(),
+  buatDraf: vi.fn(), kirimTeks: vi.fn(), ambilHariIni: vi.fn(), buatTautanMasuk: vi.fn(), putuskanDraf: vi.fn(),
 }));
 
 vi.mock("@/lib/db", () => ({ kueriAkun: () => kueri }));
 vi.mock("./buat-draf", () => ({ buatDrafDariWhatsApp: buatDraf }));
-vi.mock("./setujui", () => ({ putuskanDraf: vi.fn() }));
+vi.mock("./setujui", () => ({ putuskanDraf }));
 vi.mock("@/lib/layanan/hari-ini", () => ({ ambilHariIni }));
 vi.mock("@/lib/layanan/masuk", () => ({ buatTautanMasuk }));
 vi.mock("@/lib/wa", async (asli) => ({
@@ -21,9 +21,9 @@ vi.mock("@/lib/wa", async (asli) => ({
   buatKlienWa: () => ({ kirimTeks }),
 }));
 
-const kelompok = (draftId?: string): KelompokPesan => ({
+const kelompok = (draftId?: string, nomorWa = "628000000000"): KelompokPesan => ({
   accountId: "akun-a",
-  nomorWa: "628000000000",
+  nomorWa,
   drafAktif: null,
   pesan: ["p1", "p2"].map((id) => ({
     id, eventId: `e-${id}`, waMessageId: `w-${id}`, tipe: "teks", isi: "pesan",
@@ -76,5 +76,34 @@ describe("batas pemakaian AI di WhatsApp", () => {
     await penanganWhatsApp.tautan_masuk!(kelompok(), { jenis: "tautan_masuk" });
     expect(kueri.panggilanAi.count).not.toHaveBeenCalled();
     expect(kirimTeks).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("balasan ke nomor pengirim", () => {
+  const nomorTim = "628000000002";
+  const drafA = "20000000-0000-4000-8000-000000000000";
+
+  it.each([
+    ["hari_ini", () => penanganWhatsApp.hari_ini!(kelompok(undefined, nomorTim), { jenis: "hari_ini" })],
+    ["tautan_masuk", () => penanganWhatsApp.tautan_masuk!(kelompok(undefined, nomorTim), { jenis: "tautan_masuk" })],
+    ["batas", () => penanganWhatsApp.draf_baru!(kelompok(undefined, nomorTim), { jenis: "draf_baru" })],
+  ])("%s dibalas ke nomor tim yang mengirim, bukan nomor utama", async (_jenis, jalankan) => {
+    kueri.panggilanAi.count.mockResolvedValue(60);
+    ambilHariIni.mockResolvedValue({ tanggal: "2026-12-05", jadwal: [] });
+    buatTautanMasuk.mockResolvedValue("https://contoh.invalid/masuk");
+    await jalankan();
+    expect(kirimTeks).toHaveBeenCalledOnce();
+    expect(kirimTeks.mock.calls[0][0]).toBe(nomorTim);
+  });
+
+  it.each([
+    ["tolak", { status: "ditolak", balas: true }],
+    ["setujui", { status: "belum_lengkap", pesan: "Tanggal kirim belum ada." }],
+  ] as const)("tombol %s dari nomor lain di akun yang sama memutus draf akun dan membalas pengirim", async (aksi, hasil) => {
+    putuskanDraf.mockResolvedValue(hasil);
+    const tombol = { ...kelompok(undefined, nomorTim), pesan: [kelompok().pesan[0]] };
+    await penanganWhatsApp.aksi_draf!(tombol, { jenis: "aksi_draf", aksi, draftId: drafA });
+    expect(putuskanDraf).toHaveBeenCalledExactlyOnceWith({ accountId: "akun-a", draftId: drafA, aksi, pesanId: "p1" });
+    expect(kirimTeks).toHaveBeenCalledExactlyOnceWith(nomorTim, expect.any(String), `${aksi}:p1`);
   });
 });

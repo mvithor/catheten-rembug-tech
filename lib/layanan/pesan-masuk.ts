@@ -13,6 +13,7 @@ export async function simpanPesanWhatsApp(accountId: string, eventId: string, pe
       tipe: pesan.tipe,
       isi: pesan.isi,
       mediaUrl: pesan.mediaUrl,
+      nomorPengirim: pesan.from,
       diterimaPada,
       status: "baru",
     });
@@ -27,8 +28,10 @@ export type PesanDiklaim = Pick<Attributes<InboxMessage>,
   "id" | "eventId" | "waMessageId" | "tipe" | "isi" | "mediaUrl" | "diterimaPada" | "percobaan">
   & { draftId?: string | null };
 
+/** Satu kelompok = pesan satu akun dari satu nomor pengirim. */
 export type KelompokPesan = {
   accountId: string;
+  /** Nomor pengirim pesan; semua balasan bot dikirim ke sini. */
   nomorWa: string;
   drafAktif: DrafAktif | null;
   pesan: PesanDiklaim[];
@@ -64,7 +67,9 @@ export async function denganKunciPenyapu(lakukan: () => Promise<void>) {
 }
 
 // Sapuan lintas akun tetap menautkan setiap baris lewat account_id. Klaim sekaligus
-// mengambil draf aktif dan nomor per akun dalam satu kueri, tanpa muat per pesan.
+// mengambil draf aktif per akun dan nomor pengirim dalam satu kueri, tanpa muat per pesan.
+// Pesan lama tanpa nomor_pengirim dianggap dari nomor utama; draf lama tanpa nomor_wa
+// dianggap milik nomor utama.
 export async function klaimPesanMasuk(): Promise<KelompokPesan[]> {
   const baris = await getDb().sequelize.query<BarisKlaim>(`
     WITH akun_siap AS (
@@ -83,30 +88,35 @@ export async function klaimPesanMasuk(): Promise<KelompokPesan[]> {
       FROM akun_siap AS siap
       WHERE pesan.account_id = siap.account_id
         AND pesan.sumber = 'whatsapp' AND pesan.status IN ('baru', 'diproses')
-      RETURNING pesan.*
+      RETURNING pesan.*, COALESCE(pesan.nomor_pengirim, siap.nomor_wa) AS nomor_balas
+    ), pengirim AS (
+      SELECT DISTINCT klaim.account_id, klaim.nomor_balas, siap.nomor_wa AS nomor_utama
+      FROM klaim JOIN akun_siap AS siap ON siap.account_id = klaim.account_id
     ), konteks AS (
-      SELECT siap.account_id, siap.nomor_wa, draf.id AS draft_id, draf.created_at, draf.pertanyaan
-      FROM akun_siap AS siap
+      SELECT pengirim.account_id, pengirim.nomor_balas, draf.id AS draft_id, draf.created_at, draf.pertanyaan
+      FROM pengirim
       LEFT JOIN LATERAL (
         SELECT id, created_at, pertanyaan FROM public.drafts
-        WHERE account_id = siap.account_id AND status = 'menunggu'
+        WHERE account_id = pengirim.account_id AND status = 'menunggu'
+          AND (nomor_wa = pengirim.nomor_balas OR (nomor_wa IS NULL AND pengirim.nomor_balas = pengirim.nomor_utama))
         ORDER BY created_at DESC, id DESC LIMIT 1
       ) AS draf ON TRUE
     )
     SELECT pesan.id, pesan.event_id AS "eventId", pesan.wa_message_id AS "waMessageId", pesan.tipe, pesan.isi,
            pesan.media_url AS "mediaUrl", pesan.draft_id AS "drafTertautId",
            pesan.diterima_pada AS "diterimaPada", pesan.percobaan,
-           akun.account_id AS "accountId", akun.nomor_wa AS "nomorWa", akun.draft_id AS "draftId",
+           akun.account_id AS "accountId", akun.nomor_balas AS "nomorWa", akun.draft_id AS "draftId",
            akun.created_at AS "drafDibuatPada", akun.pertanyaan
     FROM klaim AS pesan
-    JOIN konteks AS akun ON akun.account_id = pesan.account_id
+    JOIN konteks AS akun ON akun.account_id = pesan.account_id AND akun.nomor_balas = pesan.nomor_balas
     WHERE pesan.status = 'diproses'
-    ORDER BY pesan.account_id, pesan.diterima_pada, pesan.created_at, pesan.id
+    ORDER BY pesan.account_id, pesan.nomor_balas, pesan.diterima_pada, pesan.created_at, pesan.id
   `, { type: QueryTypes.SELECT, bind: { maks: MAKS_PERCOBAAN_PESAN } });
 
   const kelompok = new Map<string, KelompokPesan>();
   for (const { accountId, nomorWa, draftId, drafTertautId, drafDibuatPada, pertanyaan, ...pesan } of baris) {
-    let akun = kelompok.get(accountId);
+    const kunci = `${accountId}:${nomorWa}`;
+    let akun = kelompok.get(kunci);
     if (!akun) {
       akun = {
         accountId,
@@ -114,7 +124,7 @@ export async function klaimPesanMasuk(): Promise<KelompokPesan[]> {
         drafAktif: draftId ? { id: draftId, dibuatPada: drafDibuatPada, pertanyaan } : null,
         pesan: [],
       };
-      kelompok.set(accountId, akun);
+      kelompok.set(kunci, akun);
     }
     akun.pesan.push(drafTertautId ? { ...pesan, draftId: drafTertautId } : pesan);
   }

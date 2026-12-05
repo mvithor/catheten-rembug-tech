@@ -17,6 +17,15 @@ import type {
   TujuanAi,
 } from "../../lib/kontrak";
 import { kolomTabel } from "./kolom-k1";
+import { kolomTabelNomor, kolomTambahanNomor } from "./kolom-nomor";
+
+// Kolom model = skema G1 ditambah kolom dari migrasi sesudahnya.
+const kolomModel = {
+  ...kolomTabel,
+  ...kolomTabelNomor,
+  drafts: { ...kolomTabel.drafts, ...kolomTambahanNomor.drafts },
+  inbox_messages: { ...kolomTabel.inbox_messages, ...kolomTambahanNomor.inbox_messages },
+};
 
 type KolomUmum = { id: string; createdAt: Date; updatedAt: Date };
 type ModelTabel<Kolom, Default extends keyof Kolom = never> = Model<
@@ -64,7 +73,8 @@ export type InboxMessage = ModelTabel<{
   galat: string | null;
   diterimaPada: Date;
   draftId: string | null;
-}, "percobaan">;
+  nomorPengirim: string | null;
+}, "percobaan" | "nomorPengirim">;
 
 export type Draft = ModelTabel<{
   accountId: string;
@@ -78,7 +88,14 @@ export type Draft = ModelTabel<{
   disetujuiPada: Date | null;
   ditolakPada: Date | null;
   alasanTolak: string | null;
-}, "pemeriksaan" | "pertanyaan">;
+  nomorWa: string | null;
+}, "pemeriksaan" | "pertanyaan" | "nomorWa">;
+
+export type AccountNumber = ModelTabel<{
+  accountId: string;
+  nomorWa: string;
+  label: string | null;
+}, "label">;
 
 export type Order = ModelTabel<{
   accountId: string;
@@ -143,9 +160,9 @@ export type AiCall = ModelTabel<{
 }>;
 
 export function siapkanModel(sequelize: Sequelize) {
-  function buatModel<M extends Model>(nama: string, tableName: keyof typeof kolomTabel) {
+  function buatModel<M extends Model>(nama: string, tableName: keyof typeof kolomModel) {
     // Sequelize mengisi nama kolom pada tiap definisi atribut saat model didaftarkan.
-    const atribut = Object.fromEntries(Object.entries(kolomTabel[tableName])
+    const atribut = Object.fromEntries(Object.entries(kolomModel[tableName])
       .map(([kunci, aturan]) => [kunci, { ...aturan }]));
     return sequelize.define<M>(nama, atribut as ModelAttributes<M>, {
       tableName,
@@ -165,6 +182,7 @@ export function siapkanModel(sequelize: Sequelize) {
   const Payment = buatModel<Payment>("Payment", "payments");
   const LoginToken = buatModel<LoginToken>("LoginToken", "login_tokens");
   const AiCall = buatModel<AiCall>("AiCall", "ai_calls");
+  const AccountNumber = buatModel<AccountNumber>("AccountNumber", "account_numbers");
 
   // Kunci asing, termasuk pasangan account_id, dikelola oleh migrasi.
   const akun = { foreignKey: "accountId", constraints: false };
@@ -175,6 +193,7 @@ export function siapkanModel(sequelize: Sequelize) {
   Account.hasMany(Order, { ...akun, as: "pesanan" });
   Account.hasMany(LoginToken, { ...akun, as: "token" });
   Account.hasMany(AiCall, { ...akun, as: "panggilanAi" });
+  Account.hasMany(AccountNumber, { ...akun, as: "nomor" });
 
   const pelanggan = { foreignKey: "customerId", constraints: false };
   Customer.hasMany(Order, { ...pelanggan, as: "pesanan" });
@@ -192,7 +211,7 @@ export function siapkanModel(sequelize: Sequelize) {
   OrderEvent.belongsTo(Draft, { ...draf, as: "draf" });
   Payment.belongsTo(Draft, { ...draf, as: "draf" });
 
-  return { Account, MenuItem, Customer, InboxMessage, Draft, Order, OrderItem, OrderEvent, Payment, LoginToken, AiCall };
+  return { Account, MenuItem, Customer, InboxMessage, Draft, Order, OrderItem, OrderEvent, Payment, LoginToken, AiCall, AccountNumber };
 }
 
 export type ModelDb = ReturnType<typeof siapkanModel>;
