@@ -156,9 +156,16 @@ export async function ubahDraf(accountId: string, draftId: string, isi: UbahDraf
       }
     }
 
+    const kirimManual = [
+      [cek.data.kirim.tanggal, "kirim.tanggal"],
+      [cek.data.kirim.jam ?? cek.data.kirim.bagian_hari, "kirim.jam"],
+      [cek.data.kirim.cara, "kirim.cara"],
+      [cek.data.kirim.alamat, "kirim.alamat"],
+    ] as const;
     const pemeriksaan = cek.pemeriksaan.filter(({ kolom, pesan }) => {
       if (kolom === "sasaran") return false;
       if (pesan !== "Isian ini tidak ditemukan di pesan.") return true;
+      if (kolom === "kirim" && kirimManual.every(([nilai, kunci]) => nilai === null || ubah.manual(kunci))) return false;
       return !ubah.manual(kolom) && !(kolom === "bayar" && (ubah.manual("bayar.status") || ubah.manual("bayar.nominal")));
     });
     const pertanyaan = cek.pertanyaan.filter((satu) => satu !== "Pesanan yang mana?");
