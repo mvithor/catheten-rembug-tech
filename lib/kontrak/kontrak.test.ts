@@ -131,8 +131,9 @@ describe("konsistensi data demo K7", () => {
   });
 
   it("menyamakan detail dan catatan bayar dengan pesanan yang dirujuk", () => {
-    const { kutipan, riwayat, pembayaran, teksTagihan, ...detail } = PesananDetailSchema.parse(pesananDetail);
-    expect(detail).toEqual(daftar().baris.find(({ id }) => id === detail.id));
+    const { kutipan, riwayat, pembayaran, teksTagihan, item, ...detail } = PesananDetailSchema.parse(pesananDetail);
+    const itemRingkas = item.map(({ namaMenu, jumlah, hargaSatuan }) => ({ namaMenu, jumlah, hargaSatuan }));
+    expect({ ...detail, item: itemRingkas }).toEqual(daftar().baris.find(({ id }) => id === detail.id));
     expect(pembayaran.reduce((jumlah, bayar) => jumlah + bayar.jumlah, 0)).toBe(detail.dibayar);
     expect(kutipan?.bukti.length).toBeGreaterThan(0);
     expect(riwayat[0].jenis).toBe("dibuat");

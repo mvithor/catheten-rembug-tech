@@ -68,7 +68,10 @@ function dbUji(banyak: number, ada = true) {
   const pesanan = () => nomor.map((n) => Order.build({
     id: uuid(n), accountId: akun, namaTampil: `Pelanggan ${n}`, tanggalKirim: "2026-12-06", jamKirim: "10:00:00",
     cara: "diambil", alamat: null, status: "aktif", total: 100000, sumber: "chat", kutipan: null,
-    item: [{ accountId: akun, orderId: uuid(n), namaMenu: "Tumpeng Mini", jumlah: 2, hargaSatuan: 50000 }],
+    item: [
+      { accountId: akun, orderId: uuid(n), menuItemId: uuid(100), namaMenu: "Tumpeng Mini", jumlah: 2, hargaSatuan: 50000 },
+      { accountId: akun, orderId: uuid(n), menuItemId: null, namaMenu: "Kue", jumlah: 1, hargaSatuan: 0 },
+    ],
   } as never, { raw: true, include: [{ association: Order.associations.item }] }));
 
   vi.spyOn(sequelize, "query").mockImplementation((async (perintah: string) => {
@@ -112,6 +115,7 @@ describe("kueri daftar dan detail pesanan", () => {
     for (const perintah of sql) expect(perintah).toContain(`'${akun}'`);
     expect(hasil.riwayat).toHaveLength(banyak);
     expect(hasil.pembayaran).toHaveLength(banyak);
+    expect(hasil.item.map(({ menuItemId }) => menuItemId)).toEqual([uuid(100), null]);
     expect(hasil.kutipan?.bukti).toEqual(["tumpeng 2"]);
     expect(hasil.teksTagihan).toContain("2 porsi Tumpeng Mini");
   });

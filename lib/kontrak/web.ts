@@ -167,6 +167,7 @@ const PembayaranSchema = z.strictObject({
 });
 
 export const PesananDetailSchema = PesananRingkasSchema.extend({
+  item: z.array(ItemPesananSchema.extend({ menuItemId: IdSchema.nullable().optional() })),
   kutipan: z.strictObject({
     teksAsli: z.string(),
     bukti: z.array(z.string()),
@@ -214,6 +215,7 @@ export const QueryPelangganSchema = z.strictObject({ cari: z.string().trim().opt
 export const PelangganSchema = z.strictObject({
   id: IdSchema,
   nama: z.string(),
+  namaLain: z.array(z.string()).optional(),
   alamat: z.string().nullable(),
   telepon: z.string().nullable(),
   pesanan: HitunganSchema,
@@ -266,6 +268,9 @@ export const UbahPengaturanSchema = z.strictObject({
 });
 export const PengaturanSchema = UbahPengaturanSchema.extend({
   demo: z.boolean(),
+  akunDemo: z.boolean().optional(),
+  nomorCatheten: z.string().nullable().optional(),
+  nomorPemilik: z.string().nullable().optional(),
   sambungan: z.strictObject({ whatsapp: z.boolean() }),
 });
 

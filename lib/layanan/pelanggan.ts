@@ -50,11 +50,12 @@ async function denganHitungan(
     else milik.set(pemilik, [satu]);
   }
 
-  return pelanggan.map(({ id, nama, alamat, telepon }) => {
+  return pelanggan.map(({ id, nama, namaLain, alamat, telepon }) => {
     const daftar = milik.get(id) ?? [];
     return {
       id,
       nama,
+      namaLain,
       alamat,
       telepon,
       pesanan: daftar.length,
