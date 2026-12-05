@@ -1,0 +1,297 @@
+"use client";
+
+import { Check, Plus, TriangleAlert, X } from "lucide-react";
+import { useState, type ReactNode } from "react";
+import { cn } from "cn";
+import { DatePicker } from "@/components/dashboard/date-picker";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { tanggalDemo, kekuranganDraf, ubahDraf, setujuiDraf, tolakDraf, urungkanPersetujuan } from "@/lib/ui/data/harian";
+import { CaraKirimSchema, type Draf, type Menu, type UbahDraf } from "@/lib/kontrak";
+import { formatTanggal, formatUang } from "@/lib/ui/format";
+import { toast } from "sonner";
+import { KutipanDraf, PemeriksaanDraf } from "./bukti-cek";
+import { KonfirmasiSetujui, KonfirmasiTolak } from "./konfirmasi-cek";
+import { kelasIsian, kelasRagu, PilihanBayar, PilihanJam } from "./pilihan-cek";
+
+type IsianItem = { id: number; menuItemId: string; jumlah: string };
+
+function raguPada(draf: Draf, kolom: string) {
+  return draf.pemeriksaan.find((cek) => cek.kolom === kolom && !cek.lulus)?.pesan
+    ?? draf.data.ragu.find((item) => item.kolom === kolom)?.alasan;
+}
+
+function pesanRagu(draf: Draf) {
+  const cek = new Map(draf.data.ragu.map(({ kolom, alasan }) => [kolom, alasan]));
+  for (const { kolom, lulus, pesan } of draf.pemeriksaan) {
+    if (!lulus) cek.set(kolom, pesan);
+  }
+  return [...new Set(cek.values())];
+}
+
+function Kolom({ id, label, ragu, children, className }: {
+  id: string;
+  label: string;
+  ragu?: string;
+  children: ReactNode;
+  className?: string;
+}) {
+  return (
+    <div className={cn("grid min-w-0 content-start gap-1.5", className)}>
+      <Label className="font-semibold" htmlFor={id}>{label}</Label>
+      {children}
+      {ragu && (
+        <p id={id + "-ragu"} className="flex items-start gap-1.5 text-caption font-semibold text-perlu-cek">
+          <TriangleAlert aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />{ragu}
+        </p>
+      )}
+    </div>
+  );
+}
+
+export function KartuKeputusan({ draf, menu, posisi, selesai }: {
+  draf: Draf;
+  menu: Menu[];
+  posisi: string;
+  selesai: () => void;
+}) {
+  const [asal, setAsal] = useState(draf);
+  const [ubah, setUbah] = useState<UbahDraf>({});
+  const [itemDiubah, setItemDiubah] = useState(false);
+  const [memuat, setMemuat] = useState(false);
+  const [galat, setGalat] = useState("");
+  const [konfirmasi, setKonfirmasi] = useState(false);
+  const [items, setItems] = useState<IsianItem[]>(() => {
+    const awal = draf.data.item.map((item, id) => ({
+      id,
+      menuItemId: menu.find(({ nama }) => nama === item.menu)?.id ?? "",
+      jumlah: item.jumlah ? String(item.jumlah) : "",
+    }));
+    return awal.length > 0 ? awal : [{ id: 0, menuItemId: "", jumlah: "" }];
+  });
+
+  const { data, saran } = asal;
+  const nama = ubah.namaPelanggan ?? data.pelanggan.nama ?? "";
+  const tanggal = ubah.tanggalKirim ?? data.kirim.tanggal;
+  const jam = ubah.jamKirim ?? data.kirim.jam;
+  const cara = ubah.cara ?? data.kirim.cara;
+  const alamat = ubah.alamat ?? data.kirim.alamat ?? "";
+  const statusBayar = ubah.statusBayar ?? data.bayar.status;
+  const nominal = ubah.nominal === undefined ? data.bayar.nominal : ubah.nominal;
+  const itemsValid = items.length > 0 && items.every(({ jumlah, menuItemId }) => {
+    const banyak = Number(jumlah);
+    return menu.some(({ id }) => id === menuItemId) && Number.isSafeInteger(banyak) && banyak > 0;
+  });
+  const total = items.reduce((subtotal, { menuItemId, jumlah }) => subtotal + (menu.find(({ id }) => id === menuItemId)?.harga ?? 0) * Number(jumlah), 0);
+  const dpValid = statusBayar !== "dp" || Boolean(nominal && nominal > 0 && nominal < total);
+  const jenisDidukung = asal.jenis === "pesanan_baru";
+  const kurangAsal = kekuranganDraf(asal);
+  const isiKurang = (!itemsValid && (itemDiubah || kurangAsal.includes("item"))) || !tanggal;
+  const namaValid = ubah.namaPelanggan === undefined || ubah.namaPelanggan.trim().length > 0;
+  const adaPerubahan = itemDiubah || Object.keys(ubah).length > 0;
+  const pesan = pesanRagu(asal);
+
+  function kolomDiubah(isi: UbahDraf) {
+    setUbah((sebelum) => ({ ...sebelum, ...isi }));
+    setGalat("");
+  }
+
+  function itemBerubah(itemsBaru: IsianItem[]) {
+    setItems(itemsBaru);
+    setItemDiubah(true);
+    setGalat("");
+  }
+
+  async function simpan() {
+    if (!adaPerubahan) return asal;
+    const patch: UbahDraf = { ...ubah };
+    if (itemDiubah) patch.item = items.map(({ menuItemId, jumlah }) => ({ menuItemId, jumlah: Number(jumlah) }));
+    const tersimpan = await ubahDraf(asal.id, patch);
+    setAsal(tersimpan);
+    setUbah({});
+    setItemDiubah(false);
+    return tersimpan;
+  }
+
+  async function kerjakan(aksi: () => Promise<void>) {
+    setGalat("");
+    setMemuat(true);
+    try {
+      await aksi();
+    } catch (sebab) {
+      setGalat(sebab instanceof Error ? sebab.message : "Perubahan belum tersimpan. Coba lagi.");
+    } finally {
+      setMemuat(false);
+    }
+  }
+
+  function mintaPersetujuan() {
+    void kerjakan(async () => {
+      const simpanan = await simpan();
+      if (kekuranganDraf(simpanan).length) {
+        setGalat("Lengkapi menu, jumlah, dan tanggal kirim sebelum menyetujui.");
+        return;
+      }
+      setKonfirmasi(true);
+    });
+  }
+
+  function putuskan(alasan?: string) {
+    void kerjakan(async () => {
+      if (alasan) {
+        await tolakDraf(asal.id, { alasan });
+        toast.success("Pesanan " + (nama || "pelanggan") + " ditolak");
+      } else {
+        await setujuiDraf(asal.id);
+        toast.success("Pesanan " + (nama || "pelanggan") + " disetujui", {
+          description: tanggal ? "Masuk jadwal " + formatTanggal(tanggal) + "." : undefined,
+          duration: 5_000,
+          action: {
+            label: "Urungkan",
+            onClick: () => {
+              void urungkanPersetujuan(asal.id)
+                .then(() => toast.success("Pesanan kembali ke Perlu dicek"))
+                .catch(() => toast.error("Persetujuan sudah lewat batas waktu untuk diurungkan."));
+            },
+          },
+        });
+      }
+      selesai();
+    });
+  }
+
+  const raguNama = ubah.namaPelanggan === undefined ? raguPada(asal, "pelanggan.nama") : undefined;
+  const raguTanggal = ubah.tanggalKirim === undefined ? raguPada(asal, "kirim.tanggal") : undefined;
+  const raguJam = ubah.jamKirim === undefined ? raguPada(asal, "kirim.jam") : undefined;
+  const raguCara = ubah.cara === undefined ? raguPada(asal, "kirim.cara") : undefined;
+  const raguAlamat = !alamat.trim() ? raguPada(asal, "kirim.alamat") : undefined;
+  const raguBayar = ubah.statusBayar === undefined ? raguPada(asal, "bayar.status") : undefined;
+  const jamPetunjuk = raguJam ? "jam-cek-ragu" : undefined;
+  const bayarPetunjuk = raguBayar ? "bayar-cek-ragu" : undefined;
+  const pesanTerkunci = !jenisDidukung ? "Tindakan untuk jenis pesanan ini · Segera"
+    : isiKurang ? "Isi menu, jumlah, dan tanggal kirim sebelum menyetujui."
+    : !namaValid ? "Isi nama pelanggan sebelum menyimpan."
+    : !dpValid ? "Periksa jumlah DP sebelum menyetujui." : "";
+
+  return (
+    <article aria-labelledby="judul-keputusan" className="min-w-0 pb-16 md:pb-0">
+      <div className="mb-4 hidden items-baseline justify-between gap-3 md:flex">
+        <h2 id="judul-keputusan" className="text-card-title font-bold wrap-anywhere">Pesanan baru dari {data.pelanggan.nama ?? "pelanggan"}</h2>
+        <span className="shrink-0 text-caption text-muted-foreground">{posisi}</span>
+      </div>
+      <span className="sr-only md:hidden" aria-hidden="true">{posisi}</span>
+      <div className="grid items-start gap-4 2xl:grid-cols-[minmax(0,1fr)_minmax(12rem,.4fr)] min-[1320px]:grid-cols-[minmax(0,1fr)_minmax(11.5rem,.4fr)]">
+        <div className="min-w-0 rounded-2xl bg-card p-5 md:p-0">
+          <KutipanDraf draf={asal} />
+          <fieldset disabled={memuat} className="grid min-w-0 grid-cols-2 gap-x-3 gap-y-5 md:gap-x-4">
+            <legend className="sr-only">Kolom pesanan</legend>
+            <Kolom id="nama-cek" label="Nama pelanggan" ragu={raguNama} className="order-1 col-span-2 md:col-span-1">
+              <Input id="nama-cek" className={cn(kelasIsian, raguNama && kelasRagu)} value={nama}
+                aria-describedby={raguNama ? "nama-cek-ragu" : undefined}
+                onChange={(event) => kolomDiubah({ namaPelanggan: event.target.value })} />
+            </Kolom>
+            {items.map((item, indeks) => {
+              const pilihan = menu.find(({ id }) => id === item.menuItemId);
+              const raguMenu = !itemDiubah ? raguPada(asal, "item") ?? raguPada(asal, "item." + indeks + ".menu") : undefined;
+              const raguJumlah = !itemDiubah ? raguPada(asal, "item." + indeks + ".jumlah") : undefined;
+              const namaMenu = "menu-cek-" + item.id;
+              const idJumlah = "jumlah-cek-" + item.id;
+              return (
+                <div className="contents" key={item.id}>
+                  <Kolom id={namaMenu} label={indeks ? "Menu " + (indeks + 1) : "Menu"} ragu={raguMenu} className="order-2">
+                    <Select value={item.menuItemId} onValueChange={(menuItemId) => itemBerubah(items.map((baris) => baris.id === item.id ? { ...baris, menuItemId } : baris))}>
+                      <SelectTrigger id={namaMenu} className={cn(kelasIsian, "data-[size=default]:h-touch md:data-[size=default]:h-10", raguMenu && kelasRagu)}
+                        aria-describedby={raguMenu ? namaMenu + "-ragu" : undefined}><SelectValue placeholder="Pilih menu" /></SelectTrigger>
+                      <SelectContent>{menu.map(({ id, nama }) => <SelectItem value={id} key={id} className="min-h-touch md:min-h-9">{nama}</SelectItem>)}</SelectContent>
+                    </Select>
+                  </Kolom>
+                  <Kolom id={idJumlah} label="Jumlah" ragu={raguJumlah} className={cn("order-2", indeks === 0 && "md:order-3")}>
+                    <div className="relative">
+                      <Input id={idJumlah} className={cn(kelasIsian, "pr-14", raguJumlah && kelasRagu)} inputMode="numeric" value={item.jumlah}
+                        aria-describedby={raguJumlah ? idJumlah + "-ragu" : undefined}
+                        onChange={(event) => itemBerubah(items.map((baris) => baris.id === item.id ? { ...baris, jumlah: event.target.value.replace(/\D/g, "") } : baris))} />
+                      <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-caption text-muted-foreground">{pilihan?.satuan ?? "box"}</span>
+                    </div>
+                    {items.length > 1 && (
+                      <Button variant="ghost" type="button" className="h-touch justify-self-start px-1 text-gagal md:h-9"
+                        onClick={() => itemBerubah(items.filter(({ id }) => id !== item.id))}>
+                        <X aria-hidden="true" /> Hapus menu
+                      </Button>
+                    )}
+                  </Kolom>
+                </div>
+              );
+            })}
+            <div className="order-4 col-span-2">
+              <Button type="button" variant="ghost" className="h-touch text-primary md:h-9"
+                onClick={() => itemBerubah([...items, { id: Math.max(-1, ...items.map(({ id }) => id)) + 1, menuItemId: "", jumlah: "" }])}>
+                <Plus aria-hidden="true" /> Tambah menu
+              </Button>
+            </div>
+            <Kolom id="tanggal-cek" label="Tanggal kirim" ragu={raguTanggal} className="order-3 col-span-2 md:col-span-1">
+              <DatePicker id="tanggal-cek" label="Tanggal kirim" value={tanggal} min={tanggalDemo} onChange={(tanggalKirim) => kolomDiubah({ tanggalKirim })}
+                className={cn(kelasIsian, raguTanggal && kelasRagu)}>{tanggal ? formatTanggal(tanggal) : "Pilih tanggal"}</DatePicker>
+            </Kolom>
+            <Kolom id="jam-cek" label="Jam kirim" ragu={raguJam} className="order-5">
+              <PilihanJam id="jam-cek" jam={jam} saran={saran.jamKirim} bagianAwal={data.kirim.bagian_hari}
+                ragu={Boolean(raguJam)} petunjuk={jamPetunjuk} onChange={(jamKirim) => kolomDiubah({ jamKirim })} />
+            </Kolom>
+            <Kolom id="cara-cek" label="Cara" ragu={raguCara} className="order-5">
+              <Select value={cara ?? ""} onValueChange={(value) => {
+                const hasil = CaraKirimSchema.safeParse(value);
+                if (hasil.success) kolomDiubah({ cara: hasil.data });
+              }}>
+                <SelectTrigger id="cara-cek" className={cn(kelasIsian, "data-[size=default]:h-touch md:data-[size=default]:h-10", raguCara && kelasRagu)}
+                  aria-describedby={raguCara ? "cara-cek-ragu" : undefined}><SelectValue placeholder="Pilih cara" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="diantar" className="min-h-touch md:min-h-9">Kirim</SelectItem>
+                  <SelectItem value="diambil" className="min-h-touch md:min-h-9">Ambil sendiri</SelectItem>
+                </SelectContent>
+              </Select>
+            </Kolom>
+            {cara === "diantar" && (
+              <Kolom id="alamat-cek" label="Alamat kirim" ragu={raguAlamat} className="order-6 col-span-2">
+                <Input id="alamat-cek" className={cn(kelasIsian, raguAlamat && kelasRagu)} placeholder="Isi alamat kirim" value={alamat}
+                  aria-describedby={raguAlamat ? "alamat-cek-ragu" : undefined}
+                  onChange={(event) => kolomDiubah({ alamat: event.target.value })} />
+              </Kolom>
+            )}
+            <Kolom id="bayar-cek" label="Pembayaran" ragu={raguBayar} className="order-7 col-span-2 md:col-span-1">
+              <PilihanBayar id="bayar-cek" bayar={statusBayar} nominal={nominal} total={total} ragu={Boolean(raguBayar)}
+                petunjuk={bayarPetunjuk} onChange={(statusBayar, nominal) => kolomDiubah({ statusBayar, nominal })} />
+            </Kolom>
+            {statusBayar === "dp" && nominal !== null && (
+              <div className="order-7 col-span-2 self-center md:col-span-1">
+                <p className="font-semibold">Jumlah DP</p>
+                <p>{formatUang(nominal)} · sisa {formatUang(total - nominal)}</p>
+              </div>
+            )}
+          </fieldset>
+          {galat && <p role="alert" className="mt-4 rounded-lg bg-gagal-bg px-3 py-2 text-gagal">{galat}</p>}
+          {adaPerubahan && (
+            <Button type="button" variant="secondary" disabled={memuat || (itemDiubah && !itemsValid) || !dpValid || !namaValid}
+              className="mt-4 h-touch md:h-9" onClick={() => void kerjakan(async () => { await simpan(); toast.success("Perubahan pesanan disimpan"); })}>
+              Simpan perubahan
+            </Button>
+          )}
+        </div>
+        <PemeriksaanDraf pemeriksaan={asal.pemeriksaan} />
+      </div>
+      <div className="fixed inset-x-0 bottom-(--bottom-bar-height) z-30 flex items-center gap-3 border-t bg-card px-5 py-3 md:static md:mt-5 md:px-0">
+        <KonfirmasiTolak nama={nama || "pelanggan"} sibuk={memuat} onTolak={putuskan} />
+        <div className="flex min-w-0 flex-1 flex-col items-stretch gap-1 md:flex-row md:items-center md:justify-end md:gap-3">
+          {pesanTerkunci || pesan.length > 0 ? <p id="pesan-setujui" className={cn("text-caption", pesanTerkunci ? "text-perlu-cek" : "hidden text-muted-foreground md:block")}>
+            {pesanTerkunci || pesan.length + " kolom belum dicek."}
+          </p> : null}
+          <Button type="button" id="setujui-draf" disabled={memuat || Boolean(pesanTerkunci)} onClick={mintaPersetujuan}
+            aria-describedby={pesanTerkunci || pesan.length > 0 ? "pesan-setujui" : undefined} className="h-touch md:h-9">
+            <Check aria-hidden="true" /> Setujui
+          </Button>
+        </div>
+      </div>
+      <KonfirmasiSetujui nama={nama || "pelanggan"} pesan={pesan} open={konfirmasi} onOpenChange={setKonfirmasi} onSetujui={() => putuskan()} />
+    </article>
+  );
+}

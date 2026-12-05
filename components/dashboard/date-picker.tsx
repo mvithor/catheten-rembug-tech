@@ -12,19 +12,20 @@ function tanggalKalender(tanggal: string) {
   return new Date(tanggal + "T12:00:00");
 }
 
-export function DatePicker({ value, onChange, min, tanggalIsi = [], label, className, children }: {
+export function DatePicker({ value, onChange, min, tanggalIsi = [], label, className, children, id: triggerId }: {
   value: string | null;
   onChange: (tanggal: string) => void;
   min?: string;
   tanggalIsi?: string[];
   label: string;
+  id?: string;
   className?: string;
   children: React.ReactNode;
 }) {
   const [open, setOpen] = useState(false);
   return (
     <ResponsivePicker judul={label} open={open} onOpenChange={setOpen} pemicu={
-      <button type="button" aria-label={label} className={cn("flex min-h-touch items-center gap-2 rounded-lg px-3 md:min-h-10", className)}>
+      <button type="button" id={triggerId} aria-label={label} className={cn("flex min-h-touch items-center gap-2 rounded-lg px-3 md:min-h-10", className)}>
         <CalendarDays aria-hidden="true" className="size-4 shrink-0" />
         {children}
       </button>

@@ -38,6 +38,12 @@ export function geserTanggal(tanggal: string, jumlahHari: number) {
   return hari.toISOString().slice(0, 10);
 }
 
+export function waktuJakarta(waktu: string) {
+  // WIB tetap UTC+7. Gunakan formatter bersama untuk nilai yang ditampilkan.
+  const lokal = new Date(new Date(waktu).getTime() + 7 * 3_600_000).toISOString();
+  return { tanggal: lokal.slice(0, 10), jam: lokal.slice(11, 16) };
+}
+
 export async function ambilRingkas(signal?: AbortSignal): Promise<Ringkas> {
   signal?.throwIfAborted();
   return { menunggu: antrean.filter((draf) => draf.status === "menunggu").length };

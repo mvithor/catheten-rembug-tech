@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button";
 import { StatusChip } from "@/components/dashboard/status-chip";
 import type { HariIni, PesananRingkas } from "@/lib/kontrak";
 import { formatJam, formatTanggal, formatUang } from "@/lib/ui/format";
-import { labelSumber } from "@/lib/ui/data/harian";
+import { labelSumber, waktuJakarta } from "@/lib/ui/data/harian";
 
 function MenuPesanan({ item }: { item: PesananRingkas["item"] }) {
   return item.map(({ namaMenu, jumlah }, indeks) => (
@@ -120,12 +120,6 @@ export function PembayaranHarian({ pembayaran }: { pembayaran: HariIni["pembayar
       </dl>
     </section>
   );
-}
-
-export function waktuJakarta(waktu: string) {
-  // ISO kalender untuk formatter bersama. WIB tetap UTC+7.
-  const lokal = new Date(new Date(waktu).getTime() + 7 * 3_600_000).toISOString();
-  return { tanggal: lokal.slice(0, 10), jam: lokal.slice(11, 16) };
 }
 
 export function PerubahanHarian({ perubahan }: { perubahan: HariIni["perubahan"] }) {
