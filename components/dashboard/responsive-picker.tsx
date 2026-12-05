@@ -30,7 +30,9 @@ export function ResponsivePicker({ judul, keterangan, pemicu, children, open, on
               </Button>
             </DrawerClose>
           </div>
-          {keterangan && <DrawerDescription className="px-5 pb-2">{keterangan}</DrawerDescription>}
+          <DrawerDescription className={keterangan ? "px-5 pb-2" : "sr-only"}>
+            {keterangan ?? "Pilih " + judul.toLowerCase() + "."}
+          </DrawerDescription>
           <div className="overflow-y-auto overscroll-contain px-5 pt-2 pb-4">{children}</div>
         </DrawerContent>
       </Drawer>

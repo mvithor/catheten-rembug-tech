@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarDays, Copy, Plus } from "lucide-react";
+import { CalendarDays, ChevronRight, Copy, Plus } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -9,23 +9,25 @@ import { EmptyState, ErrorState, LoadingState } from "@/components/dashboard/sta
 import { OwnerAvatar } from "@/components/dashboard/shell";
 import { Wordmark } from "@/components/dashboard/wordmark";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { useData } from "@/hooks/use-data";
 import { usePerubahanHarian } from "@/hooks/use-harian";
-import type { HariIni } from "@/lib/kontrak";
-import { ambilHariIni, ambilTeksTagihan, geserTanggal, tanggalDemo } from "@/lib/ui/data/harian";
+import type { HariIni, PesananRingkas } from "@/lib/kontrak";
+import { ambilHariIni, ambilTeksTagihan, geserTanggal, HARIAN_MEMAKAI_CONTOH, tanggalDemo } from "@/lib/ui/data/harian";
+import { waktuWib } from "@/lib/ui/data/pesanan";
 import { formatJam, formatTanggal } from "@/lib/ui/format";
 import { AlatDapur, DaftarMasak, JadwalHarian, PembayaranHarian, PerubahanHarian } from "./panel-harian";
 import { PitaHari } from "./pita-hari";
 
-async function salinTagihan(orderId: string) {
+async function salinTagihan(pesanan: PesananRingkas) {
   try {
-    const teks = await ambilTeksTagihan(orderId);
+    const teks = await ambilTeksTagihan(pesanan);
     await navigator.clipboard.writeText(teks);
     toast.success("Teks tagihan disalin", { description: "Tempel teks di chat pelanggan." });
   } catch {
     toast.error("Teks tagihan belum tersalin", {
       description: "Periksa izin papan klip di browser.",
-      action: { label: "Coba lagi", onClick: () => void salinTagihan(orderId) },
+      action: { label: "Coba lagi", onClick: () => void salinTagihan(pesanan) },
     });
   }
 }
@@ -48,22 +50,28 @@ function PerluTindakan({ data, gantiTanggal }: { data: HariIni; gantiTanggal: (t
       ) : (
         <ul className="divide-y rounded-2xl bg-card md:rounded-xl md:bg-muted">
           {cek.length > 0 && (
-            <li className="grid items-center gap-2 px-4 py-3 sm:grid-cols-[minmax(0,1fr)_auto]">
+            <li className="grid min-h-[4.25rem] grid-cols-[minmax(0,1fr)_auto] items-center gap-2 px-4 py-2">
               <div className="relative min-w-0 pl-4">
                 <span aria-hidden="true" className="absolute top-2 left-0 size-2 rounded-full bg-perlu-cek" />
                 <p className="font-bold">{cek.length} pesanan perlu dicek</p>
-                <p className="text-caption text-muted-foreground">{cek.map(({ judul }) => judul.replace(/^Cek pesanan /, "")).join(" dan ")}</p>
+                <p className="text-caption text-muted-foreground">
+                  {cek.length <= 3 ? cek.map(({ judul }) => judul.replace(/^Cek (?:pesanan|perubahan|pembatalan|pembayaran) /, "")).join(", ") : "Buka antrean untuk memeriksa pesanan."}
+                </p>
               </div>
-              <Button asChild className="h-touch sm:justify-self-end md:h-9">
-                <Link href="/cek">Cek sekarang</Link>
+              <Button asChild className="h-touch min-w-touch bg-transparent px-2 text-primary hover:bg-accent md:h-9 md:bg-primary md:px-3 md:text-primary-foreground md:hover:bg-zaitun-800">
+                <Link href="/cek">
+                  <ChevronRight aria-hidden="true" className="md:hidden" />
+                  <span className="sr-only md:not-sr-only">Cek sekarang</span>
+                </Link>
               </Button>
             </li>
           )}
           {lainnya.map((baris) => {
             const { orderId, judul, keterangan } = baris;
-            const status = data.jadwal.find(({ id }) => id === orderId)?.statusBayar;
+            const pesanan = data.jadwal.find(({ id }) => id === orderId);
+            const status = pesanan?.statusBayar;
             return (
-              <li key={orderId ?? baris.jenis} className="grid items-center gap-2 px-4 py-3 sm:grid-cols-[minmax(0,1fr)_auto]">
+              <li key={orderId ?? baris.jenis} className="grid min-h-[4.25rem] grid-cols-[minmax(0,1fr)_auto] items-center gap-2 px-4 py-2">
                 <div className="relative min-w-0 pl-4">
                   <span aria-hidden="true" className={cn("absolute top-2 left-0 size-2 rounded-full", {
                     "bg-dp": status === "dp", "bg-gagal": status === "belum_bayar", "bg-tinta-700": !status,
@@ -71,15 +79,15 @@ function PerluTindakan({ data, gantiTanggal }: { data: HariIni; gantiTanggal: (t
                   <p className="font-bold wrap-anywhere">{judul}</p>
                   <p className="text-caption text-muted-foreground">{keterangan}</p>
                 </div>
-                {orderId ? (
-                  <Button type="button" variant="secondary" className="h-touch sm:justify-self-end md:h-9" onClick={() => void salinTagihan(orderId)}>
-                    <Copy aria-hidden="true" /> Salin teks tagihan
+                {pesanan ? (
+                  <Button type="button" variant="secondary" className="h-touch min-w-touch bg-transparent px-2 md:h-9 md:bg-secondary md:px-3" onClick={() => void salinTagihan(pesanan)}>
+                    <Copy aria-hidden="true" /> <span className="sr-only md:not-sr-only">Salin teks tagihan</span>
                   </Button>
-                ) : (
-                  <Button type="button" variant="ghost" className="h-touch sm:justify-self-end md:h-9" onClick={() => gantiTanggal(besok)}>
-                    <CalendarDays aria-hidden="true" /> Lihat {formatTanggal(besok).split(",")[0]}
+                ) : baris.jenis === "besok" ? (
+                  <Button type="button" variant="ghost" className="h-touch min-w-touch px-2 md:h-9 md:px-3" onClick={() => gantiTanggal(besok)}>
+                    <CalendarDays aria-hidden="true" /> <span className="sr-only md:not-sr-only">Lihat {formatTanggal(besok).split(",")[0]}</span>
                   </Button>
-                )}
+                ) : null}
               </li>
             );
           })}
@@ -90,14 +98,20 @@ function PerluTindakan({ data, gantiTanggal }: { data: HariIni; gantiTanggal: (t
 }
 
 export function HariIniScreen() {
-  const [tanggal, gantiTanggal] = useState(tanggalDemo);
+  const [tanggal, gantiTanggal] = useState<string>();
   const { data, memuat, galat, muatUlang } = useData(
     (signal) => ambilHariIni(tanggal, signal),
-    { kunci: tanggal },
+    { kunci: tanggal ?? "hari-ini", segarkanMs: 10_000 },
   );
   usePerubahanHarian(muatUlang);
-  const hari = formatTanggal(tanggal);
+  const hari = tanggal ?? data?.tanggal ?? (HARIAN_MEMAKAI_CONTOH ? tanggalDemo : undefined);
+  const judul = hari ? formatTanggal(hari) : "Hari ini";
+  const sekarang = waktuWib(new Date().toISOString());
+  const hariIni = HARIAN_MEMAKAI_CONTOH ? tanggalDemo : sekarang.tanggal;
   const pertama = data?.jadwal.find(({ cara, jamKirim }) => cara === "diantar" && jamKirim);
+  const berikutnya = hari && hari >= hariIni ? data?.jadwal.find(({ status, jamKirim }) =>
+    status === "aktif" && jamKirim && (HARIAN_MEMAKAI_CONTOH || hari > hariIni || jamKirim >= sekarang.jam),
+  ) : undefined;
   const jumlahBox = data?.daftarMasak.reduce((total, item) => total + item.jumlah, 0);
 
   return (
@@ -105,8 +119,8 @@ export function HariIniScreen() {
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <Wordmark className="mb-1 w-22 md:hidden print:hidden" />
-          <h1 className="hari-judul text-mobile-title font-bold md:text-title">{hari}</h1>
-          <p className="text-caption text-muted-foreground md:hidden">Dapur Bu Sari · Data contoh</p>
+          <h1 className="hari-judul text-mobile-title font-bold md:text-title">{judul}</h1>
+          {HARIAN_MEMAKAI_CONTOH && <p className="text-caption text-muted-foreground md:hidden">Dapur Bu Sari · Data contoh</p>}
           {data && (
             <p className="hidden text-muted-foreground md:block">
               {data.jadwal.length > 0
@@ -115,10 +129,25 @@ export function HariIniScreen() {
             </p>
           )}
         </div>
-        <div className="md:hidden print:hidden"><OwnerAvatar /></div>
+        {HARIAN_MEMAKAI_CONTOH && <div className="md:hidden print:hidden"><OwnerAvatar /></div>}
         {data && data.jadwal.length > 0 && <AlatDapur className="hidden flex-wrap gap-2 md:flex print:hidden" />}
       </header>
-      {memuat && <LoadingState message={"Memuat jadwal " + hari + "…"} />}
+      {memuat && (
+        <LoadingState className="bg-transparent p-0 md:bg-transparent md:p-0" message={hari ? "Memuat jadwal " + judul + "…" : "Memuat jadwal…"}>
+          <div className="grid grid-cols-4 gap-2 md:max-w-md">
+            {[0, 1, 2, 3].map((posisi) => <Skeleton key={posisi} className="h-16 animate-none rounded-tab bg-card md:bg-muted" />)}
+          </div>
+          <div className="mt-7 grid gap-3 rounded-2xl bg-card p-5 md:bg-muted">
+            <Skeleton className="h-3 w-32 animate-none bg-secondary md:bg-card" />
+            <Skeleton className="h-8 w-40 animate-none bg-secondary md:bg-card" />
+            <Skeleton className="h-3 w-4/5 animate-none bg-secondary md:bg-card" />
+          </div>
+          <div className="mt-7 grid gap-3 rounded-2xl bg-card p-5 md:bg-muted">
+            <Skeleton className="h-3 w-3/5 animate-none bg-secondary md:bg-card" />
+            <Skeleton className="h-3 w-2/5 animate-none bg-secondary md:bg-card" />
+          </div>
+        </LoadingState>
+      )}
       {galat && <ErrorState message="Jadwal belum bisa dimuat. Periksa sambungan lalu coba lagi." onRetry={muatUlang} />}
       {galat && data?.daftarMasak.length ? (
         <>
@@ -128,19 +157,25 @@ export function HariIniScreen() {
       ) : null}
       {!galat && data && (
         <>
-          <PitaHari pita={data.pita} tanggal={tanggal} gantiTanggal={gantiTanggal} />
+          <PitaHari pita={data.pita} tanggal={data.tanggal} hariIni={hariIni} gantiTanggal={gantiTanggal} />
           {data.jadwal.length === 0 ? (
             <div className="grid gap-7">
               <div className="text-center [&>div]:py-10 [&_p]:mx-auto">
-                <EmptyState title={"Belum ada pesanan untuk " + hari} description="Teruskan pesan pelanggan ke kontak CATHETEN. Pesanan muncul di jadwal setelah disetujui."
+                <EmptyState title={"Belum ada pesanan untuk " + judul} description="Teruskan pesan pelanggan ke kontak CATHETEN. Pesanan muncul di jadwal setelah disetujui."
                   action={
                     <div className="flex flex-wrap justify-center gap-2">
                       <Button asChild variant="secondary" className="h-touch md:h-9">
                         <Link href="/cek">Buka Perlu dicek</Link>
                       </Button>
-                      <Button type="button" variant="ghost" disabled className="h-touch md:h-9">
-                        <Plus aria-hidden="true" /> Tambah dari web · Segera
-                      </Button>
+                      {HARIAN_MEMAKAI_CONTOH ? (
+                        <Button asChild variant="ghost" className="h-touch md:h-9">
+                          <Link href="/tambah"><Plus aria-hidden="true" /> Tambah dari web</Link>
+                        </Button>
+                      ) : (
+                        <Button type="button" variant="ghost" disabled className="h-touch md:h-9">
+                          <Plus aria-hidden="true" /> Tambah dari web · Segera
+                        </Button>
+                      )}
                     </div>
                   }
                 />
@@ -151,7 +186,7 @@ export function HariIniScreen() {
             <div className="grid items-start gap-7 xl:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)] xl:gap-6">
               <div className="contents xl:grid xl:gap-6">
                 <PerluTindakan data={data} gantiTanggal={gantiTanggal} />
-                <div className="order-2 xl:order-none"><JadwalHarian jadwal={data.jadwal} /></div>
+                <div className="order-2 xl:order-none"><JadwalHarian jadwal={data.jadwal} berikutnyaId={berikutnya?.id} /></div>
               </div>
               <div className="contents xl:grid xl:gap-4">
                 <div className="order-1 xl:order-none"><DaftarMasak daftar={data.daftarMasak} alat /></div>

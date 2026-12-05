@@ -6,6 +6,7 @@ const statuses = {
   menunggu: { label: "Perlu dicek", icon: TriangleAlert, colors: "bg-perlu-cek-bg text-perlu-cek" },
   disetujui: { label: "Disetujui", icon: Check, colors: "bg-lunas-bg text-lunas" },
   ditolak: { label: "Ditolak", icon: Ban, colors: "bg-ditolak-bg text-ditolak" },
+  digantikan: { label: "Digantikan", icon: Ban, colors: "bg-ditolak-bg text-ditolak" },
   belum_bayar: { label: "Belum bayar", icon: CircleX, colors: "bg-gagal-bg text-gagal" },
   dp: { label: "DP", icon: Contrast, colors: "bg-dp-bg text-dp" },
   lunas: { label: "Lunas", icon: Check, colors: "bg-lunas-bg text-lunas" },
