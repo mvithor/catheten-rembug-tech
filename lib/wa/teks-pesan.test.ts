@@ -33,7 +33,7 @@ describe("pembantu format WhatsApp", () => {
 });
 
 describe("kartu", () => {
-  it("pesanan baru: jam belum ada ditanyakan, tanpa kutipan untuk isian yang lolos", () => {
+  it("pesanan baru: jam belum ada ditanyakan, tanpa kutipan pesan", () => {
     const data = ekstraksi({ pelanggan: { nama: "Desi", bukti: "desi" }, item: [paketA(10)],
       kirim: kirim({ tanggal: "2026-12-06", cara: "diambil", bukti: "ambil minggu" }), bayar: { status: "belum_bayar", nominal: null, bukti: null },
       pertanyaan: ["Jam berapa diambil?"] });
@@ -56,7 +56,7 @@ describe("kartu", () => {
     `);
   });
 
-  it("pesanan baru dari suara: kutipan hanya pada isian yang perlu dicek, peringatan dikumpulkan", () => {
+  it("pesanan baru dari suara: catatan sumber satu baris, tanpa kutipan, peringatan dikumpulkan", () => {
     const data = ekstraksi({ pelanggan: { nama: "Bu Rina", bukti: "bu rina" },
       item: [paketA(20), item({ menu: null, teks: "Nasi Liwet", jumlah: 10, harga_satuan: 30000, bukti: "10 nasi liwet 30rb" })],
       kirim: kirim({ tanggal: "2026-12-06", jam: "11:00", cara: "diantar", alamat: "Jl. Mawar 5", bukti: "minggu jam 11 ke jl mawar 5" }),
@@ -66,17 +66,15 @@ describe("kartu", () => {
       { kolom: "ganda", lulus: false, pesan: "Mungkin ganda. Mirip pesanan Bu Rina, Minggu, 6 Des, Paket A 20 (disetujui)." },
       { kolom: `${KOLOM_MENU_LAIN}.1`, lulus: false, pesan: "Menu di luar daftar: Nasi Liwet Rp30.000. Periksa." },
     ] });
+    expect(kartu).not.toContain("dari:");
     expect(kartu).toMatchInlineSnapshot(`
       "*PERLU DICEK · Pesanan baru*
       _Tanggal dan jumlah dari pesan suara, cek ulang._
 
       *Bu Rina*
       Paket A × *20 box*
-      _dari: "paket a 20"_
       Nasi Liwet × *10 box* · Rp30.000
-      _dari: "10 nasi liwet 30rb"_
       Diantar, *Minggu, 6 Des*, jam *11.00*
-      _dari: "minggu jam 11 ke jl mawar 5"_
       Jl. Mawar 5
 
       Total *Rp1.000.000* · belum bayar
@@ -185,7 +183,7 @@ describe("kartu", () => {
       `);
   });
 
-  it("kartu terpanjang (5 item, 3 peringatan, kutipan) tetap di bawah 1024 karakter dan tidak membuang peringatan", () => {
+  it("kartu terpanjang (5 item, 4 peringatan) tetap di bawah 1024 karakter dan tidak membuang peringatan", () => {
     const menu = Array.from({ length: 5 }, (_, i) => `Nasi Kotak Spesial Nomor ${i + 1}`);
     const data = ekstraksi({ pelanggan: { nama: "Bu Rina Wulandari Kusumawardani", bukti: "bu rina" },
       item: menu.map((nama, i) => item({ menu: null, teks: nama, jumlah: 100 + i, harga_satuan: 30000 + i, bukti: `${nama} sebanyak seratus lebih` })),

@@ -119,26 +119,10 @@ export function penjelasanSudahSelesai(selesai: Pick<PesananAktif, "namaTampil" 
 /** Penjelasan "tidak ada yang berubah" untuk WhatsApp dan web. */
 export const penjelasanTanpaPerubahan = { web: "Tidak ada yang berubah pada pesanan.", wa: TEKS_WA_TIDAK_ADA_PERUBAHAN };
 
-const PANJANG_KUTIPAN = 40;
-
-/** Kutipan bukti siap tampil: spasi dirapikan, tanda format WhatsApp dibuang, dipotong sekitar 40 karakter. */
-export function rapikanKutipan(bukti: string | null | undefined): string | null {
-  const rapi = bersih(bukti);
-  if (!rapi) return null;
-  return rapi.length > PANJANG_KUTIPAN ? `${rapi.slice(0, PANJANG_KUTIPAN - 1).trimEnd()}…` : rapi;
-}
-
-type Baris = { teks: string; kutipan?: string | null; /** Baris daftar item yang boleh diringkas bila kartu kepanjangan. */ daftar?: boolean };
+type Baris = { teks: string; /** Baris daftar item yang boleh diringkas bila kartu kepanjangan. */ daftar?: boolean };
 type Blok = { baris: Baris[] };
 const polos = (teks: string): Baris => ({ teks });
-const dengan = (teks: string, bukti: string | null | undefined): Baris => ({ teks, kutipan: rapikanKutipan(bukti) });
 const blok = (...isi: (Baris | null | false | undefined)[]): Blok => ({ baris: isi.filter((b): b is Baris => Boolean(b)) });
-
-type Pemeriksaan = Draf["pemeriksaan"];
-/** Isian yang diragukan. Isian yang sekadar belum disebut bukan keraguan, jadi kutipannya tidak ditampilkan. */
-const KEKOSONGAN = /^(?:Nama|Menu|Jam|Cara|Alamat|Tanggal|Pembayaran|Jumlah|Pesanan) belum (?:disebut|jelas)|^Hanya disebut/;
-const gagalDi = (pemeriksaan: Pemeriksaan, cocok: (kolom: string) => boolean) =>
-  pemeriksaan.some((p) => !p.lulus && !KEKOSONGAN.test(p.pesan) && cocok(p.kolom));
 
 /** Alamat sangat panjang dipotong di kartu supaya peringatan dan pertanyaan tetap muat. */
 const alamatKartu = (alamat: string) => { const rapi = bersih(alamat); return rapi.length > 120 ? `${rapi.slice(0, 119).trimEnd()}…` : rapi; };
@@ -172,17 +156,17 @@ type Kartu = {
   penutup: string | null;
 };
 
-/** Merakit kartu. Kutipan dan baris daftar yang berlebih dibuang lebih dulu; peringatan dan pertanyaan tetap utuh. */
-function rakit({ kepala, isi, cek, belumJelas, penutup }: Kartu, pakaiKutipan: boolean, maksDaftar = Infinity) {
+/** Merakit kartu. Baris daftar yang berlebih diringkas lebih dulu; peringatan dan pertanyaan tetap utuh. */
+function rakit({ kepala, isi, cek, belumJelas, penutup }: Kartu, maksDaftar = Infinity) {
   const teksBlok = (b: Blok) => {
     // Hanya `maksDaftar` baris daftar pertama yang dicetak; sisanya diringkas "dan N lainnya" tepat di bawah daftar.
     const keluar: string[] = [];
     let urut = 0;
     let lewat = 0;
     let akhirDaftar = -1;
-    for (const { teks, kutipan, daftar } of b.baris) {
+    for (const { teks, daftar } of b.baris) {
       if (daftar && ++urut > Math.max(maksDaftar, 1)) { lewat++; continue; }
-      keluar.push(teks, ...(pakaiKutipan && kutipan ? [miring(`dari: "${kutipan}"`)] : []));
+      keluar.push(teks);
       if (daftar) akhirDaftar = keluar.length;
     }
     if (lewat > 0) keluar.splice(akhirDaftar, 0, `dan ${lewat} lainnya`);
@@ -197,17 +181,17 @@ function rakit({ kepala, isi, cek, belumJelas, penutup }: Kartu, pakaiKutipan: b
   );
 }
 
-/** Kartu paling panjang 1024 karakter: kutipan dibuang dulu, lalu daftar item diringkas, bukan isinya dipotong acak. */
+/** Kartu paling panjang 1024 karakter: daftar item diringkas ("dan N lainnya"), isi lain tidak dipotong acak. */
 function muatkan(kartu: Kartu) {
-  const coba = [rakit(kartu, true), rakit(kartu, false)];
-  for (const teks of coba) if (teks.length <= BATAS_KARTU) return teks;
+  const penuh = rakit(kartu);
+  if (penuh.length <= BATAS_KARTU) return penuh;
   const panjangDaftar = Math.max(0, ...kartu.isi.map((b) => b.baris.filter((satu) => satu.daftar).length));
   for (let maks = panjangDaftar - 1; maks >= 1; maks--) {
-    const teks = rakit(kartu, false, maks);
+    const teks = rakit(kartu, maks);
     if (teks.length <= BATAS_KARTU) return teks;
   }
   // Terakhir: potong di batas baris, supaya tanda format tidak menggantung.
-  const teks = rakit(kartu, false, 1);
+  const teks = rakit(kartu, 1);
   const terpotong = teks.slice(0, BATAS_KARTU - 2);
   return `${terpotong.slice(0, terpotong.lastIndexOf("\n")).trimEnd()}\n…`;
 }
@@ -224,7 +208,7 @@ export function teksKartu(masukan: {
   const menu = masukan.menu ?? [];
   if (jenisDrafUsaha(jenis)) return teksKartuDataUsaha(masukan.data, pemeriksaan);
   if (jenis === "selesai") return teksKartuSelesai(sasaran, masukan.data.pelanggan.nama, menu);
-  // Alamat dan menu yang gagal batas tidak dicetak, begitu pula kutipannya.
+  // Alamat dan menu yang gagal batas tidak dicetak.
   const gagalBatas = new Set(pemeriksaan.filter((p) => p.kolom !== "pelanggan.nama" && tanyaSebelumSetujui([p]))
     .map((p) => p.kolom));
   const alamatGagal = gagalBatas.has("kirim.alamat");
@@ -239,7 +223,7 @@ export function teksKartu(masukan: {
     }),
   };
   const { kirim, bayar } = data;
-  // Nama yang ditandai program tidak ditampilkan, begitu pula kutipannya.
+  // Nama yang ditandai program tidak ditampilkan.
   const namaGagal = pemeriksaan.some((p) => p.kolom === "pelanggan.nama" && !p.lulus);
   const nama = namaGagal ? null : data.pelanggan.nama ?? sasaran?.namaTampil ?? null;
   const ganda = pemeriksaan.find((p) => p.kolom === "ganda" && !p.lulus);
@@ -255,11 +239,7 @@ export function teksKartu(masukan: {
     && p.kolom === `item.${indeks}.menu` && p.pesan === pesanMenuLainTanpaHarga(i.teks!)) ? [tanyaHargaMenuLain(i.teks)] : []);
   const ringkasan = jenis === "ubah" && sasaran ? ringkasPerubahanDraf(data, sasaran, menu, saranJam(kirim) ?? undefined) : null;
 
-  // Kutipan "dari:" hanya untuk isian yang ditandai pemeriksaan, atau yang dibaca dari suara atau foto.
-  const kutipItem = (i: number) => Boolean(media) || gagalDi(pemeriksaan, (k) => k.startsWith(`item.${i}.`)
-    || k === `harga.${i}` || k === `${KOLOM_MENU_LAIN}.${i}`);
-  const kutipKirim = Boolean(media) || gagalDi(pemeriksaan, (k) => k === "kirim" || k.startsWith("kirim."));
-  const kutipBayar = Boolean(media) || gagalDi(pemeriksaan, (k) => k === "bayar" || k.startsWith("bayar."));
+  // Tidak ada kutipan pesan di WhatsApp: isian yang diragukan cukup lewat "Cek dulu", "Belum jelas", dan catatan sumber.
   const kartu: Kartu = { kepala: [], isi: [], cek: [], belumJelas: [], penutup: null };
   const judul = jenis === "ubah" && sasaran ? `PERUBAHAN · ${bersih(sasaran.namaTampil)}` : JUDUL[jenis];
   kartu.kepala.push(polos(tebal(judul)));
@@ -273,7 +253,7 @@ export function teksKartu(masukan: {
     const satuan = satuanMenu(satu.menu ?? satu.teks, menu);
     const nama = bersih(satu.menu ?? satu.teks) || "menu belum jelas";
     const teks = `${nama} × ${tebal(`${jumlah} ${satuan}`)}${harga != null ? ` · ${formatUang(harga)}` : ""}`;
-    return kutipItem(i) ? dengan(teks, satu.bukti) : polos(teks);
+    return polos(teks);
   };
   const itemBaris = data.item.map((_, i) => ({ ...barisItem(i), daftar: true }));
 
@@ -284,14 +264,12 @@ export function teksKartu(masukan: {
       { baris: [
         polos(nama ? tebal(nama) : `Atas nama: ${tebal("belum jelas")}`),
         ...itemBaris,
-        kutipKirim ? dengan(barisKirim(kirim), kirim.bukti) : polos(barisKirim(kirim)),
+        polos(barisKirim(kirim)),
         ...(kirim.alamat ? [polos(alamatKartu(kirim.alamat))] : []),
       ] },
-      blok((kutipBayar ? dengan : (teks: string) => polos(teks))(
-        total !== null ? `Total ${tebal(formatUang(total))} · ${nilaiBayar(bayar)}` : `Pembayaran: ${nilaiBayar(bayar)}`, bayar.bukti)),
+      blok(polos(total !== null ? `Total ${tebal(formatUang(total))} · ${nilaiBayar(bayar)}` : `Pembayaran: ${nilaiBayar(bayar)}`)),
     );
   } else if (ringkasan && sasaran) {
-    const bukti = data.item.map((i, urut) => [i.menu ?? i.teks, i, urut] as const);
     const uang = (lama: string, baru: string) => dariKe(lama, baru);
     const dibayarLama = sasaran.dibayar;
     const rencana = rencanaBayarDraf(data, ringkasan.total, dibayarLama ?? 0);
@@ -300,26 +278,22 @@ export function teksKartu(masukan: {
       if (b.label === "Pelanggan") continue;
       if (b.label === "Tanggal kirim" && tanyaTanggal) { baris.push(polos(`Tanggal: ${dariKe(b.lama, "belum dipilih")}`)); continue; }
       if (b.lama === b.baru) continue;
-      const itemSatu = bukti.find(([nm]) => nm === b.label);
-      const nilaiKutip = itemSatu ? (kutipItem(itemSatu[2]) ? itemSatu[1].bukti : null)
-        : b.label === "Pembayaran" ? (kutipBayar ? bayar.bukti : null)
-          : ["Tanggal kirim", "Jam kirim", "Cara", "Alamat"].includes(b.label) ? (kutipKirim ? kirim.bukti : null) : null;
       if (b.label === "Total") { baris.push(polos(`Total: ${uang(b.lama, b.baru)}`)); continue; }
       if (b.label === "Pembayaran") {
-        baris.push(dengan(rencana.jumlah > 0 ? `Bayar tambahan: ${tebal(formatUang(rencana.jumlah))} (total dibayar ${formatUang((dibayarLama ?? 0) + rencana.jumlah)})`
-          : `Pembayaran: ${dariKe(b.lama === "Belum dicatat" ? null : b.lama, b.baru)}`, nilaiKutip));
+        baris.push(polos(rencana.jumlah > 0 ? `Bayar tambahan: ${tebal(formatUang(rencana.jumlah))} (total dibayar ${formatUang((dibayarLama ?? 0) + rencana.jumlah)})`
+          : `Pembayaran: ${dariKe(b.lama === "Belum dicatat" ? null : b.lama, b.baru)}`));
         continue;
       }
       if (b.label.startsWith("Harga satuan ")) { baris.push(polos(`Harga ${bersih(b.label.slice(13))}: ${uang(b.lama === "Belum dicatat" ? "" : b.lama, b.baru)}`)); continue; }
-      if (itemSatu || !["Tanggal kirim", "Jam kirim", "Cara", "Alamat"].includes(b.label)) {
+      if (!["Tanggal kirim", "Jam kirim", "Cara", "Alamat"].includes(b.label)) {
         const satuan = satuanMenu(b.label, menu);
         const hapus = b.baru === "0";
-        baris.push(dengan(`${bersih(b.label)}: ${hapus ? `${coret(b.lama)} → ${tebal("dihapus")}`
-          : dariKe(b.lama === "0" ? "" : `${b.lama}`, `${b.baru} ${satuan}`)}`, nilaiKutip));
+        baris.push(polos(`${bersih(b.label)}: ${hapus ? `${coret(b.lama)} → ${tebal("dihapus")}`
+          : dariKe(b.lama === "0" ? "" : `${b.lama}`, `${b.baru} ${satuan}`)}`));
         continue;
       }
       const label = b.label === "Tanggal kirim" ? "Tanggal" : b.label === "Jam kirim" ? "Jam" : b.label;
-      baris.push(dengan(`${label}: ${dariKe(b.lama === "Belum dicatat" ? null : b.lama, b.baru)}`, nilaiKutip));
+      baris.push(polos(`${label}: ${dariKe(b.lama === "Belum dicatat" ? null : b.lama, b.baru)}`));
     }
     if (dibayarLama !== undefined) {
       const sisaLama = hitungBayar(sasaran.total, dibayarLama).sisa;
@@ -333,7 +307,7 @@ export function teksKartu(masukan: {
     // Sasaran belum ketemu: hanya nilai baru yang disebut.
     kartu.isi.push({ baris: [polos(nama ? tebal(nama) : `Atas nama: ${tebal("belum jelas")}`), ...itemBaris] });
     if (kirim.tanggal || kirim.jam || kirim.cara || kirim.bagian_hari || kirim.alamat) {
-      kartu.isi.push(blok(kutipKirim ? dengan(barisKirim(kirim), kirim.bukti) : polos(barisKirim(kirim)),
+      kartu.isi.push(blok(polos(barisKirim(kirim)),
         kirim.alamat ? polos(alamatKartu(kirim.alamat)) : null));
     }
     if (bayar.status || bayar.nominal !== null) kartu.isi.push(blok(polos(`Pembayaran: ${nilaiBayar(bayar)}`)));
@@ -357,7 +331,7 @@ export function teksKartu(masukan: {
       const rencana = sasaran && dibayar !== undefined ? rencanaBayarDraf(data, sasaran.total, dibayar) : null;
       const jumlah = rencana && rencana.jumlah > 0 ? rencana.jumlah : bayar.nominal;
       const teksBayar = jumlah ? `Bayar ${bayar.status === "dp" ? "DP " : ""}${tebal(formatUang(jumlah))}` : `Pembayaran: ${nilaiBayar(bayar)}`;
-      bagian.push(kutipBayar ? dengan(teksBayar, bayar.bukti) : polos(teksBayar));
+      bagian.push(polos(teksBayar));
       if (sasaran && dibayar !== undefined && rencana && rencana.jumlah >= 0) {
         const sisaLama = hitungBayar(sasaran.total, dibayar).sisa;
         const sisaBaru = hitungBayar(sasaran.total, dibayar + rencana.jumlah).sisa;
