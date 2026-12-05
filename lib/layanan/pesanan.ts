@@ -21,12 +21,22 @@ import { ambilPesananRingkas, ambilRingkasUntukDetail } from "./pesanan-ringkas"
 
 type Saring = Pick<QueryDaftarPesanan, "status" | "cari" | "hal" | "per">;
 
-/** Hitungan murni. Pesanan batal hanya tampil di "semua": tidak punya tagihan. */
-export function susunDaftarPesanan(pesanan: PesananRingkas[], { status, cari, hal, per }: Saring): DaftarPesanan {
+/**
+ * Hitungan murni. Pesanan batal hanya tampil di "semua": tidak punya tagihan.
+ * `namaLain`: id pesanan ke nama lain pelanggannya, agar "Bu RT" menemukan pesanan Bu Rina.
+ */
+export function susunDaftarPesanan(
+  pesanan: PesananRingkas[],
+  { status, cari, hal, per }: Saring,
+  namaLain: ReadonlyMap<string, string[]> = new Map(),
+): DaftarPesanan {
   const kunci = cari?.toLowerCase() ?? "";
   const cocok = kunci
-    ? pesanan.filter((baris) => [baris.namaTampil, ...baris.item.map((item) => item.namaMenu)]
-      .some((teks) => teks.toLowerCase().includes(kunci)))
+    ? pesanan.filter((baris) => [
+      baris.namaTampil,
+      ...(namaLain.get(baris.id) ?? []),
+      ...baris.item.map((item) => item.namaMenu),
+    ].some((teks) => teks.toLowerCase().includes(kunci)))
     : pesanan;
   const berstatus = (nilai: StatusBayar) =>
     cocok.filter((baris) => baris.status !== "batal" && baris.statusBayar === nilai);
@@ -72,12 +82,42 @@ export async function daftarPesanan(
   sekarang = new Date(),
 ): Promise<DaftarPesanan> {
   // Status bayar diturunkan dari pembayaran, jadi disaring dan dipotong per halaman setelah dihitung.
-  const pesanan = await ambilPesananRingkas(accountId, {
+  const where = {
     ...saringTanggalKirim(saring.dari, saring.sampai),
     ...(saring.cara ? { cara: saring.cara } : {}),
-  }, model);
+  };
+  const [pesanan, namaLain] = await Promise.all([
+    ambilPesananRingkas(accountId, where, model),
+    saring.cari ? namaLainPerPesanan(accountId, where, model) : new Map<string, string[]>(),
+  ]);
   const berentang = Boolean(saring.dari || saring.sampai);
-  return susunDaftarPesanan(berentang ? pesanan : urutkanTerdekat(pesanan, tanggalJakarta(sekarang)), saring);
+  return susunDaftarPesanan(
+    berentang ? pesanan : urutkanTerdekat(pesanan, tanggalJakarta(sekarang)),
+    saring,
+    namaLain,
+  );
+}
+
+/** Satu kueri: nama lain pelanggan untuk pesanan yang punya pelanggan, hanya bila ada kata cari. */
+async function namaLainPerPesanan(
+  accountId: string,
+  where: WhereOptions<Attributes<Order>>,
+  model?: ModelDb,
+): Promise<Map<string, string[]>> {
+  const baris = await kueriAkun(accountId, model).pesanan.findAll({
+    attributes: ["id"],
+    where,
+    include: [{ association: "pelanggan", attributes: ["namaLain"], required: true }],
+  });
+  const hasil = new Map<string, string[]>();
+  for (const satu of baris) {
+    const { id, pelanggan } = satu.get({ plain: true }) as { id: string; pelanggan?: { namaLain?: unknown } };
+    const nama = Array.isArray(pelanggan?.namaLain)
+      ? pelanggan.namaLain.filter((teks): teks is string => typeof teks === "string")
+      : [];
+    if (nama.length) hasil.set(id, nama);
+  }
+  return hasil;
 }
 
 /** Teks yang disalin pemilik untuk menagih. Null bila tidak ada yang ditagih. */
