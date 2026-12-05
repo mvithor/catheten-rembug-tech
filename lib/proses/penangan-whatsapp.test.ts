@@ -15,7 +15,7 @@ const { kueri, buatDraf, kirimTeks, ambilHariIni, buatTautanMasuk, putuskanDraf 
 }));
 
 vi.mock("@/lib/db", () => ({ kueriAkun: () => kueri }));
-vi.mock("./buat-draf", () => ({ buatDrafDariWhatsApp: buatDraf }));
+vi.mock("./buat-draf", () => ({ buatDrafDariWhatsApp: buatDraf, unduhLampiran: vi.fn() }));
 vi.mock("./setujui", () => ({ putuskanDraf }));
 vi.mock("@/lib/layanan/hari-ini", () => ({ ambilHariIni }));
 vi.mock("@/lib/layanan/masuk", () => ({ buatTautanMasuk }));

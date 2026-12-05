@@ -18,9 +18,11 @@ import { pesanAngkaBelumDipakai } from "@/lib/periksa/batas";
 import { pulihkanIntentPesanan } from "@/lib/periksa/data-usaha";
 import { jawabanUntukDraf, menuKoreksiAmbigu } from "@/lib/periksa/gabung";
 import { menuUntukDraf } from "@/lib/periksa/perubahan";
+import { cariSasaran, namaCocok } from "@/lib/periksa/sasaran";
 import { jawabTanggalKirim, masalahTanggalKirim, tanyaTanggalKirim } from "@/lib/periksa/tanggal";
 import { buatKlienWa, TEKS_BUKAN_PESANAN, TEKS_JUDUL_TANYA, teksKartu } from "@/lib/wa";
 import { TEKS_KARTU_TANPA_PERUBAHAN, TEKS_TANPA_PERUBAHAN, teksSasaranDraf } from "@/lib/wa/teks";
+import { TEKS_BANYAK_PESANAN } from "@/lib/wa/teks-pilah";
 import { kenaliKataAksi, type KataAksi } from "./kata-aksi";
 import { jawabTanya } from "./jawab-tanya";
 import { ambilDrafLama, teksKartuLama } from "./balasan-draf";
@@ -104,7 +106,7 @@ async function balasTeks(kelompok: KelompokPesan, teks: string, tujuan: string) 
   if (!hasil.ok) throw new Error("Balasan WhatsApp gagal dikirim.");
 }
 
-async function unduhLampiran(media: PesanDiklaim[]): Promise<BerkasAI[]> {
+export async function unduhLampiran(media: PesanDiklaim[]): Promise<BerkasAI[]> {
   if (!media.length) return [];
   const klien = buatKlienWa();
   const berkas: BerkasAI[] = [];
@@ -147,6 +149,23 @@ export async function buatDrafDariWhatsApp(
   return hasil?.status === "aksi" ? hasil : undefined;
 }
 
+type HasilBuatDraf =
+  | { status: "aksi"; aksi: KataAksi; draftId: string; ditunda: boolean }
+  | { status: "gagal_baca" | "tanya_pesanan" | "bukan_pesanan" }
+  | { status: "tanpa_sasaran"; pesan: string }
+  | { status: "ok"; draftId: string }
+  | undefined;
+
+/** Kartu pesanan baru atau perubahan yang masih menunggu, dari nomor yang sama, atas nama tersebut. */
+async function drafMenungguBernama(kueri: Kueri, nomorWa: string, nama: string, kecuali?: string) {
+  const baris = await kueri.draf.findAll({
+    where: { status: "menunggu", nomorWa, jenis: { [Op.in]: ["pesanan_baru", "ubah"] } }, attributes: ["id", "data"],
+  });
+  return baris.map((satu) => satu.get({ plain: true }))
+    .filter(({ id, data }) => id !== kecuali && data.pelanggan.nama && namaCocok(nama, [data.pelanggan.nama]))
+    .map(({ id }) => id);
+}
+
 const suaraTunggal = (pesan: PesanDiklaim[]) => pesan.length === 1 && pesan[0].tipe === "suara";
 
 /** Kata aksi dari transkrip suara tunggal yang bukan terusan. */
@@ -163,8 +182,8 @@ export function buatDrafDariWeb(kueri: Kueri, pesan: PesanDiklaim, berkas?: Berk
 
 async function buatDraf(
   kueri: Kueri, pesan: PesanDiklaim[], sekarang: Date,
-  whatsapp?: { kelompok: KelompokPesan; draftAktifId?: string }, berkasWeb?: BerkasAI,
-) {
+  whatsapp?: { kelompok: KelompokPesan; draftAktifId?: string; dialihkan?: boolean }, berkasWeb?: BerkasAI,
+): Promise<HasilBuatDraf> {
   const pertama = pesan[0];
   const kelompok = whatsapp?.kelompok;
   const draftAktifId = whatsapp?.draftAktifId;
@@ -232,6 +251,16 @@ async function buatDraf(
       await kueri.pesanMasuk.update({ transkrip: hasil.data.transkrip }, { where: { id: pertama.id }, transaction });
     });
     return aksiSuara;
+  }
+  // Koreksi yang menyebut nama pelanggan dari kartu lain yang masih menunggu ("pak hendro jadinya 80 box")
+  // ditujukan ke kartu itu, bukan dicari di pesanan tersimpan. Dibaca ulang dengan kartu itu sebagai draf aktif.
+  if (kelompok && hasil && !whatsapp?.dialihkan && hasil.data.intent === "ubah" && hasil.data.pelanggan.nama
+    && !cariSasaran({ ekstraksi: hasil.data, teks, pesananAktif, sekarang }).length) {
+    const lain = await drafMenungguBernama(kueri, kelompok.nomorWa, hasil.data.pelanggan.nama, aktif?.id);
+    if (lain.length === 1) {
+      await kueri.panggilanAi.create(catatanAi(hasil, lain[0]));
+      return buatDraf(kueri, pesan, sekarang, { kelompok, draftAktifId: lain[0], dialihkan: true });
+    }
   }
   if (hasil?.data.intent === "tanya_pesanan") {
     // Tanpa draf. AI hanya mengisi formulir; pencarian dan kalimat jawaban dari program.
@@ -323,6 +352,12 @@ async function buatDraf(
   }
 
   if (!hasil) return;
+  // Satu pesan berisi beberapa pesanan: bot tidak menebak pembagiannya dan tidak membuat kartu.
+  if (kelompok && hasil.data.banyak_pesanan && hasil.data.intent !== "bukan_pesanan") {
+    await kueri.panggilanAi.create(catatanAi(hasil, null));
+    await balasTeks(kelompok, TEKS_BANYAK_PESANAN, "banyak-pesanan");
+    return;
+  }
   if (hasil.data.intent === "bukan_pesanan") {
     await kueri.panggilanAi.create(catatanAi(hasil, null));
     if (kelompok) await balasTeks(kelompok, TEKS_BUKAN_PESANAN, "bukan-pesanan");

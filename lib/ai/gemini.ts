@@ -22,7 +22,11 @@ export const buatKlien = (apiKey: string): KlienGemini =>
 
 export async function panggilGemini(
   klien: KlienGemini,
-  { model, instruksi, bagian, batasWaktuMs }: { model: string; instruksi: string; bagian: Part[]; batasWaktuMs: number },
+  { model, instruksi, bagian, batasWaktuMs, skema = SKEMA_KELUARAN }: {
+    model: string; instruksi: string; bagian: Part[]; batasWaktuMs: number;
+    /** Skema JSON keluaran; bawaan formulir ekstraksi. */
+    skema?: unknown;
+  },
 ) {
   const sinyal = AbortSignal.timeout(batasWaktuMs);
   const habis = new Promise<never>((_, tolak) => {
@@ -35,7 +39,7 @@ export async function panggilGemini(
       config: {
         systemInstruction: instruksi,
         responseMimeType: "application/json",
-        responseJsonSchema: SKEMA_KELUARAN,
+        responseJsonSchema: skema,
         temperature: 0.1,
         abortSignal: sinyal,
       },

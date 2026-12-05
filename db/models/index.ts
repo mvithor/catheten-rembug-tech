@@ -19,6 +19,7 @@ import type {
 import { kolomTabel } from "./kolom-k1";
 import { kolomTabelNomor, kolomTambahanNomor } from "./kolom-nomor";
 import { kolomTambahanKapasitas } from "./kolom-kapasitas";
+import { kolomTambahanKonteks } from "./kolom-konteks";
 import { JenisDrafSchema } from "../../lib/kontrak/data";
 
 // Kolom model = skema G1 ditambah kolom dari migrasi sesudahnya.
@@ -29,9 +30,10 @@ const kolomModel = {
   drafts: {
     ...kolomTabel.drafts,
     ...kolomTambahanNomor.drafts,
+    ...kolomTambahanKonteks.drafts,
     jenis: { ...kolomTabel.drafts.jenis, type: DataTypes.ENUM(...JenisDrafSchema.options) },
   },
-  inbox_messages: { ...kolomTabel.inbox_messages, ...kolomTambahanNomor.inbox_messages },
+  inbox_messages: { ...kolomTabel.inbox_messages, ...kolomTambahanNomor.inbox_messages, ...kolomTambahanKonteks.inbox_messages },
 };
 
 type KolomUmum = { id: string; createdAt: Date; updatedAt: Date };
@@ -82,7 +84,8 @@ export type InboxMessage = ModelTabel<{
   diterimaPada: Date;
   draftId: string | null;
   nomorPengirim: string | null;
-}, "percobaan" | "nomorPengirim">;
+  konteksWaId: string | null;
+}, "percobaan" | "nomorPengirim" | "konteksWaId">;
 
 export type Draft = ModelTabel<{
   accountId: string;
@@ -97,7 +100,8 @@ export type Draft = ModelTabel<{
   ditolakPada: Date | null;
   alasanTolak: string | null;
   nomorWa: string | null;
-}, "pemeriksaan" | "pertanyaan" | "nomorWa">;
+  kartuWaLama: string[];
+}, "pemeriksaan" | "pertanyaan" | "nomorWa" | "kartuWaLama">;
 
 export type AccountNumber = ModelTabel<{
   accountId: string;

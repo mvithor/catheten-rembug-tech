@@ -30,7 +30,10 @@ export function drafMasihBaru(dibuatPada: Date, sekarang: Date) {
 }
 
 export function pilahPesan(
-  pesan: { tipe: TipePesanMasuk; isi: string | null; draftId?: string | null; mediaUrl?: string | null },
+  pesan: {
+    tipe: TipePesanMasuk; isi: string | null; draftId?: string | null; mediaUrl?: string | null;
+    drafKonteks?: { id: string; status: string } | null;
+  },
   drafAktif: DrafAktif | null,
   sekarang: Date,
 ): RutePesan {
@@ -40,22 +43,26 @@ export function pilahPesan(
     return { jenis: "jenis_tidak_didukung" };
   }
 
+  // Balasan (geser) pada kartu yang masih menunggu menunjuk kartu itu, berapa pun kartu lain dan umurnya.
+  const rujuk = pesan.drafKonteks?.status === "menunggu" ? pesan.drafKonteks.id : null;
+
   if (pesan.tipe === "teks") {
     const teks = pesan.isi?.trim().toLowerCase();
     if (teks === "hari ini") return { jenis: "hari_ini" };
     if (teks === "web" || teks === "rekap") return { jenis: "tautan_masuk" };
     // Percobaan ulang memakai draf yang sudah tertaut; pesan baru hanya untuk kartu yang masih baru.
-    const draftId = pesan.draftId ?? (drafAktif && drafMasihBaru(drafAktif.dibuatPada, sekarang) ? drafAktif.id : null);
+    const draftId = pesan.draftId ?? rujuk ?? (drafAktif && drafMasihBaru(drafAktif.dibuatPada, sekarang) ? drafAktif.id : null);
     // Transkrip suara baru ada setelah AI; suara satu kata dikenali di buat-draf.ts.
     // Pesan terusan ("Ya" dari pelanggan) bukan keputusan pemilik.
     const aksi = pesanDiteruskan({ tipe: pesan.tipe, mediaUrl: pesan.mediaUrl ?? null }) ? null : kenaliKataAksi(teks);
     // Dengan lebih dari satu kartu menunggu, kata aksi tidak menunjuk kartu mana. Percobaan ulang
     // yang sudah tertaut ke draf tetap memutus kartu itu.
     const jumlah = drafAktif?.jumlahMenunggu ?? 1;
-    if (draftId && aksi && jumlah > 1 && !pesan.draftId) return { jenis: "aksi_ambigu", jumlah };
+    if (draftId && aksi && jumlah > 1 && !pesan.draftId && !rujuk) return { jenis: "aksi_ambigu", jumlah };
     if (draftId && aksi) return { jenis: "aksi_draf", aksi, draftId };
   }
 
+  if (rujuk) return { jenis: "jawaban_draf", draftId: rujuk };
   if (drafAktif && drafMasihBaru(drafAktif.dibuatPada, sekarang)) {
     return { jenis: "jawaban_draf", draftId: drafAktif.id };
   }

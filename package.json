@@ -13,7 +13,8 @@
     "db:seed": "node --env-file-if-exists=.env.local node_modules/sequelize-cli/lib/sequelize db:seed:all",
     "reset-demo": "node --env-file-if-exists=.env.local --import tsx db/reset-demo.ts",
     "tambah-nomor": "node --env-file-if-exists=.env.local --import tsx scripts/tambah-nomor.ts",
-    "eval": "node --env-file-if-exists=.env.local --import tsx eval/jalankan.ts"
+    "eval": "node --env-file-if-exists=.env.local --import tsx eval/jalankan.ts",
+    "uji:e2e": "node --env-file-if-exists=.env.local --import tsx scripts/uji-e2e/jelajah-1.ts && node --env-file-if-exists=.env.local --import tsx scripts/uji-e2e/jelajah-2.ts && node --env-file-if-exists=.env.local --import tsx scripts/uji-e2e/jelajah-3.ts"
   },
   "dependencies": {
     "@google/genai": "^3.7.0",
