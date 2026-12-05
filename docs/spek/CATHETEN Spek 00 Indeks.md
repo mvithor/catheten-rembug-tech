@@ -31,7 +31,7 @@ Spek sprint CATHETEN. Induk: [[Jogja AI Innovation Sprint 2026]]. **Sumber asli 
 - [x] Naskah voice note ditulis. Perekaman oleh tim (Fase 0b).
 - [x] Repo GitHub `mvithor/catheten-rembug-tech` dibuat 5 Des, masih **privat** dan kosong. Remote `origin` terpasang di repo lokal.
 - Aturan panitia (5 Des): repo **harus publik**; push ke `main` **hanya di lokasi acara** (first commit, komit siang, komit sore); boleh bekerja di luar jam hackathon sampai code freeze.
-- **Push pertama ditahan sampai pengguna memberi kabar.** Repo dibuka publik tepat sebelum push pertama. Jadwal dan daftar pindai: bagian 8 pada Spek 01.
+- [x] **First commit di-push Sabtu 5 Des 09.31** atas kabar pengguna: repo sudah **publik**, `main` di GitHub = `48608d1` (dokumen pra-sprint saja, 4 komit). Push berikutnya: siang, sore, dan akhir. Jadwal dan daftar pindai: bagian 8 pada Spek 01.
 - [ ] Keputusan 6 (izin push, deploy, webhook): menunggu.
 
 ## Belum diuji

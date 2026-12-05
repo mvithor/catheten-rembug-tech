@@ -62,6 +62,9 @@ Bila rundown bergeser, gerbang bergeser sama lamanya. Bila Fase 5 tertunda, P2 d
 
 `main` = hanya yang dipublikasikan ke GitHub, diperbarui Utama saat push di lokasi acara (bagian 8). `sprint` = integrasi dan sumber deploy ke server, dibuat di OPS-1. `tugas/<gerbang>-<nama>` = worker, berbasis `sprint`. Cabang `sprint` dan `tugas/*` tidak pernah di-push.
 
+- `sprint` berada di worktree integrasi tersendiri. DevOps bekerja di sana (fondasi, berkas deploy). Backend dan Frontend punya worktree koordinator masing-masing; worker mereka memakai worktree sendiri berbasis `sprint`.
+- **Hanya Koordinator Utama yang menggabungkan cabang tugas ke `sprint`.** Koordinator mengirim hash komit yang sudah diverifikasi, lalu Utama menggabungkan dan memberi tahu semua. Sebelum mulai tugas baru, ambil `sprint` terbaru.
+
 ## 5. Prioritas
 
 | P | Isi | Bila waktu habis |
@@ -98,9 +101,9 @@ Bila rundown bergeser, gerbang bergeser sama lamanya. Bila Fase 5 tertunda, P2 d
 | 3 | Jam samar disarankan program | Berlaku |
 | 4 | Masuk lewat tautan bot dan kode demo | Berlaku |
 | 5 | Nomor didaftarkan lewat data awal | Berlaku |
-| 6 | Izin deploy ke server tiap gerbang, webhook aktif di nomor CATHETEN | **Belum dijawab** |
+| 6 | Izin deploy ke server tiap gerbang, webhook aktif di nomor CATHETEN | **Disetujui pengguna, Sabtu 5 Des 09.32.** Push ke GitHub tetap menunggu kabar pengguna tiap kali |
 | 7 | Repo GitHub `catheten-rembug-tech` | Dibuat privat 5 Des. **Panitia mewajibkan publik**; dibuka publik saat pengguna memberi kabar, sebelum push pertama |
-| 8 | Push pertama (first commit) | **Ditahan sampai pengguna memberi kabar** |
+| 8 | Push pertama (first commit) | Selesai Sabtu 09.31. Repo publik |
 
 Jawaban panitia (5 Des): boleh bekerja di luar jam hackathon sampai code freeze; push ke `main` harus dilakukan di lokasi acara; repo harus publik. Masih ditanyakan: jam selesai sesi 3, Wi-Fi lokasi, apakah push Minggu pagi sebelum 11.00 boleh.
 
