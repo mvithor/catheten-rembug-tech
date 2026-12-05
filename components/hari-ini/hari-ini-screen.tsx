@@ -13,7 +13,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useData } from "@/hooks/use-data";
 import { INTERVAL_HARIAN_MS, usePerubahanHarian } from "@/hooks/use-harian";
 import type { HariIni, PesananRingkas } from "@/lib/kontrak";
-import { ambilHariIni, ambilTeksTagihan, geserTanggal, HARIAN_MEMAKAI_CONTOH, tanggalDemo } from "@/lib/ui/data/harian";
+import { ambilHariIni, ambilTeksTagihan, geserTanggal, HARIAN_MEMAKAI_CONTOH } from "@/lib/ui/data/harian";
 import { waktuWib } from "@/lib/ui/data/pesanan";
 import { formatJam, formatTanggal } from "@/lib/ui/format";
 import { AlatDapur, DaftarMasak, JadwalHarian, PembayaranHarian, PerubahanHarian } from "./panel-harian";
@@ -98,21 +98,26 @@ function PerluTindakan({ data, gantiTanggal }: { data: HariIni; gantiTanggal: (t
 }
 
 export function HariIniScreen() {
-  const [tanggal, gantiTanggal] = useState<string>();
+  const [pilihan, setPilihan] = useState<{ tanggal: string; hariIni: string }>();
+  const tanggal = pilihan?.tanggal;
   const { data, memuat, galat, muatUlang } = useData(
     (signal) => ambilHariIni(tanggal, signal),
     { kunci: tanggal ?? "hari-ini", segarkanMs: INTERVAL_HARIAN_MS },
   );
   usePerubahanHarian(muatUlang);
-  const hari = tanggal ?? data?.tanggal ?? (HARIAN_MEMAKAI_CONTOH ? tanggalDemo : undefined);
+  const hari = data?.tanggal ?? tanggal;
   const judul = hari ? formatTanggal(hari) : "Hari ini";
   const sekarang = waktuWib(new Date().toISOString());
-  const hariIni = HARIAN_MEMAKAI_CONTOH ? tanggalDemo : sekarang.tanggal;
+  const hariIni = pilihan?.hariIni ?? data?.tanggal;
   const pertama = data?.jadwal.find(({ cara, jamKirim }) => cara === "diantar" && jamKirim);
-  const berikutnya = hari && hari >= hariIni ? data?.jadwal.find(({ status, jamKirim }) =>
+  const berikutnya = hari && hariIni && hari >= hariIni ? data?.jadwal.find(({ status, jamKirim }) =>
     status === "aktif" && jamKirim && (HARIAN_MEMAKAI_CONTOH || hari > hariIni || jamKirim >= sekarang.jam),
   ) : undefined;
   const jumlahBox = data?.daftarMasak.reduce((total, item) => total + item.jumlah, 0);
+
+  function gantiTanggal(tanggal: string) {
+    if (hariIni) setPilihan(tanggal === hariIni ? undefined : { tanggal, hariIni });
+  }
 
   return (
     <div className="hari-screen grid gap-7 md:gap-5">
@@ -155,7 +160,7 @@ export function HariIniScreen() {
           <DaftarMasak daftar={data.daftarMasak} />
         </>
       ) : null}
-      {!galat && data && (
+      {!galat && data && hariIni && (
         <>
           <PitaHari pita={data.pita} tanggal={data.tanggal} hariIni={hariIni} gantiTanggal={gantiTanggal} />
           {data.jadwal.length === 0 ? (
