@@ -1,13 +1,19 @@
-import { kontrakWeb } from "@/lib/kontrak";
+import { kontrakWeb, type StatusDraf } from "@/lib/kontrak";
 import { kueriAkun } from "@/lib/db";
 import { batasAiTercapai, tandaiPesanKenaBatas } from "@/lib/layanan/batas-ai";
 import { ambilHariIni } from "@/lib/layanan/hari-ini";
 import { buatTautanMasuk } from "@/lib/layanan/masuk";
 import type { KelompokPesan } from "@/lib/layanan/pesan-masuk";
-import { buatKlienWa, TEKS_BATAS_PEMAKAIAN, TEKS_TOLAK, teksHariIni, teksTersimpan, teksUbah } from "@/lib/wa";
+import { jamJakarta } from "@/lib/periksa";
+import {
+  buatKlienWa, TEKS_BATAS_PEMAKAIAN, TEKS_KARTU_TIDAK_BERLAKU, TEKS_TOLAK, teksDrafSudahDitolak, teksHariIni,
+  teksPesananSudahTersimpan, teksTersimpan, teksUbah, teksUbahSudahTersimpan,
+} from "@/lib/wa";
 import { buatDrafDariWhatsApp } from "./buat-draf";
 import { putuskanDraf } from "./setujui";
 import type { PenanganPesan } from "./penyapu";
+
+type AksiDraf = "setujui" | "ubah" | "tolak";
 
 async function balas(kelompok: KelompokPesan, teks: string, kunci: string) {
   const klien = buatKlienWa();
@@ -34,24 +40,69 @@ async function konfirmasi(accountId: string, draftId: string, orderId: string) {
   });
 }
 
+type DrafLama = {
+  status: StatusDraf;
+  orderId: string | null;
+  disetujuiPada: Date | null;
+  ditolakPada: Date | null;
+  updatedAt: Date;
+};
+
+async function ambilDrafLama(accountId: string, draftId: string): Promise<DrafLama | null> {
+  const baris = await kueriAkun(accountId).draf.findOne({
+    where: { id: draftId }, attributes: ["status", "orderId", "disetujuiPada", "ditolakPada", "updatedAt"],
+  });
+  return baris ? baris.get({ plain: true }) as DrafLama : null;
+}
+
+/** Balasan untuk tombol atau teks yang menunjuk kartu yang tidak lagi menunggu. */
+async function teksKartuLama(accountId: string, draf: DrafLama | null, aksi: AksiDraf) {
+  if (draf?.status === "ditolak") return teksDrafSudahDitolak(jamJakarta(draf.ditolakPada ?? draf.updatedAt));
+  if (draf?.status !== "disetujui" || !draf.orderId) return TEKS_KARTU_TIDAK_BERLAKU;
+  // Tautan masuk belum mendukung tujuan halaman, jadi yang dikirim tautan masuk biasa.
+  const tautan = await buatTautanMasuk(accountId);
+  if (aksi === "ubah") return teksUbahSudahTersimpan(tautan);
+  const pesanan = await kueriAkun(accountId).pesanan.findOne({
+    where: { id: draf.orderId }, attributes: ["namaTampil"],
+  });
+  const nama = pesanan?.getDataValue("namaTampil");
+  return teksPesananSudahTersimpan({
+    nama: nama && nama !== "Tanpa nama" ? nama : null,
+    jam: jamJakarta(draf.disetujuiPada ?? draf.updatedAt),
+    tautan,
+  });
+}
+
+/**
+ * Setiap tombol atau teks ya/setujui/tolak dibalas tepat sekali per pesan: kunci kirim memakai
+ * ID pesan, sehingga percobaan ulang tidak menggandakan balasan, dan dua ketukan menjadi dua pesan.
+ */
 const aksiDraf: NonNullable<PenanganPesan["aksi_draf"]> = async (kelompok, { aksi, draftId }) => {
-  if (!kontrakWeb["POST draf/:id/setujui"].parameter.safeParse({ id: draftId }).success) return;
   const { accountId, pesan: [pesan] } = kelompok;
   const kunci = `${aksi}:${pesan.id}`;
+  if (!kontrakWeb["POST draf/:id/setujui"].parameter.safeParse({ id: draftId }).success) {
+    await balas(kelompok, TEKS_KARTU_TIDAK_BERLAKU, kunci);
+    return;
+  }
 
   if (aksi === "ubah") {
-    const draf = await kueriAkun(accountId).draf.findOne({
-      where: { id: draftId, status: "menunggu" }, attributes: ["id"],
-    });
-    if (draf) await balas(kelompok, teksUbah(await buatTautanMasuk(accountId)), kunci);
+    const draf = await ambilDrafLama(accountId, draftId);
+    const teks = draf?.status === "menunggu"
+      ? teksUbah(await buatTautanMasuk(accountId))
+      : await teksKartuLama(accountId, draf, aksi);
+    await balas(kelompok, teks, kunci);
     return;
   }
 
   const hasil = await putuskanDraf({ accountId, draftId, aksi, pesanId: pesan.id });
   if (hasil.status === "belum_lengkap") await balas(kelompok, hasil.pesan, kunci);
-  if (hasil.status === "ditolak" && hasil.balas) await balas(kelompok, TEKS_TOLAK, kunci);
-  if (hasil.status === "disetujui" && hasil.balas) {
+  else if (hasil.status === "ditolak" && hasil.balas) await balas(kelompok, TEKS_TOLAK, kunci);
+  else if (hasil.status === "disetujui" && hasil.balas) {
     await balas(kelompok, await konfirmasi(accountId, draftId, hasil.orderId), kunci);
+  } else {
+    // Kartu sudah diputus oleh pesan lain, digantikan, atau tidak ada.
+    const draf = hasil.status === "tidak_ada" ? null : await ambilDrafLama(accountId, draftId);
+    await balas(kelompok, await teksKartuLama(accountId, draf, aksi), kunci);
   }
 };
 

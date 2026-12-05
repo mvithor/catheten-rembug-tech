@@ -44,3 +44,15 @@ export function hariDisebut(teks: string): number[] {
   }
   return [...hari];
 }
+
+const formatJamJakarta = new Intl.DateTimeFormat("en-GB", {
+  timeZone: "Asia/Jakarta",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+});
+
+/** Jam "HH:MM" di Asia/Jakarta. Tampilan tetap lewat `formatJam`. */
+export function jamJakarta(waktu: Date): string {
+  return formatJamJakarta.format(waktu);
+}
