@@ -3,8 +3,10 @@ import { Op, type Attributes, type Transaction, type WhereOptions } from "sequel
 import type { ModelDb, Order } from "@/db/models";
 import {
   PesananDetailSchema,
+  type BatalPesanan,
   type DaftarPesanan,
   type PesananDetail,
+  type PesananDibatalkan,
   type PesananRingkas,
   type QueryDaftarPesanan,
   type StatusBayar,
@@ -19,12 +21,23 @@ import { ambilPesananRingkas, ambilRingkasUntukDetail } from "./pesanan-ringkas"
 
 type Saring = Pick<QueryDaftarPesanan, "status" | "cari" | "hal" | "per">;
 
-/** Hitungan murni. Pesanan batal hanya tampil di "semua": tidak punya tagihan. */
-export function susunDaftarPesanan(pesanan: PesananRingkas[], { status, cari, hal, per }: Saring): DaftarPesanan {
+/**
+ * Hitungan murni. Pesanan batal hanya tampil di "semua": tidak punya tagihan.
+ * `namaPelanggan`: id pesanan ke nama terkini dan nama lain pelanggannya, agar "Bu RT"
+ * menemukan pesanan yang dicatat sebagai "Bu Rina".
+ */
+export function susunDaftarPesanan(
+  pesanan: PesananRingkas[],
+  { status, cari, hal, per }: Saring,
+  namaPelanggan: ReadonlyMap<string, string[]> = new Map(),
+): DaftarPesanan {
   const kunci = cari?.toLowerCase() ?? "";
   const cocok = kunci
-    ? pesanan.filter((baris) => [baris.namaTampil, ...baris.item.map((item) => item.namaMenu)]
-      .some((teks) => teks.toLowerCase().includes(kunci)))
+    ? pesanan.filter((baris) => [
+      baris.namaTampil,
+      ...(namaPelanggan.get(baris.id) ?? []),
+      ...baris.item.map((item) => item.namaMenu),
+    ].some((teks) => teks.toLowerCase().includes(kunci)))
     : pesanan;
   const berstatus = (nilai: StatusBayar) =>
     cocok.filter((baris) => baris.status !== "batal" && baris.statusBayar === nilai);
@@ -61,7 +74,7 @@ export function urutkanTerdekat(pesanan: PesananRingkas[], hariIni: string): Pes
 
 /**
  * Dengan saringan tanggal terurut naik; tanpa itu memakai urutan bawaan (hari ini WIB).
- * Dua kueri untuk berapa pun barisnya.
+ * Dua kueri untuk berapa pun barisnya; tiga bila ada kata cari (nama pelanggan).
  */
 export async function daftarPesanan(
   accountId: string,
@@ -70,12 +83,44 @@ export async function daftarPesanan(
   sekarang = new Date(),
 ): Promise<DaftarPesanan> {
   // Status bayar diturunkan dari pembayaran, jadi disaring dan dipotong per halaman setelah dihitung.
-  const pesanan = await ambilPesananRingkas(accountId, {
+  const where = {
     ...saringTanggalKirim(saring.dari, saring.sampai),
     ...(saring.cara ? { cara: saring.cara } : {}),
-  }, model);
+  };
+  const [pesanan, namaPelanggan] = await Promise.all([
+    ambilPesananRingkas(accountId, where, model),
+    saring.cari ? namaPelangganPerPesanan(accountId, where, model) : new Map<string, string[]>(),
+  ]);
   const berentang = Boolean(saring.dari || saring.sampai);
-  return susunDaftarPesanan(berentang ? pesanan : urutkanTerdekat(pesanan, tanggalJakarta(sekarang)), saring);
+  return susunDaftarPesanan(
+    berentang ? pesanan : urutkanTerdekat(pesanan, tanggalJakarta(sekarang)),
+    saring,
+    namaPelanggan,
+  );
+}
+
+/**
+ * Satu kueri, hanya bila ada kata cari: nama terkini dan nama lain pelanggan untuk pesanan yang
+ * punya pelanggan. Nama terkini dipakai karena `nama_tampil` adalah nama saat dicatat.
+ */
+async function namaPelangganPerPesanan(
+  accountId: string,
+  where: WhereOptions<Attributes<Order>>,
+  model?: ModelDb,
+): Promise<Map<string, string[]>> {
+  const baris = await kueriAkun(accountId, model).pesanan.findAll({
+    attributes: ["id"],
+    where,
+    include: [{ association: "pelanggan", attributes: ["nama", "namaLain"], required: true }],
+  });
+  const hasil = new Map<string, string[]>();
+  for (const satu of baris) {
+    const { id, pelanggan } = satu.get({ plain: true }) as { id: string; pelanggan?: { nama?: unknown; namaLain?: unknown } };
+    const nama = [pelanggan?.nama, ...(Array.isArray(pelanggan?.namaLain) ? pelanggan.namaLain : [])]
+      .filter((teks): teks is string => typeof teks === "string" && teks.trim() !== "");
+    if (nama.length) hasil.set(id, nama);
+  }
+  return hasil;
 }
 
 /** Teks yang disalin pemilik untuk menagih. Null bila tidak ada yang ditagih. */
@@ -233,4 +278,57 @@ export async function ubahPesanan(
   });
 
   return ringkasSatu(accountId, id, db);
+}
+
+export const ALASAN_TOLAK_PESANAN_BATAL = "Pesanan sudah dibatalkan";
+
+/**
+ * Batalkan pesanan aktif dari web. Satu transaksi: status, satu baris riwayat, dan penolakan
+ * draf menunggu (ubah, batal, info bayar) yang menunjuk pesanan ini, agar tidak ada kartu yang
+ * menunggu untuk pesanan yang sudah batal. Kirim ulang untuk pesanan yang sudah batal tidak
+ * menulis riwayat. Pembayaran tidak dihapus; jumlahnya dikembalikan agar pemilik tahu berapa
+ * yang perlu dikembalikan ke pelanggan.
+ */
+export async function batalkanPesanan(
+  accountId: string,
+  id: string,
+  { alasan }: BatalPesanan,
+  db: DbTulis = getDb(),
+): Promise<PesananDibatalkan> {
+  const kueri = kueriAkun(accountId, db.model);
+  const alasanRapi = alasan?.trim() || null;
+
+  const sudahBatal = await db.sequelize.transaction(async (transaction) => {
+    // Urutan kunci sama dengan putuskanDraf (draf lalu pesanan), agar keduanya tidak saling menunggu.
+    const drafSasaran = { orderId: id, status: "menunggu" as const, jenis: { [Op.ne]: "pesanan_baru" as const } };
+    const drafMenunggu = await kueri.draf.findAll({
+      attributes: ["id"], where: drafSasaran, transaction, lock: transaction.LOCK.UPDATE,
+    });
+    const baris = await kueri.pesanan.findOne({ where: { id }, transaction, lock: transaction.LOCK.UPDATE });
+    if (!baris) throw new GalatLayanan(404, "pesanan_tidak_ada", "Pesanan tidak ditemukan.");
+    const status = baris.getDataValue("status");
+    if (status !== "aktif" && status !== "batal") {
+      throw new GalatLayanan(409, "pesanan_selesai", "Pesanan yang sudah selesai tidak bisa dibatalkan.");
+    }
+    if (drafMenunggu.length) {
+      await kueri.draf.update({
+        status: "ditolak", ditolakPada: new Date(), alasanTolak: ALASAN_TOLAK_PESANAN_BATAL,
+      }, { where: drafSasaran, transaction });
+    }
+    if (status === "batal") return true;
+
+    await kueri.pesanan.update({ status: "batal" }, { where: { id }, transaction });
+    await kueri.riwayatPesanan.create({
+      orderId: id,
+      draftId: null,
+      jenis: "batal",
+      keterangan: (alasanRapi ? `Pesanan dibatalkan. Alasan: ${alasanRapi}` : "Pesanan dibatalkan.").slice(0, 255),
+      sebelum: { status },
+      sesudah: { status: "batal" },
+    }, { transaction });
+    return false;
+  });
+
+  const pesanan = await ringkasSatu(accountId, id, db);
+  return { pesanan, perluDikembalikan: pesanan.dibayar, sudahBatal };
 }

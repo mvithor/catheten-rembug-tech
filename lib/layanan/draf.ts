@@ -157,7 +157,10 @@ export async function ubahDraf(accountId: string, draftId: string, isi: UbahDraf
     if (isi.tanggalKirim && !cek.data.kirim.tanggal) {
       return { status: "isian_salah", pesan: "Pilih tanggal kirim yang belum lewat." };
     }
-    const orderId = lama.jenis === "pesanan_baru" || isi.orderId === null
+    // Sasaran lama yang tidak aktif lagi (dibatalkan atau lewat) tidak diganti diam-diam oleh
+    // pesanan lain yang kebetulan cocok namanya: pemilik memilih ulang.
+    const sasaranLamaHilang = isi.orderId === undefined && Boolean(lama.orderId) && !dipilih;
+    const orderId = lama.jenis === "pesanan_baru" || isi.orderId === null || sasaranLamaHilang
       ? null
       : dipilih?.id ?? cek.orderId;
     const nilai = nilaiSesudah(cek.data, menu, calon.find(({ id }) => id === orderId));

@@ -186,6 +186,19 @@ export const PesananDetailSchema = PesananRingkasSchema.extend({
 export const UbahPesananSchema = UbahDrafSchema.extend({ alasan: TeksIsianSchema });
 export const CatatPembayaranSchema = PembayaranSchema.partial({ cara: true, catatan: true });
 
+/** Panjang alasan batal maksimum. Kosong dianggap tanpa alasan. */
+export const MAKS_ALASAN_BATAL = 200;
+export const BatalPesananSchema = z.strictObject({
+  alasan: z.string().trim().max(MAKS_ALASAN_BATAL).optional(),
+});
+export const PesananDibatalkanSchema = z.strictObject({
+  pesanan: PesananRingkasSchema,
+  /** Pembayaran yang sudah tercatat. Tidak dihapus; pemilik mengembalikannya di luar aplikasi. */
+  perluDikembalikan: RupiahSchema,
+  /** True bila pesanan sudah batal sebelum permintaan ini (kirim ulang). */
+  sudahBatal: z.boolean(),
+});
+
 export const QueryPenjualanSchema = z.strictObject({
   bulan: BulanSchema.or(FilterKosongSchema).optional(),
 });
@@ -300,6 +313,8 @@ export type DaftarPesanan = z.infer<typeof DaftarPesananSchema>;
 export type PesananDetail = z.infer<typeof PesananDetailSchema>;
 export type UbahPesanan = z.infer<typeof UbahPesananSchema>;
 export type CatatPembayaran = z.infer<typeof CatatPembayaranSchema>;
+export type BatalPesanan = z.infer<typeof BatalPesananSchema>;
+export type PesananDibatalkan = z.infer<typeof PesananDibatalkanSchema>;
 export type QueryPenjualan = z.infer<typeof QueryPenjualanSchema>;
 export type Penjualan = z.infer<typeof PenjualanSchema>;
 export type QueryPelanggan = z.infer<typeof QueryPelangganSchema>;
@@ -333,6 +348,11 @@ export const kontrakWeb = {
     parameter: ParameterIdSchema,
     body: CatatPembayaranSchema,
     keluaran: PesananRingkasSchema,
+  },
+  "POST pesanan/:id/batal": {
+    parameter: ParameterIdSchema,
+    body: BatalPesananSchema,
+    keluaran: PesananDibatalkanSchema,
   },
   "GET penjualan": { query: QueryPenjualanSchema, keluaran: PenjualanSchema },
   "GET pelanggan": { query: QueryPelangganSchema, keluaran: DaftarPelangganSchema },

@@ -28,6 +28,13 @@ describe("logika layar pesanan", () => {
     ]);
   });
 
+  it("tidak menghitung box pesanan batal, tetapi tetap menampilkan barisnya", () => {
+    const [pertama, kedua] = (contoh.baris as PesananRingkas[]).filter((baris) => baris.tanggalKirim === "2026-12-06");
+    const [kelompok] = kelompokPerTanggal([pertama, { ...kedua, status: "batal" }]);
+    expect(kelompok.baris).toHaveLength(2);
+    expect(kelompok.totalBox).toBe(pertama.totalBox);
+  });
+
   it("menandai bukti tanpa mengubah isi pesan, juga bila bertumpuk", () => {
     const potongan = potongKutipan(detail.kutipan.teksAsli, detail.kutipan.bukti);
     expect(potongan.map((p) => p.teks).join("")).toBe(detail.kutipan.teksAsli);

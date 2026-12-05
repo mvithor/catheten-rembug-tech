@@ -23,6 +23,14 @@ describe("saring dan halaman daftar pesanan", () => {
     expect(susunDaftarPesanan(contoh, saring({ hal: "2", per: "5" }))).toMatchObject({ total: 8, baris: { length: 3 } });
   });
 
+  it("mencari nama lain pelanggan, tanpa beda huruf besar", () => {
+    const namaLain = new Map([[contoh[1].id, ["Bu RT", "Ibu Rina Wati"]]]);
+    expect(susunDaftarPesanan(contoh, saring({ cari: "bu rt" }), namaLain).baris.map((baris) => baris.id))
+      .toEqual([contoh[1].id]);
+    expect(susunDaftarPesanan(contoh, saring({ cari: "WATI" }), namaLain).total).toBe(1);
+    expect(susunDaftarPesanan(contoh, saring({ cari: "bu rt" })).total).toBe(0);
+  });
+
   it("tidak menghitung pesanan batal sebagai tagihan", () => {
     const batal = { ...contoh[3], status: "batal" as const };
     const hasil = susunDaftarPesanan([batal], saring());
@@ -77,6 +85,13 @@ function dbUji(banyak: number, ada = true) {
   vi.spyOn(sequelize, "query").mockImplementation((async (perintah: string) => {
     sql.push(perintah);
     if (perintah.includes("SUM(")) return nomor.map((n) => ({ orderId: uuid(n), dibayar: "40000" }));
+    if (perintah.includes('"customers"')) {
+      return nomor.map((n) => Order.build({
+        id: uuid(n), pelanggan: { nama: n === 2 ? "Bu Sekar" : `Pelanggan ${n}`, namaLain: n === 1 ? ["Bu RT"] : [] },
+      } as never, {
+        raw: true, include: [{ association: Order.associations.pelanggan }],
+      }));
+    }
     if (perintah.includes('"kutipan" FROM "public"."orders"')) {
       return ada ? Order.build({ kutipan: { teksAsli: "Pesan tumpeng 2", bukti: ["tumpeng 2"] } } as never, { raw: true }) : null;
     }
@@ -106,6 +121,24 @@ describe("kueri daftar dan detail pesanan", () => {
     expect(sql[0]).toContain("'diambil'");
     expect(hasil).toMatchObject({ total: banyak, jumlahPerStatus: { dp: banyak } });
     expect(hasil.baris).toHaveLength(Math.min(banyak, 10));
+  });
+
+  it.each([1, 50])("cari dengan %i pesanan: satu kueri nama lain milik akun", async (banyak) => {
+    const { model, sql } = dbUji(banyak);
+    const hasil = await daftarPesanan(akun, saring({ cari: "bu rt", cara: "diambil" }), model);
+    expect(sql).toHaveLength(3);
+    for (const perintah of sql) expect(perintah).toContain(`'${akun}'`);
+    const kueriNama = sql.find((perintah) => perintah.includes('"customers"'));
+    expect(kueriNama).toContain("'diambil'");
+    expect(hasil.baris.map((baris) => baris.id)).toEqual([uuid(1)]);
+    expect(kueriNama).toContain('"pelanggan"."nama"');
+  });
+
+  it("cari mencocokkan nama pelanggan terkini walau nama saat dicatat berbeda", async () => {
+    const { model, sql } = dbUji(3);
+    const hasil = await daftarPesanan(akun, saring({ cari: "sekar" }), model);
+    expect(sql).toHaveLength(3);
+    expect(hasil.baris.map((baris) => baris.id)).toEqual([uuid(2)]);
   });
 
   it.each([1, 50])("detail dengan %i riwayat dan pembayaran: enam kueri", async (banyak) => {

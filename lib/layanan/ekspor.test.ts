@@ -1,8 +1,11 @@
 import ExcelJS from "exceljs";
-import { describe, expect, it } from "vitest";
+import { Sequelize } from "sequelize";
+import { describe, expect, it, vi } from "vitest";
+import { siapkanModel } from "@/db/models";
+import { opsiKoneksi } from "@/lib/db/koneksi";
 import { DaftarPesananSchema } from "@/lib/kontrak";
 import mockPesanan from "@/mock/pesanan.json";
-import { amankanTeks, susunEkspor } from "./ekspor";
+import { amankanTeks, eksporPesanan, susunEkspor } from "./ekspor";
 
 const contoh = DaftarPesananSchema.parse(mockPesanan).baris;
 
@@ -42,5 +45,23 @@ describe("unduhan Excel", () => {
     expect(buku.worksheets).toHaveLength(1);
     expect(buku.worksheets[0].rowCount).toBe(2);
     expect(buku.worksheets[0].getRow(2).getCell(3).value).toBe(40);
+  });
+});
+
+describe("kueri unduhan Excel", () => {
+  it("pesanan batal tidak ikut ke lembar mana pun", async () => {
+    const akun = "10000000-0000-4000-8000-000000000000";
+    const sequelize = new Sequelize(opsiKoneksi("postgresql://fixture@invalid.example/contoh"));
+    const sql: string[] = [];
+    vi.spyOn(sequelize, "query").mockImplementation((async (perintah: string) => {
+      sql.push(perintah);
+      return [];
+    }) as never);
+    await eksporPesanan(akun, { dari: "2026-12-01", sampai: "2026-12-31", isi: ["pesanan", "masak", "bayar"] },
+      siapkanModel(sequelize));
+    expect(sql).toHaveLength(1);
+    expect(sql[0]).toContain("!= 'batal'");
+    expect(sql[0]).toContain(`'${akun}'`);
+    await sequelize.close();
   });
 });
