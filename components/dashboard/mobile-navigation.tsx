@@ -15,7 +15,6 @@ import {
 } from "@/components/ui/drawer";
 import {
   halamanAktif,
-  demo,
   hariIni,
   pengaturan,
   perluDicek,
@@ -93,7 +92,7 @@ function MoreMenu({ pathname, open, setOpen }: {
   );
 }
 
-export function MobileNavigation({ pathname }: { pathname: string }) {
+export function MobileNavigation({ pathname, menunggu }: { pathname: string; menunggu?: number }) {
   const [moreOpen, setMoreOpen] = useState(false);
   return (
     <nav
@@ -120,10 +119,9 @@ export function MobileNavigation({ pathname }: { pathname: string }) {
               )}
             >
               <Icon className={cn("size-5", !active && !isAdd && "text-input")} aria-hidden="true" strokeWidth={1.75} />
-              {href === perluDicek.href && (
+              {href === perluDicek.href && menunggu !== undefined && menunggu > 0 && (
                 <span className="absolute -top-1 right-0 min-w-[1.125rem] rounded-full bg-perlu-cek px-1 text-xs leading-[1.125rem] font-bold text-white">
-                  <span className="sr-only">Contoh, </span>
-                  {demo.menunggu}
+                  {menunggu}
                   <span className="sr-only"> pesanan yang perlu dicek</span>
                 </span>
               )}

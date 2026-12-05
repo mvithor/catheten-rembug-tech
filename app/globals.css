@@ -129,6 +129,10 @@
     cursor: pointer;
   }
 
+  :where(button:disabled) {
+    cursor: not-allowed;
+  }
+
   :where(a[href], button):focus-visible {
     outline: 2px solid var(--primary);
     outline-offset: 2px;
@@ -166,6 +170,87 @@
   bottom: var(--bottom-bar-height);
   background: var(--scrim);
   backdrop-filter: none;
+}
+
+[data-slot="drawer-content"].picker-drawer,
+[data-slot="drawer-overlay"].picker-overlay,
+[data-slot="alert-dialog-overlay"] {
+  animation: none !important;
+  transition: none !important;
+}
+
+[data-slot="drawer-content"].picker-drawer[data-vaul-drawer-direction="bottom"] {
+  bottom: var(--bottom-bar-height);
+  max-height: calc(100dvh - var(--bottom-bar-height) - 1rem);
+  margin-top: 0;
+  border: 0;
+  border-radius: 16px 16px 0 0;
+}
+
+.picker-drawer[data-slot="drawer-content"]::after {
+  display: none;
+}
+
+.picker-drawer > :first-child {
+  width: 2.5rem;
+  margin-top: 0.625rem;
+  background: var(--zaitun-500);
+}
+
+.picker-overlay[data-slot="drawer-overlay"],
+[data-slot="alert-dialog-overlay"] {
+  background: var(--scrim);
+  backdrop-filter: none;
+}
+
+.picker-overlay[data-slot="drawer-overlay"] {
+  bottom: var(--bottom-bar-height);
+}
+
+[data-sonner-toast].notifikasi-dashboard {
+  gap: 0.5rem;
+  border: 0;
+  border-radius: 12px;
+  box-shadow: var(--shadow-popup);
+}
+
+[data-sonner-toast].notifikasi-dashboard [data-button] {
+  min-height: 36px;
+  background: var(--background);
+  color: var(--foreground);
+  font-weight: 600;
+}
+
+@media (max-width: 767px) {
+  [data-sonner-toast].notifikasi-dashboard [data-button] {
+    min-height: 44px;
+  }
+
+  .hari-pita {
+    scrollbar-width: thin;
+  }
+}
+
+@media print {
+  body:has(.hari-masak) * {
+    visibility: hidden;
+  }
+
+  body:has(.hari-masak) :is(.hari-judul, .hari-masak, .hari-masak *) {
+    visibility: visible;
+  }
+
+  .hari-judul {
+    position: absolute;
+    top: 0;
+    left: 0;
+  }
+
+  body:has(.hari-masak) .hari-masak {
+    position: absolute;
+    inset: 2.5rem 0 auto;
+    background: white;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

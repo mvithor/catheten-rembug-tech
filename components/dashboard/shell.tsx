@@ -28,6 +28,11 @@ import {
   SidebarProvider,
 } from "@/components/ui/sidebar";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { useData } from "@/hooks/use-data";
+import { Wordmark } from "./wordmark";
+import { usePerubahanHarian } from "@/hooks/use-harian";
+import { ambilRingkas } from "@/lib/ui/data/harian";
+import { Toaster } from "@/components/ui/sonner";
 import { MobileNavigation } from "./mobile-navigation";
 import {
   demo,
@@ -42,7 +47,7 @@ import {
   usaha,
 } from "./navigation";
 
-function OwnerAvatar() {
+export function OwnerAvatar() {
   return (
     <Avatar size="lg" aria-hidden="true" className="after:hidden">
       <AvatarFallback className="bg-primary font-bold text-primary-foreground">
@@ -52,15 +57,15 @@ function OwnerAvatar() {
   );
 }
 
-function DesktopMenu({ pathname }: { pathname: string }) {
+function DesktopMenu({ pathname, menunggu }: { pathname: string; menunggu?: number }) {
   const addActive = halamanAktif(pathname, tambah.href);
   const settingsActive = halamanAktif(pathname, pengaturan.href);
   return (
     <Sidebar variant="inset" className="py-5 [&_[data-slot=sidebar-inner]]:gap-2">
       <SidebarHeader className="gap-4 px-3">
         <div className="px-2">
-          <p className="text-base font-bold text-foreground">CATHETEN</p>
-          <p className="text-caption text-muted-foreground">{demo.usaha}</p>
+          <Wordmark className="w-36" />
+          <p className="mt-1 text-caption text-muted-foreground">{demo.usaha}</p>
         </div>
         <Button
           asChild
@@ -93,10 +98,9 @@ function DesktopMenu({ pathname }: { pathname: string }) {
                         <Link href={href} aria-current={pathname === href ? "page" : undefined}>
                           <Icon aria-hidden="true" strokeWidth={1.75} className="text-primary" />
                           <span>{label}</span>
-                          {href === perluDicek.href && (
+                          {href === perluDicek.href && menunggu !== undefined && menunggu > 0 && (
                             <span className="ml-auto min-w-5 rounded-full bg-perlu-cek px-1.5 text-center text-xs leading-5 font-bold text-white">
-                              <span className="sr-only">Contoh, </span>
-                              {demo.menunggu}
+                              {menunggu}
                               <span className="sr-only"> pesanan</span>
                             </span>
                           )}
@@ -148,11 +152,13 @@ function DesktopMenu({ pathname }: { pathname: string }) {
   );
 }
 
-function DashboardHeader({ pathname }: { pathname: string }) {
+function DashboardHeader({ pathname, menunggu }: { pathname: string; menunggu?: number }) {
   const { judul, induk } = judulHalaman(pathname);
+  const diCek = halamanAktif(pathname, perluDicek.href);
   return (
     <header>
       <div className="hidden min-h-13 flex-wrap items-center gap-3 border-b px-6 py-2 md:flex">
+        <Wordmark className="order-last ml-auto w-26" />
         <Breadcrumb aria-label="Jejak halaman">
           <BreadcrumbList>
             {induk && induk !== hariIni && (
@@ -174,8 +180,8 @@ function DashboardHeader({ pathname }: { pathname: string }) {
           Data contoh
         </Badge>
       </div>
-      <div className="flex min-h-23 items-start gap-3 px-5 pt-6 pb-4 md:hidden">
-        {induk && (
+      {pathname !== "/" && <div className="flex min-h-23 items-start gap-3 px-5 pt-6 pb-4 md:hidden">
+        {induk && !diCek && (
           <Button
             variant="ghost"
             size="icon"
@@ -188,11 +194,12 @@ function DashboardHeader({ pathname }: { pathname: string }) {
           </Button>
         )}
         <div className="min-w-0 flex-1">
-          <p aria-hidden="true" className={induk ? "text-detail-title font-bold" : "text-mobile-title font-bold"}>{judul}</p>
-          <p className="text-caption text-muted-foreground">{demo.usaha} · Data contoh</p>
+          <Wordmark className="mb-1 w-22" />
+          <p aria-hidden="true" className={induk && !diCek ? "text-detail-title font-bold" : "text-mobile-title font-bold"}>{diCek ? perluDicek.label : judul}</p>
+          <p className="text-caption text-muted-foreground">{diCek && menunggu !== undefined ? menunggu + " pesanan" : demo.usaha} · Data contoh</p>
         </div>
-        {!induk && <OwnerAvatar />}
-      </div>
+        {(!induk || diCek) && <OwnerAvatar />}
+      </div>}
     </header>
   );
 }
@@ -200,19 +207,28 @@ function DashboardHeader({ pathname }: { pathname: string }) {
 export function DashboardShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const isMobile = useIsMobile();
+  const { data: ringkas, muatUlang } = useData(ambilRingkas, { kunci: "ringkas", segarkanMs: 10_000 });
+  usePerubahanHarian(muatUlang);
   return (
     <SidebarProvider
       open
       keyboardShortcut={false}
     >
-      {!isMobile && <DesktopMenu pathname={pathname} />}
+      {!isMobile && <DesktopMenu pathname={pathname} menunggu={ringkas?.menunggu} />}
       <SidebarInset className="min-w-0 bg-background md:rounded-inset md:bg-card md:shadow-panel">
-        <DashboardHeader pathname={pathname} />
-        <div className="px-5 pb-[calc(var(--bottom-bar-height)+1.75rem)] md:p-6">
+        <DashboardHeader pathname={pathname} menunggu={ringkas?.menunggu} />
+        <div className={pathname === "/" ? "px-5 pt-6 pb-[calc(var(--bottom-bar-height)+1.75rem)] md:p-6" : "px-5 pb-[calc(var(--bottom-bar-height)+1.75rem)] md:p-6"}>
           {children}
         </div>
       </SidebarInset>
-      <MobileNavigation key={isMobile ? "mobile" : "desktop"} pathname={pathname} />
+      <MobileNavigation key={isMobile ? "mobile" : "desktop"} pathname={pathname} menunggu={ringkas?.menunggu} />
+      <Toaster
+        theme="light"
+        position="bottom-right"
+        offset="1rem"
+        mobileOffset={{ bottom: pathname.startsWith("/cek") ? "calc(var(--bottom-bar-height) + 5rem)" : "calc(var(--bottom-bar-height) + 0.5rem)", left: "0.5rem", right: "0.5rem" }}
+        toastOptions={{ className: "notifikasi-dashboard" }}
+      />
     </SidebarProvider>
   );
 }
