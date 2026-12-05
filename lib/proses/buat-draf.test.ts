@@ -1,3 +1,4 @@
+import { Op } from "sequelize";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ekstraksi, item, kirim, MENU, pesanan, SEKARANG } from "@/lib/periksa/contoh";
 import type { KelompokPesan } from "@/lib/layanan/pesan-masuk";
@@ -57,7 +58,7 @@ beforeEach(() => {
   kueri.draf.findAll.mockResolvedValue([]);
   kueri.pesanMasuk.findAll.mockResolvedValue([]);
   ekstrak.mockResolvedValue({ ...catatan, berhasil: true, data, galat: null });
-  kueri.draf.create.mockResolvedValue(model({ id: "draf-1" }));
+  kueri.draf.create.mockResolvedValue(model({ id: "draf-1", updatedAt: SEKARANG }));
   kirimKartu.mockResolvedValue({ ok: true, wamid: "wamid.kartu" });
   kirimTeks.mockResolvedValue({ ok: true });
 });
@@ -174,7 +175,13 @@ describe("buat draf WhatsApp", () => {
     }), { transaction });
     expect(kirimKartu).toHaveBeenCalledExactlyOnceWith(milikUji.nomorWa,
       expect.stringContaining("Snack Box x 25"), "draf-1", expect.any(String));
-    expect(kueri.draf.update).toHaveBeenCalledExactlyOnceWith({ kartuWaId: "wamid.kartu" }, expect.any(Object));
+    // Postgres menyimpan mikrodetik; syarat versi harus rentang satu milidetik, bukan kesamaan persis.
+    expect(kueri.draf.update).toHaveBeenCalledExactlyOnceWith({ kartuWaId: "wamid.kartu" }, {
+      where: {
+        id: "draf-1", status: "menunggu",
+        updatedAt: { [Op.gte]: SEKARANG, [Op.lt]: new Date(SEKARANG.getTime() + 1) },
+      },
+    });
   });
 
   it("membawa angka tertinggal antarbalasan WA dan menghapusnya setelah koreksi angka", async () => {

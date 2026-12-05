@@ -44,6 +44,13 @@ function cocok(baris: Baris, where: Saring = {}): boolean {
         const pilihan = nilai[Op.in];
         return Array.isArray(pilihan) && pilihan.includes(baris[kunci]);
       }
+      if (nilai && typeof nilai === "object" && Op.gte in nilai && Op.lt in nilai) {
+        const waktu = baris[kunci];
+        const awal = nilai[Op.gte];
+        const akhir = nilai[Op.lt];
+        return waktu instanceof Date && awal instanceof Date && akhir instanceof Date
+          && waktu >= awal && waktu < akhir;
+      }
       return baris[kunci] === nilai;
     });
 }
