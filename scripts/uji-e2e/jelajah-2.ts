@@ -9,7 +9,7 @@ import { batalkanPesanan, daftarPesanan, ubahPesanan } from "@/lib/layanan/pesan
 import { tandaiSelesai } from "@/lib/layanan/pesanan-selesai";
 import { putuskanDraf } from "@/lib/proses/setujui";
 import {
-  cek, idAkun, idDraf, kartuDari, kueri, masuk, pasangWhatsAppTiruan, resetDemo, sapu, siapkanLingkungan,
+  bersihkanDraf, cek, idAkun, idDraf, kartuDari, kueri, masuk, pasangWhatsAppTiruan, resetDemo, sapu, siapkanLingkungan,
   skenario, tukar, tulis, tutup, cetakBalasan, type Keluar,
 } from "./alat";
 
@@ -154,6 +154,7 @@ async function utama() {
 
   if (jalan("G1")) {
     skenario("G1 Tiga kartu menunggu (jendela berbeda): konteks balasan dan putusan");
+    await bersihkanDraf(akun);
     const e = await tukar({ teks: "saya Bu Endang pesan Nasi Ayam Bakar 40 box untuk Rabu 9 Des jam 10, diambil sendiri", diteruskan: true });
     const h = await tukar({ teks: "Pak Hendro pesen Snack Box 60 box buat Kamis 10 Des jam 8 pagi, antar ke kantor kelurahan Condongcatur", diteruskan: true });
     const t = await tukar({ teks: "mbak Tika mau Paket A 15 box, Jumat 11 Des jam 12, ambil sendiri, sudah dp 200rb", diteruskan: true });

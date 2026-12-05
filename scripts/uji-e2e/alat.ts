@@ -137,6 +137,11 @@ export async function idAkun() {
   return akun.getDataValue("id") as string;
 }
 
+/** Menolak semua draf yang masih menunggu, supaya skenario berikutnya mulai tanpa kartu sisa. */
+export async function bersihkanDraf(akun: string) {
+  await getDb().sequelize.query("UPDATE public.drafts SET status='ditolak', ditolak_pada=now() WHERE account_id=$1 AND status='menunggu'", { bind: [akun] });
+}
+
 export async function resetDemo() {
   const { sequelize, model } = getDb();
   await jalankanDemo(sequelize, model, "reset", { nomorWa: PEMILIK, tanggalDasar: process.env.SEED_BASE_DATE });
