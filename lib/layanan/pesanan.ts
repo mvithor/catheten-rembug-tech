@@ -3,8 +3,10 @@ import { Op, type Attributes, type Transaction, type WhereOptions } from "sequel
 import type { ModelDb, Order } from "@/db/models";
 import {
   PesananDetailSchema,
+  type BatalPesanan,
   type DaftarPesanan,
   type PesananDetail,
+  type PesananDibatalkan,
   type PesananRingkas,
   type QueryDaftarPesanan,
   type StatusBayar,
@@ -233,4 +235,43 @@ export async function ubahPesanan(
   });
 
   return ringkasSatu(accountId, id, db);
+}
+
+/**
+ * Batalkan pesanan aktif dari web. Satu transaksi: status dan satu baris riwayat.
+ * Kirim ulang untuk pesanan yang sudah batal tidak menulis apa pun. Pembayaran tidak dihapus;
+ * jumlahnya dikembalikan agar pemilik tahu berapa yang perlu dikembalikan ke pelanggan.
+ */
+export async function batalkanPesanan(
+  accountId: string,
+  id: string,
+  { alasan }: BatalPesanan,
+  db: DbTulis = getDb(),
+): Promise<PesananDibatalkan> {
+  const kueri = kueriAkun(accountId, db.model);
+  const alasanRapi = alasan?.trim() || null;
+
+  const sudahBatal = await db.sequelize.transaction(async (transaction) => {
+    const baris = await kueri.pesanan.findOne({ where: { id }, transaction, lock: transaction.LOCK.UPDATE });
+    if (!baris) throw new GalatLayanan(404, "pesanan_tidak_ada", "Pesanan tidak ditemukan.");
+    const status = baris.getDataValue("status");
+    if (status === "batal") return true;
+    if (status !== "aktif") {
+      throw new GalatLayanan(409, "pesanan_selesai", "Pesanan yang sudah selesai tidak bisa dibatalkan.");
+    }
+
+    await kueri.pesanan.update({ status: "batal" }, { where: { id }, transaction });
+    await kueri.riwayatPesanan.create({
+      orderId: id,
+      draftId: null,
+      jenis: "batal",
+      keterangan: (alasanRapi ? `Pesanan dibatalkan. Alasan: ${alasanRapi}` : "Pesanan dibatalkan.").slice(0, 255),
+      sebelum: { status },
+      sesudah: { status: "batal" },
+    }, { transaction });
+    return false;
+  });
+
+  const pesanan = await ringkasSatu(accountId, id, db);
+  return { pesanan, perluDikembalikan: pesanan.dibayar, sudahBatal };
 }

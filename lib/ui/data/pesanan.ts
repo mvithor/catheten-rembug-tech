@@ -1,10 +1,12 @@
 import { addDays, endOfMonth, format, parseISO, startOfMonth, subMonths } from "date-fns";
 import {
+  BatalPesananSchema,
   BerkasEksporSchema,
   CatatPembayaranSchema,
   DaftarPesananSchema,
   DrafDitambahSchema,
   PesananDetailSchema,
+  PesananDibatalkanSchema,
   PesananRingkasSchema,
   QueryDaftarPesananSchema,
   QueryEksporSchema,
@@ -17,6 +19,7 @@ import {
   type DrafDitambah,
   type IsiEkspor,
   type PesananDetail,
+  type PesananDibatalkan,
   type StatusBayar,
   type UbahPesanan,
 } from "@/lib/kontrak";
@@ -80,6 +83,16 @@ export async function ubahPesanan(id: string, perubahan: UbahPesanan) {
     metode: "PATCH", isi: isi.data,
   }));
   if (!hasil.success) throw new Error("Balasan perubahan pesanan tidak bisa dibaca. Periksa riwayat pesanan.");
+  return hasil.data;
+}
+
+export async function batalkanPesanan(id: string, alasan: string): Promise<PesananDibatalkan> {
+  const isi = BatalPesananSchema.safeParse(alasan.trim() ? { alasan } : {});
+  if (!isi.success) throw new Error("Alasan paling panjang 200 karakter.");
+  const hasil = PesananDibatalkanSchema.safeParse(await apiWeb(`pesanan/${encodeURIComponent(id)}/batal`, {
+    metode: "POST", isi: isi.data,
+  }));
+  if (!hasil.success) throw new Error("Balasan pembatalan tidak bisa dibaca. Muat ulang untuk melihat status pesanan.");
   return hasil.data;
 }
 

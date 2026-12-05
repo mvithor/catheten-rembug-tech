@@ -290,5 +290,7 @@ describe("teks bot", () => {
       ].join("\n"),
     );
     expect(teksHariIni("2026-12-06", [])).toBe("Hari ini belum ada kiriman.");
+    expect(teksHariIni("2026-12-06", [{ ...baris("Bu Rina", "10:00", "Paket A", 20, "dp", 200000), status: "batal" }]))
+      .toBe("Hari ini belum ada kiriman.");
   });
 });

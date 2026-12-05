@@ -2,10 +2,10 @@
 import { Sequelize } from "sequelize";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { siapkanModel } from "@/db/models";
-import { PesananRingkasSchema } from "@/lib/kontrak";
+import { PesananDibatalkanSchema, PesananRingkasSchema } from "@/lib/kontrak";
 import { opsiKoneksi } from "@/lib/db/koneksi";
 import { catatPembayaran } from "./pembayaran";
-import { ubahPesanan } from "./pesanan";
+import { batalkanPesanan, ubahPesanan } from "./pesanan";
 
 const akun = "10000000-0000-4000-8000-000000000000";
 const id = "20000000-0000-4000-8000-000000000002";
@@ -142,5 +142,45 @@ describe("ubah pesanan", () => {
         .rejects.toMatchObject({ status: 400, galat });
     }
     expect(tulisan()).toEqual([]);
+  });
+});
+
+describe("batalkan pesanan", () => {
+  it("aktif menjadi batal: satu ubah status dan satu riwayat dalam transaksi, pembayaran tidak dihapus", async () => {
+    const { db, panggilan, tulisan, riwayat } = dbUji({ dibayar: 500000 });
+    const hasil = PesananDibatalkanSchema.parse(await batalkanPesanan(akun, id, { alasan: " Acara diundur " }, db));
+    expect(panggilan[0].sql).toContain("FOR UPDATE");
+    expect(tulisan()).toHaveLength(2);
+    expect(tulisan()[0].sql).toMatch(/^UPDATE "public"."orders"/);
+    expect(tulisan()[0].nilai).toContain("batal");
+    expect(tulisan().some(({ sql }) => sql.includes('"payments"'))).toBe(false);
+    expect(riwayat()?.nilai).toEqual(expect.arrayContaining(["batal", "Pesanan dibatalkan. Alasan: Acara diundur"]));
+    expect(hasil).toMatchObject({ perluDikembalikan: 500000, sudahBatal: false });
+    periksaTransaksi(panggilan);
+  });
+
+  it("tanpa alasan menulis keterangan pendek", async () => {
+    const { db, riwayat } = dbUji({ dibayar: 0 });
+    const hasil = await batalkanPesanan(akun, id, {}, db);
+    expect(riwayat()?.nilai).toContain("Pesanan dibatalkan.");
+    expect(hasil.perluDikembalikan).toBe(0);
+  });
+
+  it("pesanan yang sudah batal: berhasil tanpa riwayat ganda", async () => {
+    const { db, tulisan } = dbUji({ status: "batal", dibayar: 200000 });
+    const hasil = await batalkanPesanan(akun, id, { alasan: "Kirim ulang" }, db);
+    expect(tulisan()).toEqual([]);
+    expect(hasil).toMatchObject({ sudahBatal: true, perluDikembalikan: 200000 });
+  });
+
+  it.each([
+    [{ ada: false }, 404, "pesanan_tidak_ada"],
+    [{ status: "selesai" }, 409, "pesanan_selesai"],
+  ])("menolak %o tanpa menulis apa pun", async (keadaan, status, galat) => {
+    const { db, tulisan, panggilan } = dbUji(keadaan);
+    await expect(batalkanPesanan(akun, id, {}, db)).rejects.toMatchObject({ status, galat });
+    expect(tulisan()).toEqual([]);
+    // Pesanan akun lain tidak terlihat: kunci selalu menyertakan account_id.
+    expect(`${panggilan[0].sql} ${JSON.stringify(panggilan[0].nilai)}`).toContain(akun);
   });
 });

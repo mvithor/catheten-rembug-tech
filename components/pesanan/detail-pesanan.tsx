@@ -1,6 +1,6 @@
 "use client";
 
-import { Ban, Users } from "lucide-react";
+import { Users } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { cn } from "cn";
@@ -10,8 +10,9 @@ import { useData } from "@/hooks/use-data";
 import { formatJam, formatTanggal, formatUang } from "@/lib/format";
 import type { PesananDetail } from "@/lib/kontrak";
 import { muatDetailPesanan, waktuWib } from "@/lib/ui/data/pesanan";
-import { ChipBayar, ChipStatusPesanan, TombolSegera, tombolUtama } from "./bersama";
+import { ChipBayar, ChipStatusPesanan, tombolUtama } from "./bersama";
 import { DialogPembayaran, DialogUbahPesanan, LABEL_BAYAR } from "./dialog-aksi-pesanan";
+import { DialogBatalPesanan } from "./dialog-batal-pesanan";
 import { DialogTagihan } from "./dialog-tagihan";
 import { hariBulan, isiPesanan, LABEL_SUMBER, potongKutipan } from "./logika";
 
@@ -187,10 +188,8 @@ function Isi({ pesanan, menunggu, onTersimpan }: { pesanan: PesananDetail; menun
         <Riwayat pesanan={pesanan} />
       </div>
 
-      {pesanan.status !== "batal" && (
-        <TombolSegera className="mt-6">
-          <Ban aria-hidden="true" strokeWidth={1.75} /> Batalkan pesanan
-        </TombolSegera>
+      {pesanan.status === "aktif" && (
+        <DialogBatalPesanan pesanan={pesanan} onTersimpan={onTersimpan} className="mt-6 w-full md:w-auto" />
       )}
     </div>
   );

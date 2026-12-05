@@ -3,6 +3,7 @@ import { TipeMediaEkspor } from "@/lib/kontrak";
 import contoh from "@/mock/pesanan.json";
 import detail from "@/mock/pesanan-detail.json";
 import {
+  batalkanPesanan,
   catatPembayaran,
   muatDaftarPesanan,
   muatDetailPesanan,
@@ -24,6 +25,29 @@ afterEach(() => {
 });
 
 describe("data pesanan", () => {
+  it("membatalkan dengan alasan atau badan kosong, dan menolak alasan terlalu panjang tanpa POST", async () => {
+    const pesanan = { ...contoh.baris[1], status: "batal" };
+    const fetch = vi.fn().mockImplementation(async () =>
+      Response.json({ pesanan, perluDikembalikan: pesanan.dibayar, sudahBatal: false }));
+    vi.stubGlobal("fetch", fetch);
+    const hasil = await batalkanPesanan(pesanan.id, "Acara diundur");
+    expect(hasil.perluDikembalikan).toBe(pesanan.dibayar);
+    expect(fetch).toHaveBeenLastCalledWith(`/api/web/pesanan/${pesanan.id}/batal`, expect.objectContaining({
+      method: "POST", body: JSON.stringify({ alasan: "Acara diundur" }),
+    }));
+    await batalkanPesanan(pesanan.id, "   ");
+    expect(fetch).toHaveBeenLastCalledWith(expect.any(String), expect.objectContaining({ body: "{}" }));
+    await expect(batalkanPesanan(pesanan.id, "x".repeat(201))).rejects.toThrow("200 karakter");
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it("meneruskan pesan galat server saat batal", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json(
+      { galat: "pesanan_selesai", pesan: "Pesanan yang sudah selesai tidak bisa dibatalkan." }, { status: 409 },
+    )));
+    await expect(batalkanPesanan(contoh.baris[1].id, "")).rejects.toThrow("sudah selesai");
+  });
+
   it("mengirim saringan, pencarian dan halaman, lalu memakai hasil server", async () => {
     const fetch = vi.fn().mockResolvedValue(Response.json(contoh));
     vi.stubGlobal("fetch", fetch);
