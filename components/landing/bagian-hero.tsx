@@ -1,7 +1,5 @@
 import { Camera, MessageCircle, Mic } from "lucide-react";
-import { DATA_HERO_BU_RATNA } from "./data-contoh";
-import { KartuPesanan } from "./kartu-pesanan";
-import { PenghubungBaca } from "./penghubung-baca";
+import { PanggungHero } from "./panggung-hero";
 import type { TautanCtaLanding } from "./tautan-wa";
 import { TombolCta } from "./tombol-cta";
 
@@ -44,51 +42,7 @@ export function BagianHero({ cta }: { cta: TautanCtaLanding }) {
         </div>
 
         {/* Panggung demo Bu Ratna -> penghubung -> kartu pesanan */}
-        <div className="mt-10 grid items-center gap-0 lg:mt-12 lg:grid-cols-[1fr_auto_1.06fr]">
-          {/* Kiri: pesan WhatsApp Bu Ratna */}
-          <div
-            className="hero-muncul rounded-2xl bg-[#EFE8CD] p-4 text-[#252A1C] sm:p-5"
-            style={{ ["--delay" as string]: "80ms" }}
-          >
-            <div className="mb-3.5 flex items-center gap-3">
-              <span
-                aria-hidden="true"
-                className="flex size-10 shrink-0 items-center justify-center rounded-full bg-[#5E6B47] text-[13px] font-bold text-white"
-              >
-                {DATA_HERO_BU_RATNA.inisial}
-              </span>
-              <div>
-                <p className="text-[15px] leading-tight font-bold text-[#252A1C]">{DATA_HERO_BU_RATNA.nama}</p>
-                <p className="mt-0.5 text-[13px] text-[#585D4B]">{DATA_HERO_BU_RATNA.info}</p>
-              </div>
-            </div>
-
-            <div className="rounded-xl bg-white p-4 text-[16px] leading-[1.78] text-[#252A1C] sm:p-5">
-              {DATA_HERO_BU_RATNA.segmen.map((seg, i) => {
-                if (!seg.stabilo) {
-                  return <span key={i}>{seg.teks}</span>;
-                }
-                const urutan = DATA_HERO_BU_RATNA.segmen.slice(0, i).filter((s) => s.stabilo).length;
-                const delayMs = 300 + urutan * 115;
-                return (
-                  <mark
-                    key={i}
-                    className="landing-stabilo-kata hero-stabilo-anim"
-                    style={{ ["--delay" as string]: `${delayMs}ms` }}
-                  >
-                    {seg.teks}
-                  </mark>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Tengah: penghubung tergambar */}
-          <PenghubungBaca mode="hero" tema="gelap" />
-
-          {/* Kanan: kartu pesanan */}
-          <KartuPesanan kartu={DATA_HERO_BU_RATNA.kartu} modeAnimasi="hero" />
-        </div>
+        <PanggungHero />
 
         {/* Strip ragam masukan */}
         <ul className="mt-10 flex flex-col items-center justify-center gap-3.5 text-[14px] text-[#E8EFD6] sm:flex-row sm:flex-wrap sm:gap-8">

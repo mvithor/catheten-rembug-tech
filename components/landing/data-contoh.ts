@@ -19,6 +19,7 @@ export interface SegmenTeks {
   teks: string;
   stabilo?: boolean;
   coret?: boolean;
+  kunciBaris?: string;
 }
 
 export interface TabContohItem {
@@ -49,17 +50,17 @@ export const DATA_HERO_BU_RATNA: {
   info: "Diteruskan ke CATHETEN, 09.12",
   segmen: [
     { teks: "Bu, mau pesan nasi box buat arisan ya. " },
-    { teks: "Ayam bakar", stabilo: true },
+    { teks: "Ayam bakar", stabilo: true, kunciBaris: "menu" },
     { teks: " " },
-    { teks: "30 box", stabilo: true },
+    { teks: "30 box", stabilo: true, kunciBaris: "jumlah" },
     { teks: ", " },
-    { teks: "Sabtu tgl 12", stabilo: true },
+    { teks: "Sabtu tgl 12", stabilo: true, kunciBaris: "tanggal" },
     { teks: ", " },
-    { teks: "diantar jam 11", stabilo: true },
+    { teks: "diantar jam 11", stabilo: true, kunciBaris: "cara" },
     { teks: " ke " },
-    { teks: "Perum Griya Asri C7", stabilo: true },
+    { teks: "Perum Griya Asri C7", stabilo: true, kunciBaris: "alamat" },
     { teks: ". " },
-    { teks: "DP dulu 500 ribu", stabilo: true },
+    { teks: "DP dulu 500 ribu", stabilo: true, kunciBaris: "bayar" },
     { teks: " ya bu, sisanya pas antar." },
   ],
   kartu: {

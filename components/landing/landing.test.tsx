@@ -8,8 +8,15 @@ import { BagianKeamanan } from "./bagian-keamanan";
 import { BagianRekap } from "./bagian-rekap";
 import { BagianTanyaJawab } from "./bagian-tanya-jawab";
 import { BilahAtas } from "./bilah-atas";
+import { DATA_HERO_BU_RATNA } from "./data-contoh";
 import { KakiHalaman } from "./kaki-halaman";
 import { buatTautanCtaLanding } from "./tautan-wa";
+import {
+  KEADAAN_AWAL_HERO,
+  buatKeadaanAkhirHero,
+  buatRencanaKetikHero,
+  langkahBerikutnyaHero,
+} from "./use-muncul";
 
 describe("tautan CTA landing WhatsApp", () => {
   it("mengarah ke wa.me dengan teks WEB dan memformat nomor +62 saat CATHETEN_WA_NUMBER terisi", () => {
@@ -102,5 +109,58 @@ describe("struktur dan aturan konten landing /beranda", () => {
       expect(html).toContain(`href="#${id}"`);
       expect(html).toContain(`id="${id}"`);
     }
+  });
+
+  it("merangkai urutan ketik, penghubung, dan pengisian kartu hero berulang dalam 12 sampai 14 detik", () => {
+    const rencana = buatRencanaKetikHero(DATA_HERO_BU_RATNA.segmen);
+    expect(rencana.frasa.map((f) => f.kunciBaris)).toEqual([
+      "menu",
+      "jumlah",
+      "tanggal",
+      "cara",
+      "alamat",
+      "bayar",
+    ]);
+
+    let keadaan = KEADAAN_AWAL_HERO;
+    let totalMs = 0;
+    const urutanIsi: number[] = [];
+    let sempatSiap = false;
+    let sempatPudar = false;
+
+    for (let langkah = 0; langkah < 500; langkah += 1) {
+      const { berikut, tundaMs } = langkahBerikutnyaHero(keadaan, rencana);
+      totalMs += tundaMs;
+      if (berikut.jumlahBarisTerisi > keadaan.jumlahBarisTerisi) {
+        urutanIsi.push(berikut.jumlahBarisTerisi);
+        expect(berikut.indeksFrasaAktif).toBe(berikut.jumlahBarisTerisi - 1);
+      }
+      if (berikut.siapSetujui) sempatSiap = true;
+      if (berikut.sedangPudar) sempatPudar = true;
+      keadaan = berikut;
+      if (langkah > 0 && keadaan.fase === "awal") break;
+    }
+
+    expect(urutanIsi).toEqual([1, 2, 3, 4, 5, 6]);
+    expect(sempatSiap).toBe(true);
+    expect(sempatPudar).toBe(true);
+    expect(keadaan).toEqual(KEADAAN_AWAL_HERO);
+    expect(totalMs).toBeGreaterThanOrEqual(12000);
+    expect(totalMs).toBeLessThanOrEqual(14000);
+
+    const akhir = buatKeadaanAkhirHero(rencana);
+    expect(akhir.jumlahKetik).toBe(rencana.totalKarakter);
+    expect(akhir.jumlahBarisTerisi).toBe(6);
+    expect(akhir.siapSetujui).toBe(true);
+  });
+
+  it("menyediakan teks pembaca layar lengkap sejak awal dan menandai lapisan animasi aria-hidden", () => {
+    const cta = buatTautanCtaLanding(undefined);
+    const html = renderToStaticMarkup(<BagianHero cta={cta} />);
+    expect(html).toContain('class="sr-only"');
+    expect(html).toContain('aria-hidden="true"');
+    expect(html).toContain("Bu, mau pesan nasi box buat arisan ya. Ayam bakar 30 box, Sabtu tgl 12, diantar jam 11 ke Perum Griya Asri C7. DP dulu 500 ribu ya bu, sisanya pas antar.");
+    expect(html).toContain("Madu atau kecap?");
+    expect(html).toContain("1 perlu dicek");
   });
 });
