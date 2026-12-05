@@ -1,5 +1,6 @@
-import { Download, Printer } from "lucide-react";
+import { Printer } from "lucide-react";
 import Link from "next/link";
+import { DialogUnduhExcel } from "@/components/pesanan/dialog-unduh-excel";
 import { Button } from "@/components/ui/button";
 import { StatusChip } from "@/components/dashboard/status-chip";
 import type { HariIni, PesananRingkas } from "@/lib/kontrak";
@@ -79,20 +80,18 @@ export function JadwalHarian({ jadwal, berikutnyaId }: { jadwal: HariIni["jadwal
   );
 }
 
-export function AlatDapur({ className }: { className: string }) {
+export function AlatDapur({ className, tanggal }: { className: string; tanggal: string }) {
   return (
     <div className={className}>
       <Button variant="ghost" type="button" className="h-touch px-3 md:h-9" onClick={() => window.print()}>
         <Printer aria-hidden="true" /> <span>Cetak<span className="hidden md:inline"> lembar dapur</span></span>
       </Button>
-      <Button variant="secondary" type="button" disabled className="h-touch px-3 md:h-9">
-        <Download aria-hidden="true" /> Excel · Segera
-      </Button>
+      <DialogUnduhExcel awal={{ dari: tanggal, sampai: tanggal }} label="Excel" />
     </div>
   );
 }
 
-export function DaftarMasak({ daftar, alat = false }: { daftar: HariIni["daftarMasak"]; alat?: boolean }) {
+export function DaftarMasak({ daftar, tanggalAlat }: { daftar: HariIni["daftarMasak"]; tanggalAlat?: string }) {
   const jumlahBox = daftar.reduce((total, item) => total + item.jumlah, 0);
   return (
     <section aria-labelledby="judul-masak" className="hari-masak rounded-2xl bg-card p-5 md:rounded-xl md:bg-muted">
@@ -113,7 +112,7 @@ export function DaftarMasak({ daftar, alat = false }: { daftar: HariIni["daftarM
           </li>
         ))}
       </ul>
-      {alat && <AlatDapur className="mt-4 flex flex-row-reverse flex-wrap justify-end gap-2 md:hidden print:hidden" />}
+      {tanggalAlat && <AlatDapur tanggal={tanggalAlat} className="mt-4 flex flex-row-reverse flex-wrap justify-end gap-2 md:hidden print:hidden" />}
     </section>
   );
 }

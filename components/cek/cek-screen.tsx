@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, TriangleAlert } from "lucide-react";
+import { TriangleAlert } from "lucide-react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -10,16 +10,13 @@ import { StatusChip } from "@/components/dashboard/status-chip";
 import { Button } from "@/components/ui/button";
 import { useData } from "@/hooks/use-data";
 import { INTERVAL_HARIAN_MS, usePerubahanHarian } from "@/hooks/use-harian";
-import { usePutusanDraf, type PutusanDraf } from "@/hooks/use-putusan-draf";
+import type { PutusanDraf } from "@/hooks/use-putusan-draf";
 import type { Draf } from "@/lib/kontrak";
-import { HARIAN_MEMAKAI_CONTOH, ambilDraf, ambilMenuCek, labelSumber } from "@/lib/ui/data/harian";
-import { formatJam, formatTanggal, formatUang } from "@/lib/ui/format";
-import { KutipanDraf, PemeriksaanDraf } from "./bukti-cek";
-import { KartuKeputusan, pesanRagu } from "./kartu-keputusan";
-import { KonfirmasiSetujui, KonfirmasiTolak } from "./konfirmasi-cek";
+import { ambilDraf, ambilMenuCek, labelSumber } from "@/lib/ui/data/harian";
+import { formatTanggal } from "@/lib/ui/format";
+import { KartuKeputusan } from "./kartu-keputusan";
 
 const labelJenis = { pesanan_baru: "Pesanan baru", ubah: "Perubahan", batal: "Pembatalan", info_bayar: "Pembayaran" };
-const labelBayar = { belum_bayar: "Belum bayar", dp: "DP", lunas: "Lunas" };
 const keputusanSelesai = {
   disetujui: "Pesanan sudah masuk jadwal dan daftar masak.",
   ditolak: "Pesanan ditolak dan tidak masuk jadwal.",
@@ -85,65 +82,6 @@ function Antrean({ antrean, terpilih }: { antrean: Draf[]; terpilih?: string }) 
   );
 }
 
-function RingkasanKeputusan({ draf, posisi, selesai }: {
-  draf: Draf;
-  posisi: string;
-  selesai: (status: PutusanDraf) => void;
-}) {
-  const [konfirmasi, setKonfirmasi] = useState(false);
-  const nama = namaPelanggan(draf);
-  const { sibuk, putuskan } = usePutusanDraf(draf.id, nama, selesai);
-  const { item, kirim, bayar } = draf.data;
-  const status = bayar.status;
-  const jam = kirim.jam ?? draf.saran.jamKirim;
-  const labelCara = kirim.cara === "diantar" ? "Kirim" : kirim.cara === "diambil" ? "Ambil sendiri" : "Belum disebut";
-  const kolom = [
-    { label: "Nama pelanggan", isi: namaPelanggan(draf), kunci: "pelanggan.nama" },
-    { label: "Menu dan jumlah", isi: item.map(({ menu, teks, jumlah }) => [menu ?? teks, jumlah ? "× " + jumlah : null].filter(Boolean).join(" ")).join(", ") || "Belum disebut", kunci: "item" },
-    { label: "Tanggal kirim", isi: kirim.tanggal ? formatTanggal(kirim.tanggal) : "Belum disebut", kunci: "kirim.tanggal" },
-    { label: "Jam kirim", isi: jam ? formatJam(jam) + (!kirim.jam ? " (saran)" : "") : "Belum disebut", kunci: "kirim.jam" },
-    { label: "Cara", isi: labelCara, kunci: "kirim.cara" },
-    { label: "Alamat kirim", isi: kirim.alamat ?? "Belum disebut", kunci: "kirim.alamat", sembunyi: kirim.cara === "diambil" },
-    { label: "Pembayaran", isi: status ? labelBayar[status] + (status === "dp" && bayar.nominal ? " " + formatUang(bayar.nominal) : "") : "Belum disebut", kunci: "bayar.status" },
-  ];
-  return (
-    <article aria-labelledby="keputusan-baca" className="min-w-0 pb-20 md:pb-0">
-      <header className="mb-3 flex flex-wrap items-baseline justify-between gap-1">
-        <h2 id="keputusan-baca" className="text-card-title font-bold wrap-anywhere">{labelJenis[draf.jenis]} dari {namaPelanggan(draf)}</h2>
-        <p className="text-caption text-muted-foreground">{posisi}</p>
-      </header>
-      <div className="grid items-start gap-4 min-[1320px]:grid-cols-[minmax(0,1fr)_minmax(11.5rem,.4fr)]">
-        <div className="min-w-0 rounded-2xl bg-card p-5 md:p-0">
-          <KutipanDraf draf={draf} />
-          <dl className="grid grid-cols-2 gap-x-3 gap-y-4">
-            {kolom.filter(({ sembunyi }) => !sembunyi).map(({ label, isi, kunci }) => {
-              const ragu = draf.pemeriksaan.find(({ kolom, lulus }) => !lulus && (kolom === kunci || kolom.startsWith(kunci + ".")))?.pesan
-                ?? draf.data.ragu.find(({ kolom }) => kolom === kunci)?.alasan;
-              return (
-                <div key={kunci} className={cn("min-w-0 rounded-lg bg-muted px-3 py-2 wrap-anywhere", kunci === "kirim.alamat" && "col-span-2", ragu && "bg-perlu-cek-bg")}>
-                  <dt className="font-semibold">{label}</dt>
-                  <dd className="mt-1">{isi}</dd>
-                  {ragu && <dd className="mt-1 flex items-start gap-1 text-caption text-perlu-cek"><TriangleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" />{ragu}</dd>}
-                </div>
-              );
-            })}
-          </dl>
-          <Button type="button" disabled variant="secondary" className="mt-4 h-touch md:h-9">Ubah · Segera</Button>
-        </div>
-        <PemeriksaanDraf pemeriksaan={draf.pemeriksaan} />
-      </div>
-      <div className="fixed inset-x-0 bottom-(--bottom-bar-height) z-30 flex items-center gap-3 border-t bg-card px-5 py-3 md:static md:mt-5 md:justify-between md:px-0">
-        <KonfirmasiTolak nama={nama} sibuk={sibuk} onTolak={(alasan) => void putuskan(alasan)} />
-        <Button type="button" id="setujui-draf" disabled={sibuk} onClick={() => setKonfirmasi(true)} className="h-touch flex-1 md:h-9 md:flex-none">
-          <Check aria-hidden="true" /> Setujui
-        </Button>
-      </div>
-      <KonfirmasiSetujui nama={nama} pesan={pesanRagu(draf)} deskripsi={deskripsiSetujui[draf.jenis]}
-        open={konfirmasi} onOpenChange={setKonfirmasi} onSetujui={() => void putuskan()} />
-    </article>
-  );
-}
-
 export function CekScreen() {
   const router = useRouter();
   const { id } = useParams<{ id?: string }>();
@@ -186,11 +124,9 @@ export function CekScreen() {
           {pilihan?.status === "menunggu" ? (
             <div className="grid items-start gap-5 md:gap-6 lg:grid-cols-[minmax(10rem,15rem)_minmax(0,1fr)]">
               <Antrean antrean={antrean} terpilih={pilihan.id} />
-              {HARIAN_MEMAKAI_CONTOH ? (
-                <KartuKeputusan key={pilihan.id} draf={pilihan} menu={data.menu} posisi={(indeks + 1) + " dari " + antrean.length} selesai={selesai} />
-              ) : (
-                <RingkasanKeputusan key={pilihan.id} draf={pilihan} posisi={(indeks + 1) + " dari " + antrean.length} selesai={selesai} />
-              )}
+              <KartuKeputusan key={pilihan.id} draf={pilihan} menu={data.menu}
+                judul={labelJenis[pilihan.jenis]} deskripsi={deskripsiSetujui[pilihan.jenis]}
+                posisi={(indeks + 1) + " dari " + antrean.length} selesai={selesai} />
             </div>
           ) : pilihan ? (
             <EmptyState

@@ -7,9 +7,10 @@ import type { PesananRingkas } from "@/lib/kontrak";
 import { ChipBayar, tombolKedua } from "./bersama";
 import { isiPesanan, kelompokPerTanggal } from "./logika";
 
-export function DaftarSeluler({ baris, total, onMuatLagi }: {
+export function DaftarSeluler({ baris, total, memuat, onMuatLagi }: {
   baris: PesananRingkas[];
   total: number;
+  memuat: boolean;
   onMuatLagi: () => void;
 }) {
   const kelompok = kelompokPerTanggal(baris);
@@ -49,10 +50,10 @@ export function DaftarSeluler({ baris, total, onMuatLagi }: {
       ))}
       <div className="text-center">
         <p role="status" className="text-caption text-muted-foreground">
-          Menampilkan {baris.length} dari {total} pesanan
+          {memuat ? "Memuat pesanan berikutnya…" : `Menampilkan ${baris.length} dari ${total} pesanan`}
         </p>
         {masihAda && (
-          <Button type="button" variant="ghost" className={`${tombolKedua} mt-3 w-full bg-card`} onClick={onMuatLagi}>
+          <Button type="button" variant="ghost" disabled={memuat} className={`${tombolKedua} mt-3 w-full bg-card`} onClick={onMuatLagi}>
             Muat 10 lagi
           </Button>
         )}

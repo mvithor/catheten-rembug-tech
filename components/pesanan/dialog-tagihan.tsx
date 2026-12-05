@@ -1,9 +1,10 @@
 "use client";
 
 import { Copy } from "lucide-react";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { formatUang } from "@/lib/format";
 import type { PesananDetail } from "@/lib/kontrak";
@@ -18,6 +19,7 @@ export function DialogTagihan({ pesanan, teksTagihan, label, className }: {
   const [buka, setBuka] = useState(false);
   const [teks, setTeks] = useState(teksTagihan);
   const [gagal, setGagal] = useState(false);
+  const id = useId();
 
   async function salin() {
     try {
@@ -58,8 +60,9 @@ export function DialogTagihan({ pesanan, teksTagihan, label, className }: {
         </>
       }
     >
+      <Label htmlFor={id} className="mb-2">Teks tagihan</Label>
       <Textarea
-        aria-label="Teks tagihan"
+        id={id}
         value={teks}
         onChange={(e) => setTeks(e.target.value)}
         className="min-h-32 bg-card md:text-sm"

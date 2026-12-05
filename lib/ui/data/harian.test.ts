@@ -67,23 +67,26 @@ describe("alur pesanan demo", () => {
 });
 
 describe("API harian", () => {
-  it("memuat data dari tiga endpoint", async () => {
+  it("memuat jadwal dari tanggal server dan hanya menawarkan menu aktif", async () => {
     vi.stubEnv("NEXT_PUBLIC_HARIAN_CONTOH", "");
     const hari = await import("@/mock/hari-ini.json");
     const draf = await import("@/mock/draf.json");
+    const menu = await import("@/mock/menu.json");
     const fetch = vi.fn()
       .mockResolvedValueOnce(Response.json({ menunggu: 2 }))
       .mockResolvedValueOnce(Response.json(draf.default))
+      .mockResolvedValueOnce(Response.json({ baris: [...menu.baris, { ...menu.baris[0], aktif: false }] }))
       .mockResolvedValueOnce(Response.json(hari.default))
       .mockResolvedValueOnce(Response.json(hari.default));
     vi.stubGlobal("fetch", fetch);
-    const { ambilRingkas, ambilDraf, ambilHariIni } = await demo();
+    const { ambilRingkas, ambilDraf, ambilHariIni, ambilMenuCek } = await demo();
     await expect(ambilRingkas()).resolves.toEqual({ menunggu: 2 });
     await expect(ambilDraf()).resolves.toEqual(draf.default);
+    await expect(ambilMenuCek()).resolves.toEqual(menu.baris.filter(({ aktif }) => aktif));
     await expect(ambilHariIni()).resolves.toMatchObject({ tanggal: hari.tanggal });
     await expect(ambilHariIni(hari.tanggal)).resolves.toMatchObject({ tanggal: hari.tanggal });
     expect(fetch.mock.calls.map(([jalur]) => jalur)).toEqual([
-      "/api/web/ringkas", "/api/web/draf", "/api/web/hari-ini", "/api/web/hari-ini?tanggal=" + hari.tanggal,
+      "/api/web/ringkas", "/api/web/draf", "/api/web/menu", "/api/web/hari-ini", "/api/web/hari-ini?tanggal=" + hari.tanggal,
     ]);
   });
 
@@ -91,9 +94,12 @@ describe("API harian", () => {
     vi.stubEnv("NEXT_PUBLIC_HARIAN_CONTOH", "");
     const orderId = crypto.randomUUID();
     const id = crypto.randomUUID();
+    const { draf: [contoh] } = (await import("@/mock/draf.json")).default;
+    const draf = { ...contoh, id };
     const fetch = vi.fn()
       .mockResolvedValueOnce(Response.json({ orderId }))
-      .mockResolvedValueOnce(Response.json({ ok: true }));
+      .mockResolvedValueOnce(Response.json({ ok: true }))
+      .mockResolvedValueOnce(Response.json(draf));
     vi.stubGlobal("fetch", fetch);
     const { langgananHarian, setujuiDraf, tolakDraf, ubahDraf } = await demo();
     const kabar = vi.fn();
@@ -101,13 +107,16 @@ describe("API harian", () => {
 
     await expect(setujuiDraf(id)).resolves.toEqual({ orderId });
     await expect(tolakDraf(id, { alasan: "Pesanan ganda" })).resolves.toEqual({ ok: true });
-    await expect(ubahDraf(id, { jamKirim: "16:00" })).rejects.toMatchObject({ status: 503 });
-    expect(fetch).toHaveBeenCalledTimes(2);
+    await expect(ubahDraf(id, { jamKirim: "16:00" })).resolves.toEqual(draf);
+    expect(fetch).toHaveBeenCalledTimes(3);
     expect(fetch).toHaveBeenNthCalledWith(1, `/api/web/draf/${id}/setujui`, expect.objectContaining({ method: "POST" }));
     expect(fetch).toHaveBeenNthCalledWith(2, `/api/web/draf/${id}/tolak`, expect.objectContaining({
       method: "POST", body: JSON.stringify({ alasan: "Pesanan ganda" }),
     }));
-    expect(kabar).toHaveBeenCalledTimes(2);
+    expect(fetch).toHaveBeenNthCalledWith(3, `/api/web/draf/${id}`, expect.objectContaining({
+      method: "PATCH", body: JSON.stringify({ jamKirim: "16:00" }),
+    }));
+    expect(kabar).toHaveBeenCalledTimes(3);
     berhenti();
   });
 

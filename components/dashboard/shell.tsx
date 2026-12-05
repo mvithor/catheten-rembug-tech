@@ -43,6 +43,7 @@ import {
   judulHalaman,
   pengaturan,
   perluDicek,
+  pesanan,
   sambunganWhatsApp,
   tambah,
   usaha,
@@ -218,7 +219,9 @@ export function DashboardShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const isMobile = useIsMobile();
   const layarHarian = pathname === "/" || halamanAktif(pathname, perluDicek.href);
-  const dataContoh = !layarHarian || HARIAN_MEMAKAI_CONTOH;
+  const dataContoh = layarHarian || halamanAktif(pathname, tambah.href)
+    ? HARIAN_MEMAKAI_CONTOH
+    : !halamanAktif(pathname, pesanan.href);
   const { data: ringkas, muatUlang } = useData(ambilRingkas, { kunci: "ringkas", segarkanMs: INTERVAL_HARIAN_MS });
   usePerubahanHarian(muatUlang);
   return (

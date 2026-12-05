@@ -1,6 +1,7 @@
 "use client";
 
 import { Check, Plus, TriangleAlert, X } from "lucide-react";
+import Link from "next/link";
 import { useRef, useState, type ReactNode } from "react";
 import { cn } from "cn";
 import { DatePicker } from "@/components/dashboard/date-picker";
@@ -8,7 +9,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { tanggalDemo, kekuranganDraf, ubahDraf } from "@/lib/ui/data/harian";
+import { HARIAN_MEMAKAI_CONTOH, tanggalDemo, kekuranganDraf, ubahDraf } from "@/lib/ui/data/harian";
+import { tanggalAcuanPesanan } from "@/lib/ui/data/pesanan";
 import { usePutusanDraf, type PutusanDraf } from "@/hooks/use-putusan-draf";
 import { CaraKirimSchema, type Draf, type Menu, type UbahDraf } from "@/lib/kontrak";
 import { formatTanggal, formatUang } from "@/lib/ui/format";
@@ -18,6 +20,15 @@ import { KonfirmasiSetujui, KonfirmasiTolak } from "./konfirmasi-cek";
 import { kelasIsian, kelasRagu, PilihanBayar, PilihanJam } from "./pilihan-cek";
 
 type IsianItem = { id: number; menuItemId: string; jumlah: string };
+
+function isianItem(draf: Draf, menu: Menu[]): IsianItem[] {
+  const item = draf.data.item.map((baris, id) => ({
+    id,
+    menuItemId: menu.find(({ nama }) => nama === baris.menu)?.id ?? "",
+    jumlah: baris.jumlah ? String(baris.jumlah) : "",
+  }));
+  return item.length > 0 ? item : [{ id: 0, menuItemId: "", jumlah: "" }];
+}
 
 function raguPada(draf: Draf, kolom: string) {
   return draf.pemeriksaan.find((cek) => cek.kolom === kolom && !cek.lulus)?.pesan
@@ -52,31 +63,34 @@ function Kolom({ id, label, ragu, children, className }: {
   );
 }
 
-export function KartuKeputusan({ draf, menu, posisi, selesai }: {
+export function KartuKeputusan({ draf, menu, judul, deskripsi, posisi, selesai }: {
   draf: Draf;
   menu: Menu[];
+  judul: string;
+  deskripsi: string;
   posisi: string;
   selesai: (status: PutusanDraf) => void;
 }) {
   const [asal, setAsal] = useState(draf);
+  const [drafTerakhir, setDrafTerakhir] = useState(draf);
   const [ubah, setUbah] = useState<UbahDraf>({});
   const [itemDiubah, setItemDiubah] = useState(false);
   const [menyimpan, setMenyimpan] = useState(false);
   const kunciSimpan = useRef(false);
   const [galat, setGalat] = useState("");
   const [konfirmasi, setKonfirmasi] = useState(false);
-  const [items, setItems] = useState<IsianItem[]>(() => {
-    const awal = draf.data.item.map((item, id) => ({
-      id,
-      menuItemId: menu.find(({ nama }) => nama === item.menu)?.id ?? "",
-      jumlah: item.jumlah ? String(item.jumlah) : "",
-    }));
-    return awal.length > 0 ? awal : [{ id: 0, menuItemId: "", jumlah: "" }];
-  });
+  const [items, setItems] = useState(() => isianItem(draf, menu));
 
+  const adaPerubahan = itemDiubah || Object.keys(ubah).length > 0;
+  if (draf !== drafTerakhir && !adaPerubahan && !menyimpan) {
+    setDrafTerakhir(draf);
+    setAsal(draf);
+    setItems(isianItem(draf, menu));
+  }
   const { data, saran } = asal;
   const nama = ubah.namaPelanggan ?? data.pelanggan.nama ?? "";
-  const { sibuk, putuskan } = usePutusanDraf(draf.id, nama || "pelanggan", selesai);
+  const namaTampil = nama || asal.sasaran?.namaTampil || "pelanggan";
+  const { sibuk, putuskan } = usePutusanDraf(draf.id, namaTampil, selesai);
   const memuat = menyimpan || sibuk;
   const tanggal = ubah.tanggalKirim ?? data.kirim.tanggal;
   const jam = ubah.jamKirim ?? data.kirim.jam;
@@ -88,13 +102,12 @@ export function KartuKeputusan({ draf, menu, posisi, selesai }: {
     const banyak = Number(jumlah);
     return menu.some(({ id }) => id === menuItemId) && Number.isSafeInteger(banyak) && banyak > 0;
   });
-  const total = items.reduce((subtotal, { menuItemId, jumlah }) => subtotal + (menu.find(({ id }) => id === menuItemId)?.harga ?? 0) * Number(jumlah), 0);
-  const dpValid = statusBayar !== "dp" || Boolean(nominal && nominal > 0 && nominal < total);
-  const jenisDidukung = asal.jenis === "pesanan_baru";
+  const totalItem = items.reduce((subtotal, { menuItemId, jumlah }) => subtotal + (menu.find(({ id }) => id === menuItemId)?.harga ?? 0) * Number(jumlah), 0);
+  const total = asal.jenis !== "pesanan_baru" && !itemDiubah && asal.sasaran ? asal.sasaran.total : totalItem;
+  const dpValid = statusBayar !== "dp" || Boolean(nominal && nominal > 0 && (total === 0 || nominal < total));
   const kurangAsal = kekuranganDraf(asal);
-  const isiKurang = (!itemsValid && (itemDiubah || kurangAsal.includes("item"))) || !tanggal;
+  const isiKurang = (!itemsValid && (itemDiubah || kurangAsal.includes("item"))) || (asal.jenis === "pesanan_baru" && !tanggal);
   const namaValid = ubah.namaPelanggan === undefined || ubah.namaPelanggan.trim().length > 0;
-  const adaPerubahan = itemDiubah || Object.keys(ubah).length > 0;
   const pesan = pesanRagu(asal);
 
   function kolomDiubah(isi: UbahDraf) {
@@ -114,6 +127,8 @@ export function KartuKeputusan({ draf, menu, posisi, selesai }: {
     if (itemDiubah) patch.item = items.map(({ menuItemId, jumlah }) => ({ menuItemId, jumlah: Number(jumlah) }));
     const tersimpan = await ubahDraf(asal.id, patch);
     setAsal(tersimpan);
+    setDrafTerakhir(draf);
+    setItems(isianItem(tersimpan, menu));
     setUbah({});
     setItemDiubah(false);
     return tersimpan;
@@ -153,7 +168,7 @@ export function KartuKeputusan({ draf, menu, posisi, selesai }: {
   const raguBayar = ubah.statusBayar === undefined ? raguPada(asal, "bayar.status") : undefined;
   const jamPetunjuk = raguJam ? "jam-cek-ragu" : undefined;
   const bayarPetunjuk = raguBayar ? "bayar-cek-ragu" : undefined;
-  const pesanTerkunci = !jenisDidukung ? "Tindakan untuk jenis pesanan ini · Segera"
+  const pesanTerkunci = kurangAsal.includes("sasaran") ? "Pesanan terkait belum ditemukan."
     : isiKurang ? "Isi menu, jumlah, dan tanggal kirim sebelum menyetujui."
     : !namaValid ? "Isi nama pelanggan sebelum menyimpan."
     : !dpValid ? "Periksa jumlah DP sebelum menyetujui." : "";
@@ -161,12 +176,17 @@ export function KartuKeputusan({ draf, menu, posisi, selesai }: {
   return (
     <article aria-labelledby="judul-keputusan" className="min-w-0 pb-24 md:pb-0">
       <div className="md:mb-4 md:flex md:items-baseline md:justify-between md:gap-3">
-        <h2 id="judul-keputusan" className="sr-only text-card-title font-bold wrap-anywhere md:not-sr-only">Pesanan baru dari {data.pelanggan.nama ?? "pelanggan"}</h2>
+        <h2 id="judul-keputusan" className="sr-only text-card-title font-bold wrap-anywhere md:not-sr-only">{judul} dari {namaTampil}</h2>
         <span className="hidden shrink-0 text-caption text-muted-foreground md:block">{posisi}</span>
       </div>
       <div className="grid items-start gap-4 min-[1320px]:grid-cols-[minmax(0,1fr)_minmax(11.5rem,.4fr)]">
         <div className="min-w-0 rounded-2xl bg-card p-5 md:p-0">
           <KutipanDraf draf={asal} />
+          {asal.sasaran && (
+            <Button asChild variant="secondary" className="mb-4 h-touch md:h-9">
+              <Link href={`/pesanan/${asal.sasaran.id}`}>Buka pesanan terkait</Link>
+            </Button>
+          )}
           <fieldset disabled={memuat} className="grid min-w-0 grid-cols-2 gap-x-3 gap-y-5 md:gap-x-4">
             <legend className="sr-only">Kolom pesanan</legend>
             <Kolom id="nama-cek" label="Nama pelanggan" ragu={raguNama} className="order-1 col-span-2 md:col-span-1">
@@ -207,7 +227,7 @@ export function KartuKeputusan({ draf, menu, posisi, selesai }: {
               );
             })}
             <Kolom id="tanggal-cek" label="Tanggal kirim" ragu={raguTanggal} className="order-3 col-span-2 md:col-span-1">
-              <DatePicker id="tanggal-cek" label="Tanggal kirim" value={tanggal} min={tanggalDemo} onChange={(tanggalKirim) => kolomDiubah({ tanggalKirim })}
+              <DatePicker id="tanggal-cek" label="Tanggal kirim" value={tanggal} min={HARIAN_MEMAKAI_CONTOH ? tanggalDemo : tanggalAcuanPesanan()} onChange={(tanggalKirim) => kolomDiubah({ tanggalKirim })}
                 petunjuk={raguTanggal ? "tanggal-cek-ragu" : undefined} className={cn(kelasIsian, raguTanggal && kelasRagu)}>{tanggal ? formatTanggal(tanggal) : "Pilih tanggal"}</DatePicker>
             </Kolom>
             <Kolom id="jam-cek" label="Jam kirim" ragu={raguJam} className="order-5">
@@ -262,7 +282,7 @@ export function KartuKeputusan({ draf, menu, posisi, selesai }: {
         <PemeriksaanDraf pemeriksaan={asal.pemeriksaan} />
       </div>
       <div className="fixed inset-x-0 bottom-(--bottom-bar-height) z-30 flex items-center gap-3 border-t bg-card px-5 py-3 md:static md:mt-5 md:px-0">
-        <KonfirmasiTolak nama={nama || "pelanggan"} sibuk={memuat} onTolak={putuskan} />
+        <KonfirmasiTolak nama={namaTampil} sibuk={memuat} onTolak={putuskan} />
         <div className="flex min-w-0 flex-1 flex-col items-stretch gap-1 md:flex-row md:items-center md:justify-end md:gap-3">
           {pesanTerkunci || pesan.length > 0 ? <p id="pesan-setujui" className={cn("text-caption", pesanTerkunci ? "text-perlu-cek" : "hidden text-muted-foreground md:block")}>
             {pesanTerkunci || pesan.length + " kolom belum dicek."}
@@ -273,7 +293,7 @@ export function KartuKeputusan({ draf, menu, posisi, selesai }: {
           </Button>
         </div>
       </div>
-      <KonfirmasiSetujui nama={nama || "pelanggan"} pesan={pesan} deskripsi="Pesanan akan masuk jadwal dan daftar masak."
+      <KonfirmasiSetujui nama={namaTampil} pesan={pesan} deskripsi={deskripsi}
         open={konfirmasi} onOpenChange={setKonfirmasi} onSetujui={() => void putuskan()} />
     </article>
   );
