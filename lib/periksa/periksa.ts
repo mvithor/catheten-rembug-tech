@@ -19,6 +19,7 @@ import {
   tanyaMenuMirip,
 } from "./menu-lain";
 import { KOLOM_SARAN_PELANGGAN, saranPelangganSama, type PelangganTersimpan } from "./pelanggan-sama";
+import { KOLOM_KAPASITAS, periksaKapasitas, type KapasitasHarian } from "./kapasitas";
 
 export type Pemeriksaan = Draf["pemeriksaan"][number];
 
@@ -52,6 +53,8 @@ export type MasukanPeriksa = {
   namaManual?: boolean;
   /** Pelanggan tersimpan, untuk saran pembeda bila nama sama tetapi alamat/telepon beda. */
   pelanggan?: PelangganTersimpan[];
+  /** Kapasitas masak harian akun; kosong berarti tidak diperiksa. */
+  kapasitas?: KapasitasHarian | null;
   sekarang: Date;
 };
 
@@ -517,9 +520,11 @@ function periksaIsian(masukan: MasukanPeriksa): HasilPeriksa {
       data, teks: gabungSumber(masukan.teks, masukan.transkrip, data.transkrip), pelanggan: masukan.pelanggan });
     if (saranPelanggan) gagal(saranPelanggan.kolom, saranPelanggan.pesan);
   }
+  const lewatKapasitas = periksaKapasitas({ data, sasaran, itemAkhir, kapasitas: masukan.kapasitas, menu });
+  if (lewatKapasitas) gagal(KOLOM_KAPASITAS, lewatKapasitas);
 
   // Pertanyaan tanggal selalu dari program. Alasan dari AI tidak boleh menjadi pilihan tanggal.
-  data.ragu = data.ragu.filter(({ kolom }) => !["ganda", "media", "sasaran", "sasaran.ganda", "bayar.rencana", "saran.nama", KOLOM_ANGKA_BELUM_DIPAKAI, KOLOM_SARAN_PELANGGAN].includes(kolom)
+  data.ragu = data.ragu.filter(({ kolom }) => !["ganda", "media", "sasaran", "sasaran.ganda", "bayar.rencana", "saran.nama", KOLOM_ANGKA_BELUM_DIPAKAI, KOLOM_SARAN_PELANGGAN, KOLOM_KAPASITAS].includes(kolom)
     && kolom !== "kirim.tanggal"
     && !kolom.startsWith("harga.") && !kolom.startsWith(`${KOLOM_MENU_LAIN}.`));
   for (const r of data.ragu) gagal(r.kolom, r.alasan);

@@ -8,6 +8,7 @@ import { jenisDrafUsaha } from "@/lib/kontrak";
 import {
   ambilDrafMenunggu, ambilMenuDraf, ambilPelangganDraf, ambilPesanDraf, ambilSasaranDraf, sumberMediaDraf, teksPesanDraf,
 } from "@/lib/layanan/konteks-draf";
+import { kapasitasUntuk } from "@/lib/layanan/kapasitas";
 import { teksTanyaPelanggan } from "@/lib/layanan/teks-tanya";
 import type { KelompokPesan, PesanDiklaim } from "@/lib/layanan/pesan-masuk";
 import { gabungJawaban, periksa, type MenuAktif, type PesananAktif } from "@/lib/periksa";
@@ -230,7 +231,7 @@ async function buatDraf(
         tanggalSebelumnya: { masalah: tanggalTerbaca ? undefined : masalahTanggalKirim(lama.pemeriksaan ?? []) },
         menu: katalog, itemDrafLama: lama.data, pesananAktif, drafMenunggu, drafId: lama.id, sekarang, janganAlihkan: true,
         sumberMedia: sumberMediaDraf([...pesanLama, ...pesan]),
-        sasaranTerpilih, pelanggan,
+        sasaranTerpilih, pelanggan, kapasitas: await kapasitasUntuk(lama.jenis, kueri, sekarang, transaction),
       });
       const { pemeriksaan, pertanyaan, orderId } = hasilPeriksa;
       const data = { ...hasilPeriksa.data, ...(lama.data.menuDiperbarui && { menuDiperbarui: lama.data.menuDiperbarui }) };
@@ -279,12 +280,14 @@ async function buatDraf(
   const dibuat = await getDb().sequelize.transaction(async (transaction) => {
     // Harga bisa berganti selama ekstraksi. Periksa katalog terbaru sebelum menyimpan draf.
     await kueri.akun.findOne({ attributes: ["id"], transaction, lock: transaction.LOCK.NO_KEY_UPDATE });
-    const [katalog, drafMenunggu, pelanggan] = await Promise.all([
+    const [katalog, drafMenunggu, pelanggan, kapasitas] = await Promise.all([
       ambilMenuDraf(kueri, transaction), ambilDrafMenunggu(kueri, transaction),
       hasil.data.intent === "pesanan_baru" ? ambilPelangganDraf(kueri, transaction) : [],
+      kapasitasUntuk(hasil.data.intent, kueri, sekarang, transaction),
     ]);
     const cek = periksa({
       ekstraksi: hasil.data, teks, menu: katalog, pesananAktif, drafMenunggu, sekarang, sumberMedia: sumberMediaDraf(pesan), pelanggan,
+      kapasitas,
     });
     const { data, pemeriksaan, pertanyaan, orderId } = cek;
     const jenis = data.intent;

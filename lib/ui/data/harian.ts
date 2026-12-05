@@ -4,6 +4,7 @@ import {
   type DaftarDraf, type Draf, type DrafDisetujui, type DrafDitolak, type HariIni,
   type Menu, type PesananRingkas, type Ringkas, type TolakDraf, type UbahDraf,
 } from "@/lib/kontrak";
+import { satuanKapasitas } from "@/lib/periksa/kapasitas";
 import { syaratSetujui } from "@/lib/periksa/setujui";
 import drafJson from "@/mock/draf.json";
 import hariJson from "@/mock/hari-ini.json";
@@ -17,6 +18,8 @@ const hariAwal = HariIniSchema.parse(hariJson);
 const antrean = DaftarDrafSchema.parse(drafJson).draf;
 const jadwal = DaftarPesananSchema.parse(pesananJson).baris;
 const menu = DaftarMenuSchema.parse(menuJson).baris;
+// Sama dengan profil akun demo (db/demo/data-demo.ts).
+const KAPASITAS_CONTOH = 200;
 const perubahan = [...hariAwal.perubahan];
 const keputusan = new Map<string, { orderId?: string; alasan?: string; berlakuSampai?: number; kejadian?: HariIni["perubahan"][number] }>();
 const pelangganDraf = (draf: Draf) => namaTampilDraf(draf);
@@ -294,9 +297,14 @@ export async function ambilHariIni(tanggal?: string, signal?: AbortSignal): Prom
     totalBox: jadwalTanggal(tanggal).reduce((jumlah, baris) => jumlah + baris.totalBox, 0),
     menunggu: menunggu.filter(({ data }) => data.kirim.tanggal === tanggal).length,
   }));
+  // Sama dengan akun demo: kapasitas 200, label "box/porsi" bila ada menu bersatuan selain box hari itu.
+  const satuanMenu = (nama: string) => menu.find((satu) => satu.nama === nama)?.satuan ?? "box";
+  const satuanLain = daftar.some((baris) => baris.item.some(({ namaMenu }) => satuanMenu(namaMenu) !== "box"));
   return structuredClone({
     tanggal, pita, perluTindakan, jadwal: daftar, pembayaran, perubahan,
     daftarMasak: [...masak].map(([namaMenu, jumlah]) => ({ namaMenu, jumlah })).sort((a, b) => b.jumlah - a.jumlah),
+    kapasitasBoxHarian: KAPASITAS_CONTOH,
+    kapasitasSatuan: satuanKapasitas(satuanLain),
   });
 }
 

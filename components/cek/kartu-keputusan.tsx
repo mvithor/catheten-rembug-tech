@@ -12,6 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { HARIAN_MEMAKAI_CONTOH, tanggalDemo, kekuranganDraf, ubahDraf } from "@/lib/ui/data/harian";
 import { ringkasPerubahanDraf } from "@/lib/ui/data/perubahan-draf";
 import { KOLOM_ANGKA_BELUM_DIPAKAI, pesanAngkaBelumDipakai } from "@/lib/periksa/batas";
+import { KOLOM_KAPASITAS } from "@/lib/periksa/kapasitas";
 import { KOLOM_MENU_LAIN } from "@/lib/periksa/menu-lain";
 import { KOLOM_SARAN_PELANGGAN } from "@/lib/periksa/pelanggan-sama";
 import {
@@ -191,6 +192,7 @@ function KartuPesanan({ draf, menu: katalog, judul, deskripsi, posisi, selesai, 
   const namaValid = ubah.namaPelanggan === undefined || ubah.namaPelanggan.trim().length > 0;
   const pesan = pesanRagu(asal);
   const angkaTertinggal = pesanAngkaBelumDipakai(asal.pemeriksaan);
+  const lewatKapasitas = raguPada(asal, KOLOM_KAPASITAS);
   const cekTampil = asal.pemeriksaan.filter((cek) => bukanGanda(cek)
     && cek.kolom !== KOLOM_ANGKA_BELUM_DIPAKAI && (!ringkasan || cek.kolom !== "bayar.rencana"));
 
@@ -286,6 +288,12 @@ function KartuPesanan({ draf, menu: katalog, judul, deskripsi, posisi, selesai, 
         <p role="note" className="mb-4 flex items-start gap-2 rounded-lg bg-perlu-cek-bg px-3 py-2 font-semibold text-perlu-cek wrap-anywhere">
           <TriangleAlert aria-hidden="true" strokeWidth={1.75} className="mt-0.5 size-4 shrink-0" />
           <span>{TEKS_MENU_DRAF_DIPERBARUI}</span>
+        </p>
+      )}
+      {lewatKapasitas && (
+        <p role="note" className="mb-4 flex items-start gap-2 rounded-lg bg-perlu-cek-bg px-3 py-2 font-semibold text-perlu-cek wrap-anywhere">
+          <TriangleAlert aria-hidden="true" strokeWidth={1.75} className="mt-0.5 size-4 shrink-0" />
+          <span><span className="sr-only">Perlu dicek. </span>Lewat kapasitas: {lewatKapasitas}</span>
         </p>
       )}
       {angkaTertinggal && (

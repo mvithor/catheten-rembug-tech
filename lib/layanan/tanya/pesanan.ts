@@ -167,7 +167,8 @@ export async function jawabJadwal(konteks: Konteks, formulir: Formulir): Promise
   const tanggal = formulir.dari ?? hariIni;
   const menu = await saringMenu(konteks, formulir.menu);
   if (menu.jawaban) return menu.jawaban;
-  const jadwal = (await ambilHariIni(accountId, tanggal, model)).jadwal.filter(menu.muat);
+  const hari = await ambilHariIni(accountId, tanggal, model);
+  const jadwal = hari.jadwal.filter(menu.muat);
   const dihitung = (item: PesananRingkas["item"][number]) => !menu.nama || menuSama(item.namaMenu, menu.nama);
   return {
     jenis: "jadwal",
@@ -176,6 +177,9 @@ export async function jawabJadwal(konteks: Konteks, formulir: Formulir): Promise
     pesanan: jadwal.slice(0, MAKS_HASIL_TANYA),
     total: jadwal.length,
     totalBox: jadwal.flatMap((satu) => satu.item).filter(dihitung).reduce((jumlah, item) => jumlah + item.jumlah, 0),
+    // Kapasitas berlaku untuk semua box sehari, jadi tidak dibandingkan dengan box satu menu.
+    kapasitas: menu.nama ? null : hari.kapasitasBoxHarian ?? null,
+    kapasitasSatuan: hari.kapasitasSatuan,
     tujuan: tanggal === hariIni ? "/" : "/pesanan",
   };
 }
@@ -191,7 +195,8 @@ export async function jawabDaftarMasak(konteks: Konteks, formulir: Formulir): Pr
   const tanggal = perHari && memuatHariIni ? hariIni : dari ?? sampai ?? hariIni;
   const menu = await saringMenu(konteks, formulir.menu);
   if (menu.jawaban) return menu.jawaban;
-  const daftar = (await ambilHariIni(accountId, tanggal, model)).daftarMasak
+  const hari = await ambilHariIni(accountId, tanggal, model);
+  const daftar = hari.daftarMasak
     .filter((satu) => !menu.nama || menuSama(satu.namaMenu, menu.nama))
     // Urutan sama dengan halaman Hari ini: jumlah terbanyak dulu.
     .sort((a, b) => b.jumlah - a.jumlah);
@@ -202,6 +207,8 @@ export async function jawabDaftarMasak(konteks: Konteks, formulir: Formulir): Pr
     menu: menu.nama,
     daftar,
     totalBox: daftar.reduce((jumlah, satu) => jumlah + satu.jumlah, 0),
+    kapasitas: menu.nama ? null : hari.kapasitasBoxHarian ?? null,
+    kapasitasSatuan: hari.kapasitasSatuan,
     tujuan: "/",
   };
 }
