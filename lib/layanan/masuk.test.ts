@@ -86,14 +86,15 @@ describe("tautan masuk", () => {
 describe("daftar tujuan masuk", () => {
   const id = "30000000-0000-4000-8000-00000000abcd";
   it("menerima jalur internal yang dikenal", () => {
-    for (const jalur of ["/", "/cek", `/cek/${id}`, "/pesanan", `/pesanan/${id}`]) expect(tujuanMasuk(jalur), jalur).toBe(jalur);
+    for (const jalur of ["/", "/cek", `/cek/${id}`, "/pesanan", `/pesanan/${id}`, "/penjualan", "/pelanggan", "/menu"]) expect(tujuanMasuk(jalur), jalur).toBe(jalur);
     expect(tujuanMasuk(`/PESANAN/${id.toUpperCase()}`)).toBe(`/pesanan/${id}`);
   });
 
   it("menolak tujuan jahat atau tak dikenal", () => {
     for (const jahat of [
       null, undefined, "", "//jahat.example", "https://jahat.example/pesanan", "/\\jahat.example",
-      "/pesanan/../menu", "/pesanan/bukan-uuid", `/pesanan/${id}/x`, `/pesanan/${id}?x=1`, "/pesanan/", "/menu",
+      "/pesanan/../menu", "/pesanan/bukan-uuid", `/pesanan/${id}/x`, `/pesanan/${id}?x=1`, "/pesanan/", "/menu/",
+      `/menu/${id}`, "/pelanggan?cari=x", "/penjualan/../pengaturan", "//menu", "/menu.jahat.example", "/penjualanx",
       "/cek#x", "javascript:alert(1)", `/%2F%2Fjahat.example`, "/pengaturan", `/pesanan/${id}\n`,
     ]) expect(tujuanMasuk(jahat), String(jahat)).toBe("/");
   });
