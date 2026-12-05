@@ -4,7 +4,7 @@ import { siapkanModel } from "@/db/models";
 import { DaftarPesananSchema, PesananDetailSchema, QueryDaftarPesananSchema } from "@/lib/kontrak";
 import { opsiKoneksi } from "@/lib/db/koneksi";
 import mockPesanan from "@/mock/pesanan.json";
-import { daftarPesanan, detailPesanan, susunDaftarPesanan, teksTagihan } from "./pesanan";
+import { daftarPesanan, detailPesanan, susunDaftarPesanan, teksTagihan, urutkanTerdekat } from "./pesanan";
 
 const akun = "10000000-0000-4000-8000-000000000000";
 const uuid = (nomor: number) => `20000000-0000-4000-8000-${String(nomor).padStart(12, "0")}`;
@@ -36,6 +36,18 @@ describe("saring dan halaman daftar pesanan", () => {
       "Halo Bu Rina, sisa pembayaran 20 box Paket A untuk Minggu 6 Des sebesar Rp200.000. Terima kasih.",
     );
     expect(teksTagihan(contoh[0])).toBeNull();
+  });
+});
+
+describe("urutan daftar pesanan", () => {
+  const nama = (baris: { namaTampil: string }[]) => baris.map((satu) => satu.namaTampil);
+
+  it("mendahulukan hari ini dan mendatang menaik, lalu lampau menurun dengan jam tetap menaik", () => {
+    expect(nama(urutkanTerdekat(contoh, "2026-12-07"))).toEqual([
+      "Bu Wulan", "Bu Sinta", "Pak Bayu", "Pak Wahyu",
+      "Bu Rina", "Pak Darto", "Mbak Dewi",
+      "Bu Ningsih",
+    ]);
   });
 });
 
@@ -102,6 +114,26 @@ describe("kueri daftar dan detail pesanan", () => {
     expect(hasil.pembayaran).toHaveLength(banyak);
     expect(hasil.kutipan?.bukti).toEqual(["tumpeng 2"]);
     expect(hasil.teksTagihan).toContain("2 porsi Tumpeng Mini");
+  });
+
+  it("memakai urutan terdekat menurut tanggal WIB hanya tanpa saringan tanggal", async () => {
+    const { model } = dbUji(3);
+    const { Order } = model;
+    const tanggal = ["2026-12-05", "2026-12-06", "2026-12-07"];
+    vi.mocked(sequelize!.query).mockImplementation((async (perintah: string) => perintah.includes("SUM(") ? []
+      : tanggal.map((hari, urutan) => Order.build({
+        id: uuid(urutan + 1), namaTampil: hari, tanggalKirim: hari, jamKirim: null, cara: null, alamat: null,
+        status: "aktif", total: 1000, sumber: "chat", item: [],
+      } as never, { raw: true, include: [{ association: Order.associations.item }] }))) as never);
+    // 17.30 UTC tanggal 5 sudah tanggal 6 di WIB.
+    const sekarang = new Date("2026-12-05T17:30:00Z");
+    const urutan = async (isi: Record<string, string>) =>
+      (await daftarPesanan(akun, saring(isi), model, sekarang)).baris.map((baris) => baris.tanggalKirim);
+
+    expect(await urutan({})).toEqual(["2026-12-06", "2026-12-07", "2026-12-05"]);
+    expect(await urutan({ per: "2", hal: "2" })).toEqual(["2026-12-05"]);
+    expect(await urutan({ dari: "2026-12-01" })).toEqual(tanggal);
+    expect(await urutan({ sampai: "2026-12-31" })).toEqual(tanggal);
   });
 
   it("mengembalikan null untuk pesanan yang bukan milik akun", async () => {
