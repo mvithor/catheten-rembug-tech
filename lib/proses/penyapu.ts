@@ -2,7 +2,9 @@ import {
   klaimPesanMasuk,
   MAKS_PERCOBAAN_PESAN,
   denganKunciPenyapu,
+  putusanSudahDitunda,
   simpanHasilSapuan,
+  tandaiPutusanDitunda,
   type HasilPesan,
   type KelompokPesan,
   type PesanDiklaim,
@@ -28,7 +30,7 @@ function rencanaKelompok(kelompok: KelompokPesan, sekarang: Date): Pekerjaan[] {
     let rute = pilahPesan(pesan, kelompok.drafAktif, sekarang);
     // Teks "ya"/"tolak" tidak menunjuk kartu. Setelah pesan baru, yang dimaksud pemilik belum tentu
     // draf lama. Pesan yang sudah tertaut draf (percobaan ulang keputusan) tetap diproses.
-    if (rute.jenis === "aksi_draf" && pesan.tipe === "teks" && !pesan.draftId && adaPesanBaru) {
+    if (putusanSudahDitunda(pesan) || (rute.jenis === "aksi_draf" && pesan.tipe === "teks" && !pesan.draftId && adaPesanBaru)) {
       rute = { jenis: "putusan_ditunda" };
     }
     adaPesanBaru ||= rute.jenis === "jawaban_draf" || rute.jenis === "draf_baru";
@@ -76,7 +78,12 @@ export async function sapuPesanMasuk(penangan: PenanganPesan) {
     const sekarang = new Date();
     for (const kelompok of await klaimPesanMasuk()) {
       const { accountId } = kelompok;
-      for (const { rute, pesan } of rencanaKelompok(kelompok, sekarang)) {
+      const rencana = rencanaKelompok(kelompok, sekarang);
+      // Ditandai sebelum ada yang diproses atau dibalas, agar percobaan ulang tidak memutuskan draf.
+      const ditunda = rencana.flatMap(({ rute, pesan }) => rute.jenis === "putusan_ditunda"
+        ? pesan.filter((satu) => !putusanSudahDitunda(satu)).map(({ id }) => id) : []);
+      if (ditunda.length) await tandaiPutusanDitunda(accountId, ditunda);
+      for (const { rute, pesan } of rencana) {
         const status = await jalankanPenangan(penangan, { ...kelompok, pesan }, rute);
         for (const { id, percobaan } of pesan) hasil.push({ accountId, id, percobaan, hasil: status });
       }

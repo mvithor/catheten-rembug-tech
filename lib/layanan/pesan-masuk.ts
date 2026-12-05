@@ -1,4 +1,4 @@
-import { QueryTypes, UniqueConstraintError, type Attributes } from "sequelize";
+import { Op, QueryTypes, UniqueConstraintError, type Attributes } from "sequelize";
 import type { InboxMessage } from "@/db/models";
 import { getDb, kueriAkun } from "@/lib/db";
 import type { DrafAktif } from "@/lib/proses/pemilah";
@@ -7,6 +7,18 @@ import type { PesanWa } from "@/lib/wa/payload";
 // Tombol tidak punya media. Kolom media_url baris tombol menyimpan wamid kartu yang dibalas
 // (context.id), supaya ketukan pada kartu lama dapat dikenali tanpa kolom baru.
 const AWALAN_KONTEKS = "konteks-wa:";
+
+// Pesan teks juga tidak punya media. media_url menandai "ya"/"tolak" yang sudah ditunda.
+const PENANDA_DITUNDA = "putusan-ditunda";
+
+export function putusanSudahDitunda(pesan: Pick<PesanDiklaim, "tipe" | "mediaUrl">): boolean {
+  return pesan.tipe === "teks" && pesan.mediaUrl === PENANDA_DITUNDA;
+}
+
+/** Disimpan sebelum balasan dikirim: percobaan ulang hanya mengulang balasan, tidak memutuskan. */
+export async function tandaiPutusanDitunda(accountId: string, id: string[]) {
+  await kueriAkun(accountId).pesanMasuk.update({ mediaUrl: PENANDA_DITUNDA }, { where: { id: { [Op.in]: id } } });
+}
 
 /** wamid kartu tempat tombol ditekan, bila payload membawanya. */
 export function konteksTombol(pesan: Pick<PesanDiklaim, "tipe" | "mediaUrl">): string | null {

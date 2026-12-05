@@ -2,7 +2,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { KelompokPesan, PesanDiklaim } from "@/lib/layanan/pesan-masuk";
 import { sapuPesanMasuk } from "./penyapu";
 
-const { ambilKlaim, simpanHasil, denganKunci } = vi.hoisted(() => ({
+const { ambilKlaim, simpanHasil, denganKunci, tandai } = vi.hoisted(() => ({
+  tandai: vi.fn(),
   ambilKlaim: vi.fn(),
   simpanHasil: vi.fn(),
   denganKunci: vi.fn(),
@@ -13,6 +14,8 @@ vi.mock("@/lib/layanan/pesan-masuk", () => ({
   klaimPesanMasuk: ambilKlaim,
   simpanHasilSapuan: simpanHasil,
   denganKunciPenyapu: denganKunci,
+  tandaiPutusanDitunda: tandai,
+  putusanSudahDitunda: ({ mediaUrl }: { mediaUrl: string | null }) => mediaUrl === "putusan-ditunda",
 }));
 
 const sekarang = new Date("2026-12-05T04:00:00Z");
@@ -98,6 +101,28 @@ describe("sapuPesanMasuk", () => {
     const id = (fn: typeof aksi) => fn.mock.calls.map(([k]) => k.pesan[0].id);
     expect(id(aksi)).toEqual(["4", "7"]);
     expect(id(tunda)).toEqual(["2", "3"]);
+  });
+
+  it("B8 ya yang ditunda ditandai sebelum balasan; percobaan ulang tetap tidak memutuskan", async () => {
+    denganKunci.mockImplementation((jalan) => jalan());
+    const drafAktif = { id: "draf-lama", dibuatPada: sekarang, pertanyaan: [] };
+    const urutan: string[] = [];
+    tandai.mockImplementation(async (_akun, id) => { urutan.push(`tandai:${id}`); });
+    const aksi = vi.fn();
+    const tunda = vi.fn().mockImplementation(async () => { urutan.push("balas"); throw new Error("kirim gagal"); });
+    ambilKlaim.mockResolvedValueOnce([{ ...kelompok("akun-a", pesan("1", "Pak Darto pesan 30"), pesan("2", "ya")), drafAktif }])
+      .mockResolvedValueOnce([{ ...kelompok("akun-a", { ...pesan("2", "ya"), mediaUrl: "putusan-ditunda", percobaan: 2 }), drafAktif }]);
+    const penangan = { jawaban_draf: vi.fn(), draf_baru: vi.fn(), aksi_draf: aksi, putusan_ditunda: tunda };
+    vi.useFakeTimers({ now: sekarang });
+    try {
+      await sapuPesanMasuk(penangan);
+      await sapuPesanMasuk(penangan);
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(urutan).toEqual(["tandai:2", "balas", "balas"]);
+    expect(tandai).toHaveBeenCalledExactlyOnceWith("akun-a", ["2"]);
+    expect(aksi).not.toHaveBeenCalled();
   });
 
   it("S2 hanya mencoba balasan cadangan pada percobaan terakhir, termasuk jalur galat non-AI", async () => {

@@ -10,7 +10,9 @@ import {
   cariMenu, samakan, saranJam, syaratSetujui, tanggalJakarta, tanyaSebelumSetujui, terapkanPerubahan, totalItem,
   type MenuAktif,
 } from "@/lib/periksa";
-import { itemSama, sebutanMenu, tanyaMenu } from "@/lib/periksa/perubahan";
+import {
+  gabungItem, hargaBentrok, itemSama, menuDuaHarga, sebutanMenu, tanyaMenu, teksHargaBentrok,
+} from "@/lib/periksa/perubahan";
 import { hargaPesanSah } from "@/lib/periksa/angka";
 import { rencanaBayarDraf } from "@/lib/periksa/rencana-bayar";
 import { drafMasihBaru } from "./pemilah";
@@ -48,24 +50,6 @@ const KETERANGAN: Record<JenisDraf, string> = {
 
 const TEKS_ITEM_KOSONG = "Perubahan ini menghapus semua menu, jadi tidak disimpan. Bila pesanan batal, kirim pesan batal.";
 const belumLengkap = (pesan: string): HasilPutusan => ({ status: "belum_lengkap", pesan });
-
-/**
- * Menu yang sama ditulis dua kali ("Paket A" dan "pkt a") disimpan satu baris. Harga yang berbeda
- * tidak digabung diam-diam: hasilnya nama menu yang harganya bentrok.
- */
-function gabungItem(item: ItemSimpan[]): ItemSimpan[] | string {
-  const hasil = new Map<string, ItemSimpan>();
-  for (const satu of item) {
-    const kunci = satu.menuItemId ?? samakan(satu.namaMenu);
-    const ada = hasil.get(kunci);
-    if (!ada) hasil.set(kunci, { ...satu });
-    else if (ada.hargaSatuan !== satu.hargaSatuan) return satu.namaMenu;
-    else ada.jumlah += satu.jumlah;
-  }
-  return [...hasil.values()];
-}
-
-const teksHargaBentrok = (namaMenu: string) => `${namaMenu} tertulis dengan dua harga. Samakan dulu sebelum menyetujui.`;
 
 function jumlahSah(item: ItemSimpan[], total: number) {
   return Number.isInteger(total) && total >= 0 && total <= MAKS_INTEGER
@@ -117,8 +101,10 @@ async function buatPesanan(konteks: Konteks): Promise<Perubahan | HasilPutusan> 
     if (!satu.jumlah) return belumLengkap(`Isi jumlah ${cocok.nama} sebelum menyetujui.`);
     rincian.push({ menuItemId: cocok.id, namaMenu: cocok.nama, jumlah: satu.jumlah, hargaSatuan });
   }
+  // Menu yang sama ditulis dua kali ("Paket A" dan "pkt a") disimpan satu baris.
+  const ganda = menuDuaHarga(rincian);
+  if (ganda) return belumLengkap(teksHargaBentrok(ganda));
   const item = gabungItem(rincian);
-  if (typeof item === "string") return belumLengkap(teksHargaBentrok(item));
   if (!kirim.tanggal) return belumLengkap("Isi tanggal kirim sebelum menyetujui.");
   const total = totalItem(item);
   const { jumlah } = rencanaBayarDraf(draf.data, total);
@@ -201,12 +187,10 @@ async function ubahPesanan(konteks: Konteks, pesanan: Attributes<Order>): Promis
         ...satu,
         menuItemId: idMenu.get(samakan(satu.namaMenu)) ?? cariMenu(satu.namaMenu, menu)?.id ?? null,
       });
-      // Baris ganda dari catatan lama digabung dulu agar revisi tidak hanya mengenai salah satunya.
+      const bentrok = menuDuaHarga(lama) ?? hargaBentrok(lama, draf.data.item, menu);
+      if (bentrok) return belumLengkap(teksHargaBentrok(bentrok));
       const dasar = gabungItem(lama);
-      if (typeof dasar === "string") return belumLengkap(teksHargaBentrok(dasar));
-      const baru = gabungItem(terapkanPerubahan(dasar, draf.data.item, menu).map(denganId));
-      if (typeof baru === "string") return belumLengkap(teksHargaBentrok(baru));
-      item = baru;
+      item = terapkanPerubahan(dasar, draf.data.item, menu).map(denganId);
       const total = totalItem(item);
       if (!item.length) return belumLengkap(TEKS_ITEM_KOSONG);
       if (item.some(({ menuItemId, hargaSatuan }) => !menuItemId || hargaSatuan <= 0)) return belumLengkap(tanyaMenu(menu));
@@ -326,8 +310,11 @@ export async function putuskanDraf(masukan: MasukanPutusan): Promise<HasilPutusa
       return { status: "ditolak", balas: true };
     }
 
-    // Web dan WhatsApp sama: nama yang gagal diperiksa atau isian yang gagal batas harus dijawab dulu.
-    const tanya = tanyaSebelumSetujui(draf.pemeriksaan ?? []);
+    // Nama yang gagal diperiksa atau isian yang gagal batas harus dijawab dulu. Hanya di web,
+    // nama kosong boleh disimpan sebagai "Tanpa nama" (Spek 02).
+    const periksaan = draf.pemeriksaan ?? [];
+    const tanya = tanyaSebelumSetujui(pesanId || draf.data.pelanggan.nama
+      ? periksaan : periksaan.filter(({ kolom }) => kolom !== "pelanggan.nama"));
     if (tanya) {
       if (tanya.includes("Menu yang mana?")) {
         const pilihan = tanyaMenu(await ambilMenuDraf(kueri, transaction));
