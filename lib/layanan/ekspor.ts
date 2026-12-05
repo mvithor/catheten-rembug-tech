@@ -4,6 +4,7 @@ import { Op } from "sequelize";
 import type { ModelDb } from "@/db/models";
 import type { CaraKirim, IsiEkspor, PesananRingkas, QueryEkspor, StatusBayar, SumberPesanan } from "@/lib/kontrak";
 import { formatJam } from "@/lib/format";
+import { kunciRekapMenu } from "@/lib/periksa/perubahan";
 import { saringTanggalKirim } from "./pesanan";
 import { ambilPesananRingkas } from "./pesanan-ringkas";
 
@@ -55,7 +56,7 @@ function lembarMasak(pesanan: PesananRingkas[]) {
   const masak = new Map<string, { tanggal: string; namaMenu: string; jumlah: number }>();
   for (const { tanggalKirim, item } of pesanan) {
     for (const { namaMenu, jumlah } of item) {
-      const kunci = JSON.stringify([tanggalKirim, namaMenu]);
+      const kunci = JSON.stringify([tanggalKirim, kunciRekapMenu(namaMenu)]);
       const ada = masak.get(kunci);
       if (ada) ada.jumlah += jumlah;
       else masak.set(kunci, { tanggal: tanggalKirim, namaMenu, jumlah });

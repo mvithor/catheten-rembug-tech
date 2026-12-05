@@ -5,8 +5,20 @@ import type { EkstraksiV1 } from "@/lib/kontrak";
 
 export function hargaPesanSah(item: Pick<EkstraksiV1["item"][number], "harga_satuan" | "bukti_harga">) {
   const { harga_satuan: harga, bukti_harga: bukti } = item;
-  return harga != null && harga >= 1000 && Boolean(bukti && /@|\bharga\b|\brp(?=\.?\s*\d)|(?<![a-z])(?:rb|ribu|k)\b|[.,]000\b/i.test(bukti)
+  return harga != null && harga >= 1000 && Boolean(bukti && /@|\bharga(?:nya)?\b|\brp(?=\.?\s*\d)|(?<![a-z])(?:rb|ribu|ewu|k)\b|\d[.,]\d{3}\b/i.test(bukti)
     && bacaAngka(bukti).some((satu) => satu.nilai === harga));
+}
+
+/**
+ * Jawaban atas pertanyaan harga ("30000", "harganya 30000", "27.500", "30 ewu"): kutipannya hanya
+ * berisi angka itu, boleh dengan kata harga dan satuan uang. Dipakai untuk menu di luar daftar.
+ */
+export function hargaJawabanSah(item: Pick<EkstraksiV1["item"][number], "harga_satuan" | "bukti_harga">) {
+  const { harga_satuan: harga, bukti_harga: bukti } = item;
+  if (harga == null || harga < 1000 || !bukti) return false;
+  const bersih = bukti.trim().replace(/[.,!?]+$/, "");
+  return /^(?:(?:harga(?:nya)?|per\s+\w+)\s*:?\s*)*(?:rp\.?\s*)?\d[\d.,]*\s*(?:rb|ribu|ewu|k|rupiah)?$/i.test(bersih)
+    && bacaAngka(bersih).some((satu) => satu.nilai === harga || (satu.nilai < 1000 && satu.nilai * 1000 === harga && /rb|ribu|ewu|k\b/i.test(bersih)));
 }
 
 export type AngkaTerbaca = {

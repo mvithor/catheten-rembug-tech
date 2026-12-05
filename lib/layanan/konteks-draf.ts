@@ -2,7 +2,7 @@ import { col, fn, Op, type Attributes, type Transaction } from "sequelize";
 import type { Customer, InboxMessage, Order, OrderItem } from "@/db/models";
 import type { SumberPesanan } from "@/lib/kontrak";
 import { kueriAkun } from "@/lib/db";
-import { tanggalJakarta, type DrafMenunggu, type MenuAktif, type PesananAktif } from "@/lib/periksa";
+import { tanggalJakarta, type DrafMenunggu, type MenuAktif, type PelangganTersimpan, type PesananAktif } from "@/lib/periksa";
 import { hitungBayar } from "./pesanan-ringkas";
 
 type Kueri = ReturnType<typeof kueriAkun>;
@@ -46,6 +46,12 @@ export async function ambilSasaranDraf(kueri: Kueri, sekarang: Date, transaction
       namaLain: pelanggan ? [pelanggan.nama, ...pelanggan.namaLain] : [],
     };
   });
+}
+
+/** Satu kueri: pembanding saran pembeda bila nama sama tetapi alamat/telepon beda. */
+export async function ambilPelangganDraf(kueri: Kueri, transaction?: Transaction): Promise<PelangganTersimpan[]> {
+  const baris = await kueri.pelanggan.findAll({ attributes: ["id", "nama", "namaLain", "alamat", "telepon"], transaction });
+  return baris.map((satu) => satu.get({ plain: true }));
 }
 
 /** Satu kueri untuk pembanding pesanan baru dan perubahan/pembayaran bersasaran sama. */

@@ -21,6 +21,8 @@ const HitunganSchema = z.int().nonnegative();
 const JumlahPositifSchema = z.int().positive();
 const TeksIsianSchema = z.string().trim().min(1);
 const BulanSchema = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/);
+export const MAKS_NAMA_MENU_LAIN = 60;
+export const MAKS_HARGA_MENU_LAIN = 100_000_000;
 const ParameterIdSchema = z.strictObject({ id: IdSchema });
 
 function kolomTanggalUrut({ dari, sampai }: { dari?: string; sampai?: string }) {
@@ -126,10 +128,17 @@ export const DaftarDrafSchema = z.strictObject({ draf: z.array(DrafSchema) });
 
 export const UbahDrafSchema = z.strictObject({
   namaPelanggan: TeksIsianSchema.optional(),
-  item: z.array(z.strictObject({
-    menuItemId: IdSchema,
-    jumlah: JumlahPositifSchema,
-  })).optional(),
+  item: z.array(z.union([
+    z.strictObject({ menuItemId: IdSchema, jumlah: JumlahPositifSchema }),
+    // Menu di luar daftar: nama bebas dan harga dari pemilik.
+    z.strictObject({
+      menuItemId: z.null(),
+      namaMenu: TeksIsianSchema.max(MAKS_NAMA_MENU_LAIN),
+      hargaSatuan: z.int().min(1000).max(MAKS_HARGA_MENU_LAIN),
+      jumlah: JumlahPositifSchema,
+    }),
+  ])).optional(),
+  pelangganPilihan: z.enum(["sama", "baru"]).optional(),
   tanggalKirim: TanggalSchema.optional(),
   jamKirim: JamSchema.nullable().optional(),
   cara: CaraKirimSchema.nullable().optional(),

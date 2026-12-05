@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { Draf, Menu } from "@/lib/kontrak";
-import { isianItem } from "./kartu-keputusan";
+import { isianItem, itemLainSah, MENU_LAIN } from "./kartu-keputusan";
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
@@ -32,5 +32,19 @@ describe("isianItem untuk revisi", () => {
   it("menjumlahkan baris menu ganda lama sebelum menambah", () => {
     expect(isianItem(ubah([lama(10), lama(4)], null, 5), menu))
       .toEqual([{ id: 0, menuItemId: idAyam, jumlah: "19" }]);
+  });
+});
+
+describe("isianItem untuk menu di luar daftar", () => {
+  it("pesanan baru dengan sebutan di luar daftar menjadi Menu lain beserta nama dan harganya", () => {
+    const draf = {
+      jenis: "pesanan_baru", sasaran: null,
+      data: { item: [{ menu: null, teks: "Nasi Liwet", jumlah: 20, selisih: null, harga_satuan: 30_000 }] },
+    } as unknown as Draf;
+    const [baris] = isianItem(draf, menu);
+    expect(baris).toEqual({ id: 0, menuItemId: MENU_LAIN, jumlah: "20", namaLain: "Nasi Liwet", hargaLain: "30000" });
+    expect(itemLainSah(baris)).toBe(true);
+    expect(itemLainSah({ ...baris, hargaLain: "500" })).toBe(false);
+    expect(itemLainSah({ ...baris, namaLain: " " })).toBe(false);
   });
 });

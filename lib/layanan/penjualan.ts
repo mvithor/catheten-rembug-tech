@@ -3,7 +3,7 @@ import { Op, type Attributes, type WhereOptions } from "sequelize";
 import type { ModelDb, Order } from "@/db/models";
 import type { Penjualan, PesananRingkas } from "@/lib/kontrak";
 import { kueriAkun } from "@/lib/db";
-import { samakan } from "@/lib/periksa/perubahan";
+import { kunciRekapMenu, samakan } from "@/lib/periksa/perubahan";
 import { tanggalJakarta } from "@/lib/periksa/tanggal";
 import { ambilPesananRingkas } from "./pesanan-ringkas";
 
@@ -34,10 +34,11 @@ export function susunPenjualan(
 
   const menu = new Map<string, { namaMenu: string; jumlah: number; nilai: number }>();
   for (const { namaMenu, jumlah, hargaSatuan } of bulanIni.flatMap((baris) => baris.item)) {
-    const satu = menu.get(namaMenu) ?? { namaMenu, jumlah: 0, nilai: 0 };
+    const kunci = kunciRekapMenu(namaMenu);
+    const satu = menu.get(kunci) ?? { namaMenu, jumlah: 0, nilai: 0 };
     satu.jumlah += jumlah;
     satu.nilai += jumlah * hargaSatuan;
-    menu.set(namaMenu, satu);
+    menu.set(kunci, satu);
   }
   const pelanggan = new Map<string, { nama: string; pesanan: number; nilai: number }>();
   for (const { id, namaTampil, total } of bulanIni) {
