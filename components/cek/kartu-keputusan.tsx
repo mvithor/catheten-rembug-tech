@@ -16,6 +16,7 @@ import { CaraKirimSchema, type Draf, type Menu, type UbahDraf } from "@/lib/kont
 import { formatTanggal, formatUang } from "@/lib/ui/format";
 import { toast } from "sonner";
 import { KutipanDraf, PemeriksaanDraf } from "./bukti-cek";
+import { bukanGanda, PeringatanGanda, SalinTeksTanya } from "./ganda-tanya";
 import { KonfirmasiSetujui, KonfirmasiTolak } from "./konfirmasi-cek";
 import { KutipanIsian } from "./kutipan-isian";
 import { kelasIsian, kelasRagu, PilihanBayar, PilihanJam } from "./pilihan-cek";
@@ -38,7 +39,7 @@ function raguPada(draf: Draf, kolom: string) {
 
 export function pesanRagu(draf: Draf) {
   const cek = new Map(draf.data.ragu.map(({ kolom, alasan }) => [kolom, alasan]));
-  for (const { kolom, lulus, pesan } of draf.pemeriksaan) {
+  for (const { kolom, lulus, pesan } of draf.pemeriksaan.filter(bukanGanda)) {
     if (!lulus) cek.set(kolom, pesan);
   }
   return [...cek.values()];
@@ -187,13 +188,19 @@ export function KartuKeputusan({ draf, menu, judul, deskripsi, posisi, selesai, 
         <h2 id="judul-keputusan" className="sr-only text-card-title font-bold wrap-anywhere md:not-sr-only">{judul} dari {namaTampil}</h2>
         <span className="hidden shrink-0 text-caption text-muted-foreground md:block">{posisi}</span>
       </div>
+      <PeringatanGanda pemeriksaan={asal.pemeriksaan} />
       <div className="grid items-start gap-4 min-[1320px]:grid-cols-[minmax(0,1fr)_minmax(11.5rem,.4fr)]">
         <div className="min-w-0 rounded-2xl bg-card p-5 md:p-0">
           <KutipanDraf draf={asal} />
-          {asal.sasaran && (
-            <Button asChild variant="secondary" className="mb-4 h-touch md:h-9">
-              <Link href={`/pesanan/${asal.sasaran.id}`}>Buka pesanan terkait</Link>
-            </Button>
+          {(asal.sasaran || asal.teksTanya?.trim()) && (
+            <div className="mb-4 flex flex-wrap gap-2">
+              {asal.sasaran && (
+                <Button asChild variant="secondary" className="h-touch md:h-9">
+                  <Link href={`/pesanan/${asal.sasaran.id}`}>Buka pesanan terkait</Link>
+                </Button>
+              )}
+              <SalinTeksTanya teksTanya={asal.teksTanya} />
+            </div>
           )}
           <fieldset disabled={memuat} className="grid min-w-0 grid-cols-2 gap-x-3 gap-y-5 md:gap-x-4">
             <legend className="sr-only">Kolom pesanan</legend>
@@ -289,7 +296,7 @@ export function KartuKeputusan({ draf, menu, judul, deskripsi, posisi, selesai, 
             </Button>
           )}
         </div>
-        <PemeriksaanDraf pemeriksaan={asal.pemeriksaan} />
+        <PemeriksaanDraf pemeriksaan={asal.pemeriksaan.filter(bukanGanda)} />
       </div>
       <div className="fixed inset-x-0 bottom-(--bottom-bar-height) z-30 flex items-center gap-3 border-t bg-card px-5 py-3 md:static md:mt-5 md:px-0">
         <KonfirmasiTolak nama={namaTampil} sibuk={memuat} onTolak={putuskan} />

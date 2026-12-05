@@ -15,6 +15,7 @@ import type { PutusanDraf } from "@/hooks/use-putusan-draf";
 import type { Draf } from "@/lib/kontrak";
 import { ambilDraf, ambilMenuCek, labelSumber } from "@/lib/ui/data/harian";
 import { formatTanggal } from "@/lib/ui/format";
+import { bukanGanda } from "./ganda-tanya";
 import { KartuKeputusan } from "./kartu-keputusan";
 
 const labelJenis = { pesanan_baru: "Pesanan baru", ubah: "Perubahan", batal: "Pembatalan", info_bayar: "Pembayaran" };
@@ -43,7 +44,7 @@ function Antrean({ antrean, terpilih }: { antrean: Draf[]; terpilih?: string }) 
       <ul className="grid grid-cols-2 gap-2 md:grid-cols-3 lg:grid-cols-1">
         {antrean.map((draf) => {
           const jumlah = new Set([
-            ...draf.pemeriksaan.filter(({ lulus }) => !lulus).map(({ kolom }) => kolom),
+            ...draf.pemeriksaan.filter((cek) => !cek.lulus && bukanGanda(cek)).map(({ kolom }) => kolom),
             ...draf.data.ragu.map(({ kolom }) => kolom),
           ]).size;
           const aktif = draf.id === terpilih;
