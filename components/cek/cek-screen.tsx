@@ -21,7 +21,7 @@ import { KartuKeputusan } from "./kartu-keputusan";
 
 const labelJenis = {
   pesanan_baru: "Pesanan baru", ubah: "Perubahan", batal: "Pembatalan", info_bayar: "Pembayaran",
-  ubah_pelanggan: "Perubahan pelanggan", ubah_menu: "Perubahan menu",
+  ubah_pelanggan: "Perubahan pelanggan", ubah_menu: "Perubahan menu", selesai: "Tandai selesai",
 };
 const keputusanSelesai = {
   disetujui: "Pesanan sudah masuk jadwal dan daftar masak.",
@@ -35,6 +35,7 @@ const deskripsiSetujui = {
   info_bayar: "Pembayaran akan dicatat pada pesanan terkait.",
   ubah_pelanggan: "Nilai baru akan disimpan di data pelanggan.",
   ubah_menu: "Perubahan akan disimpan di Menu dan harga.",
+  selesai: "Pesanan terkait akan ditandai selesai. Pembayaran tetap bisa dicatat sesudahnya.",
 };
 const hasilSetujui = {
   pesanan_baru: keputusanSelesai.disetujui,
@@ -43,6 +44,7 @@ const hasilSetujui = {
   info_bayar: "Pembayaran sudah dicatat pada pesanan terkait.",
   ubah_pelanggan: "Data pelanggan diperbarui.",
   ubah_menu: "Daftar menu diperbarui.",
+  selesai: "Pesanan terkait sudah ditandai selesai.",
 };
 const namaPelanggan = (draf: Draf) => namaTampilDraf(draf);
 const namaKeputusan = (draf: Draf) => jenisDrafUsaha(draf.jenis) ? labelJenis[draf.jenis] : "Pesanan " + namaPelanggan(draf);

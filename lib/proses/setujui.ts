@@ -22,6 +22,8 @@ import { cariAtauBuatPelanggan } from "@/lib/layanan/pelanggan";
 import { tanggalLewat } from "@/lib/periksa/tanggal";
 import { drafMasihBaru } from "./pemilah";
 import { GalatPersetujuanUsaha, setujuiDataUsaha } from "./setujui-data-usaha";
+import { setujuiSelesai } from "./setujui-selesai";
+import { KETERANGAN_SELESAI } from "@/lib/layanan/pesanan-selesai";
 
 type HasilPutusan =
   | { status: "disetujui"; orderId: string; balas: boolean }
@@ -54,6 +56,7 @@ const KETERANGAN: Record<Konteks["draf"]["jenis"], string> = {
   ubah: "Pesanan diubah.",
   batal: "Pesanan dibatalkan.",
   info_bayar: "Pembayaran dicatat.",
+  selesai: KETERANGAN_SELESAI,
 };
 
 const TEKS_ITEM_KOSONG = "Perubahan ini menghapus semua menu, jadi tidak disimpan. Bila pesanan batal, kirim pesan batal.";
@@ -73,7 +76,7 @@ async function catatPembayaran(konteks: Konteks, orderId: string, jumlah: number
 }
 
 
-type Perubahan = {
+export type Perubahan = {
   orderId: string;
   jenis: "dibuat" | "ubah" | "batal" | "bayar";
   sebelum: Record<string, unknown> | null;
@@ -256,6 +259,7 @@ async function ubahPesanan(konteks: Konteks, pesanan: Attributes<Order>): Promis
 async function setujuiDraf(konteks: Konteks): Promise<Perubahan | HasilPutusan> {
   const { kueri, draf, transaction, sekarang } = konteks;
   if (draf.jenis === "pesanan_baru") return buatPesanan(konteks);
+  if (draf.jenis === "selesai") return setujuiSelesai(konteks);
   const { boleh, kurang } = syaratSetujui(draf.jenis, draf.data, draf.orderId);
   if (!boleh) return belumLengkap(kurang.includes("sasaran")
     ? "Pilih pesanan yang dimaksud sebelum menyetujui."
@@ -270,7 +274,9 @@ async function setujuiDraf(konteks: Konteks): Promise<Perubahan | HasilPutusan> 
   if (drafLain) await kueri.draf.findAll({ attributes: ["id"], where: drafLain, transaction, lock: transaction.LOCK.UPDATE });
 
   const pesanan = draf.orderId && await kueri.pesanan.findOne({
-    where: { id: draf.orderId, status: "aktif" }, transaction, lock: transaction.LOCK.UPDATE,
+    // Pesanan selesai tetap bisa menerima pembayaran, tetapi tidak bisa diubah atau dibatalkan.
+    where: { id: draf.orderId, status: draf.jenis === "info_bayar" ? { [Op.in]: ["aktif", "selesai"] } : "aktif" },
+    transaction, lock: transaction.LOCK.UPDATE,
   });
   if (!pesanan || pesanan.getDataValue("tanggalKirim") < tanggalJakarta(sekarang)) {
     return belumLengkap("Pesanan yang dimaksud sudah tidak aktif atau telah lewat.");

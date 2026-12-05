@@ -50,20 +50,25 @@ export function TombolSegera({ children, className, ...props }: ComponentProps<t
   );
 }
 
-/** Pesanan batal tidak punya tagihan: chip "Dibatalkan" menggantikan status bayar. */
+/**
+ * Pesanan batal tidak punya tagihan: chip "Dibatalkan" menggantikan status bayar.
+ * Pesanan selesai tetap menampilkan status bayar, ditambah chip "Selesai".
+ */
 export function ChipBayar({ pesanan, className }: { pesanan: PesananRingkas; className?: string }) {
   return (
-    <span className={cn("inline-flex", className)}>
+    <span className={cn("inline-flex flex-wrap gap-1", className)}>
       {pesanan.status === "batal" ? <ChipStatusPesanan status="batal" /> : pesanan.statusBayar === "dp" ? (
         <Badge className="h-auto rounded-sm border-0 bg-dp-bg px-2 py-0.5 font-semibold text-dp md:text-caption">
           <Contrast aria-hidden="true" strokeWidth={1.75} /> DP {formatUang(pesanan.dibayar)}
         </Badge>
       ) : <StatusChip status={pesanan.statusBayar} />}
+      {pesanan.status === "selesai" && <StatusChip status="selesai" />}
     </span>
   );
 }
 
 export function ChipStatusPesanan({ status }: { status: PesananRingkas["status"] }) {
+  if (status === "selesai") return <StatusChip status="selesai" />;
   if (status !== "batal") return <StatusChip status="disetujui" />;
   return (
     <Badge className="h-auto rounded-sm border-0 bg-ditolak-bg px-2 py-0.5 font-semibold text-ditolak md:text-caption">

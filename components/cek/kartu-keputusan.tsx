@@ -33,6 +33,7 @@ import { KonfirmasiSetujui, KonfirmasiTolak } from "./konfirmasi-cek";
 import { KutipanIsian } from "./kutipan-isian";
 import { kelasIsian, kelasRagu, PilihanBayar, PilihanJam } from "./pilihan-cek";
 import { KartuDataUsaha } from "./kartu-data-usaha";
+import { KartuSelesai } from "./kartu-selesai";
 
 /** Nilai pilihan untuk menu di luar daftar; nama dan harganya diisi pemilik. */
 export const MENU_LAIN = "menu-lain";
@@ -117,6 +118,7 @@ type PropertiKartu = {
 };
 
 export function KartuKeputusan(properti: PropertiKartu) {
+  if (properti.draf.jenis === "selesai") return <KartuSelesai {...properti} />;
   return jenisDrafUsaha(properti.draf.jenis) ? <KartuDataUsaha {...properti} /> : <KartuPesanan {...properti} />;
 }
 

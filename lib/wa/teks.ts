@@ -10,6 +10,7 @@ import { KOLOM_SARAN_PELANGGAN } from "@/lib/periksa/pelanggan-sama";
 import { tanyaTanggalKirim } from "@/lib/periksa/tanggal";
 import { ringkasPerubahanDraf, tulisanPerubahan } from "@/lib/ui/data/perubahan-draf";
 import { BATAS_KARTU_WA, teksKartuDataUsaha } from "./teks-data-usaha";
+import { teksKartuSelesai } from "./teks-selesai";
 
 export const TEKS_TOLAK = "Draf dibuang. Tidak ada yang disimpan.";
 export const TEKS_BUKAN_PESANAN =
@@ -40,6 +41,7 @@ const JUDUL: Record<Exclude<JenisDraf, JenisDrafUsaha>, string> = {
   ubah: "Perubahan pesanan",
   batal: "Batalkan pesanan",
   info_bayar: "Pembayaran",
+  selesai: "Tandai selesai",
 };
 
 function labelKolom(kolom: string): string | null {
@@ -130,6 +132,7 @@ export function teksKartu(masukan: {
 }): string {
   const { jenis, pemeriksaan, sasaran, menu } = masukan;
   if (jenisDrafUsaha(jenis)) return teksKartuDataUsaha(masukan.data, pemeriksaan);
+  if (jenis === "selesai") return teksKartuSelesai(sasaran, masukan.data.pelanggan.nama);
   // Alamat dan menu yang gagal batas tidak dicetak, begitu pula kutipannya.
   const gagalBatas = new Set(pemeriksaan.filter((p) => p.kolom !== "pelanggan.nama" && tanyaSebelumSetujui([p]))
     .map((p) => p.kolom));

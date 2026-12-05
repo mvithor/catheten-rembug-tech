@@ -21,7 +21,7 @@ const LABEL_BAYAR: Record<PesananRingkas["statusBayar"], string> = { belum_bayar
 const LABEL_SARING_BAYAR = { belum_bayar: "belum bayar", dp: "DP", lunas: "lunas", belum_lunas: "belum lunas" } as const;
 const LABEL_DRAF: Record<JenisDraf, string> = {
   pesanan_baru: "Pesanan baru", ubah: "Ubah pesanan", batal: "Batalkan pesanan", info_bayar: "Pembayaran",
-  ubah_pelanggan: "Perubahan pelanggan", ubah_menu: "Perubahan menu",
+  ubah_pelanggan: "Perubahan pelanggan", ubah_menu: "Perubahan menu", selesai: "Tandai selesai",
 };
 
 const potong = (teks: string, batas: number) => (teks.length > batas ? `${teks.slice(0, batas - 3)}...` : teks);

@@ -22,6 +22,7 @@ const JUDUL_CEK: Record<Draf["jenis"], string> = {
   info_bayar: "Cek pembayaran",
   ubah_pelanggan: "Cek data pelanggan",
   ubah_menu: "Cek perubahan menu",
+  selesai: "Tandai selesai",
 };
 
 function geserHari(tanggal: string, hari: number) {

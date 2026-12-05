@@ -6,7 +6,7 @@ import { hariDari, hariDisebut, pisahTanggalPerubahan, tanggalAngkaDisebut, tang
 export type PesananAktif = Pick<
   PesananRingkas,
   "id" | "namaTampil" | "tanggalKirim" | "jamKirim" | "item" | "total"
-> & Partial<Pick<PesananRingkas, "cara" | "alamat" | "dibayar" | "statusBayar">> & { namaLain?: string[] };
+> & Partial<Pick<PesananRingkas, "cara" | "alamat" | "dibayar" | "statusBayar" | "status">> & { namaLain?: string[] };
 
 const SAPAAN = new Set([
   "bu", "ibu", "pak", "pa", "bapak", "mbak", "mba", "mb", "mas", "kak", "kakak",

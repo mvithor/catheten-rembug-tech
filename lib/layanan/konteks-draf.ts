@@ -1,6 +1,6 @@
 import { col, fn, Op, type Attributes, type Transaction } from "sequelize";
 import type { Customer, InboxMessage, Order, OrderItem } from "@/db/models";
-import type { SumberPesanan } from "@/lib/kontrak";
+import type { JenisDraf, StatusPesanan, SumberPesanan } from "@/lib/kontrak";
 import { kueriAkun } from "@/lib/db";
 import { tanggalJakarta, type DrafMenunggu, type MenuAktif, type PelangganTersimpan, type PesananAktif } from "@/lib/periksa";
 import { hitungBayar } from "./pesanan-ringkas";
@@ -20,9 +20,20 @@ export async function ambilMenuDraf(kueri: Kueri, transaction?: Transaction): Pr
   return baris.map((satu) => satu.get({ plain: true }));
 }
 
-export async function ambilSasaranDraf(kueri: Kueri, sekarang: Date, transaction?: Transaction): Promise<PesananAktif[]> {
+/**
+ * Bawaan: pesanan aktif mulai hari ini (sasaran ubah dan batal). `status` menambah pesanan selesai
+ * untuk info bayar; `dari` memundurkan batas tanggal untuk kartu selesai.
+ */
+export async function ambilSasaranDraf(
+  kueri: Kueri, sekarang: Date, transaction?: Transaction,
+  opsi: { status?: StatusPesanan[]; dari?: string } = {},
+): Promise<PesananAktif[]> {
+  const status = opsi.status ?? ["aktif"];
   const baris = await kueri.pesanan.findAll({
-    where: { status: "aktif", tanggalKirim: { [Op.gte]: tanggalJakarta(sekarang) } },
+    where: {
+      status: status.length === 1 ? status[0] : { [Op.in]: status },
+      tanggalKirim: { [Op.gte]: opsi.dari ?? tanggalJakarta(sekarang) },
+    },
     include: [
       { association: "item", attributes: ["id", "menuItemId", "namaMenu", "jumlah", "hargaSatuan"] },
       { association: "pelanggan", attributes: ["id", "nama", "namaLain"] },
@@ -37,15 +48,35 @@ export async function ambilSasaranDraf(kueri: Kueri, sekarang: Date, transaction
     group: [col("order_id")], raw: true, transaction,
   }) as unknown as { orderId: string; dibayar: number | string }[];
   const dibayar = new Map(pembayaran.map((p) => [p.orderId, Number(p.dibayar)]));
-  return pesanan.map(({ id, namaTampil, tanggalKirim, jamKirim, total, item, pelanggan, cara, alamat }) => {
+  return pesanan.map(({ id, namaTampil, tanggalKirim, jamKirim, total, item, pelanggan, cara, alamat, status }) => {
     return {
-      id, namaTampil, tanggalKirim, jamKirim: jamKirim?.slice(0, 5) ?? null, total, cara, alamat,
+      id, namaTampil, tanggalKirim, status, jamKirim: jamKirim?.slice(0, 5) ?? null, total, cara, alamat,
       ...hitungBayar(total, dibayar.get(id) ?? 0),
       item: (item ?? []).map(({ menuItemId, namaMenu, jumlah, hargaSatuan }) =>
         ({ namaMenu, jumlah, hargaSatuan, ...(menuItemId ? { menuItemId } : {}) })),
       namaLain: pelanggan ? [pelanggan.nama, ...pelanggan.namaLain] : [],
     };
   });
+}
+
+/** Batas mundur tanggal kirim untuk kartu selesai: pesanan lama yang belum ditandai tetap bisa dipilih. */
+export const HARI_MUNDUR_SELESAI = 14;
+
+export function tanggalMundur(tanggal: string, hari: number) {
+  const hasil = new Date(`${tanggal}T00:00:00Z`);
+  hasil.setUTCDate(hasil.getUTCDate() - hari);
+  return hasil.toISOString().slice(0, 10);
+}
+
+/** Sasaran yang ditampilkan di kartu menurut jenis draf. Info bayar boleh menunjuk pesanan selesai. */
+export function ambilSasaranKartu(kueri: Kueri, jenis: JenisDraf, sekarang: Date, transaction?: Transaction) {
+  if (jenis === "pesanan_baru") return Promise.resolve([]);
+  if (jenis === "selesai") {
+    return ambilSasaranDraf(kueri, sekarang, transaction, {
+      dari: tanggalMundur(tanggalJakarta(sekarang), HARI_MUNDUR_SELESAI),
+    });
+  }
+  return ambilSasaranDraf(kueri, sekarang, transaction, jenis === "info_bayar" ? { status: ["aktif", "selesai"] } : {});
 }
 
 /** Satu kueri: pembanding saran pembeda bila nama sama tetapi alamat/telepon beda. */
