@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import { UpcomingPage } from "@/components/dashboard/states";
+import { MenuView } from "@/components/menu/menu-view";
 
 export const metadata: Metadata = { title: "Menu dan harga" };
 
 export default function Page() {
-  return <UpcomingPage title="Menu dan harga" description="Daftar menu dan harga belum tersedia." />;
+  return <MenuView />;
 }
