@@ -150,6 +150,35 @@ describe("klien Meta", () => {
     expect(ambil).toHaveBeenCalledTimes(1);
   });
 
+  it("mengikuti pengalihan media secara manual hanya ke host Meta, maks dua lompatan", async () => {
+    const info = () => balas(200, { url: "https://lookaside.fbsbx.com/a" });
+    const alih = (ke: string) => new Response(null, { status: 302, headers: { location: ke } });
+    const ambil = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(info())
+      .mockResolvedValueOnce(alih("https://scontent.whatsapp.net/b"))
+      .mockResolvedValueOnce(alih("/c"))
+      .mockResolvedValueOnce(new Response("abc", { headers: { "content-type": "image/jpeg" } }));
+    expect(await klien(ambil).unduhMedia({ mediaId: "m", wamid: "w" })).toMatchObject({ ok: true, mimeType: "image/jpeg" });
+    expect(ambil.mock.calls.slice(1).map(([url, opsi]) => [url, opsi?.redirect])).toEqual([
+      ["https://lookaside.fbsbx.com/a", "manual"],
+      ["https://scontent.whatsapp.net/b", "manual"],
+      ["https://scontent.whatsapp.net/c", "manual"],
+    ]);
+
+    const keLuar = vi.fn<typeof fetch>().mockResolvedValueOnce(info()).mockResolvedValueOnce(alih("https://jahat.test/x"));
+    expect(await klien(keLuar).unduhMedia({ mediaId: "m", wamid: "w" })).toMatchObject({ ok: false });
+    expect(keLuar).toHaveBeenCalledTimes(2);
+
+    const tigaKali = vi.fn<typeof fetch>().mockResolvedValueOnce(info())
+      .mockResolvedValue(alih("https://lookaside.fbsbx.com/lagi"));
+    expect(await klien(tigaKali).unduhMedia({ mediaId: "m", wamid: "w" })).toMatchObject({ ok: false });
+    expect(tigaKali).toHaveBeenCalledTimes(4);
+
+    const tanpaLokasi = vi.fn<typeof fetch>().mockResolvedValueOnce(info())
+      .mockResolvedValueOnce(new Response(null, { status: 302 }));
+    expect(await klien(tanpaLokasi).unduhMedia({ mediaId: "m", wamid: "w" })).toMatchObject({ ok: false });
+  });
+
   it("mengambil konfigurasi hanya dari lingkungan yang lengkap", () => {
     expect(konfigurasiMetaDariLingkungan({ META_WA_TOKEN: "a", META_WA_PHONE_NUMBER_ID: "b" })).toEqual({
       token: "a", phoneNumberId: "b",

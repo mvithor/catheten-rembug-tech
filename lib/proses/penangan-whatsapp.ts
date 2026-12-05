@@ -3,13 +3,13 @@ import { kueriAkun } from "@/lib/db";
 import { batasAiTercapai, tandaiPesanKenaBatas } from "@/lib/layanan/batas-ai";
 import { ambilHariIni } from "@/lib/layanan/hari-ini";
 import { buatTautanMasuk } from "@/lib/layanan/masuk";
-import type { KelompokPesan } from "@/lib/layanan/pesan-masuk";
+import { konteksTombol, type KelompokPesan } from "@/lib/layanan/pesan-masuk";
 import { jamJakarta } from "@/lib/periksa";
 import {
-  buatKlienWa, TEKS_BATAS_PEMAKAIAN, TEKS_KARTU_TIDAK_BERLAKU, TEKS_TOLAK, teksDrafSudahDitolak, teksHariIni,
+  buatKlienWa, TEKS_BATAS_PEMAKAIAN, TEKS_KARTU_DIPERBARUI, TEKS_KARTU_TIDAK_BERLAKU, TEKS_TOLAK, teksDrafSudahDitolak, teksHariIni,
   teksPesananSudahTersimpan, teksTersimpan, teksUbah, teksUbahSudahTersimpan,
 } from "@/lib/wa";
-import { buatDrafDariWhatsApp } from "./buat-draf";
+import { buatDrafDariWhatsApp, kirimUlangKartu } from "./buat-draf";
 import { putuskanDraf } from "./setujui";
 import type { PenanganPesan } from "./penyapu";
 
@@ -92,6 +92,20 @@ const aksiDraf: NonNullable<PenanganPesan["aksi_draf"]> = async (kelompok, { aks
       : await teksKartuLama(accountId, draf, aksi);
     await balas(kelompok, teks, kunci);
     return;
+  }
+
+  // Tombol dari kartu lama (wamid konteks berbeda dari kartu terbaru) tidak memutuskan draf.
+  const konteks = konteksTombol(pesan);
+  if (konteks) {
+    const kartu = await kueriAkun(accountId).draf.findOne({
+      where: { id: draftId, status: "menunggu" }, attributes: ["kartuWaId"],
+    });
+    const terbaru = kartu?.getDataValue("kartuWaId");
+    if (terbaru && terbaru !== konteks) {
+      await balas(kelompok, TEKS_KARTU_DIPERBARUI, kunci);
+      await kirimUlangKartu(kelompok, draftId);
+      return;
+    }
   }
 
   const hasil = await putuskanDraf({ accountId, draftId, aksi, pesanId: pesan.id });

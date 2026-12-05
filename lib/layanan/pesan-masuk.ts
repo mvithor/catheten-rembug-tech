@@ -4,6 +4,16 @@ import { getDb, kueriAkun } from "@/lib/db";
 import type { DrafAktif } from "@/lib/proses/pemilah";
 import type { PesanWa } from "@/lib/wa/payload";
 
+// Tombol tidak punya media. Kolom media_url baris tombol menyimpan wamid kartu yang dibalas
+// (context.id), supaya ketukan pada kartu lama dapat dikenali tanpa kolom baru.
+const AWALAN_KONTEKS = "konteks-wa:";
+
+/** wamid kartu tempat tombol ditekan, bila payload membawanya. */
+export function konteksTombol(pesan: Pick<PesanDiklaim, "tipe" | "mediaUrl">): string | null {
+  if (pesan.tipe !== "tombol" || !pesan.mediaUrl?.startsWith(AWALAN_KONTEKS)) return null;
+  return pesan.mediaUrl.slice(AWALAN_KONTEKS.length) || null;
+}
+
 export async function simpanPesanWhatsApp(accountId: string, eventId: string, pesan: PesanWa, diterimaPada: Date) {
   try {
     await kueriAkun(accountId).pesanMasuk.create({
@@ -12,7 +22,9 @@ export async function simpanPesanWhatsApp(accountId: string, eventId: string, pe
       sumber: "whatsapp",
       tipe: pesan.tipe,
       isi: pesan.isi,
-      mediaUrl: pesan.mediaUrl,
+      mediaUrl: pesan.tipe === "tombol"
+        ? (pesan.konteksWamid ? `${AWALAN_KONTEKS}${pesan.konteksWamid}` : null)
+        : pesan.mediaUrl,
       nomorPengirim: pesan.from,
       diterimaPada,
       status: "baru",
@@ -68,8 +80,8 @@ export async function denganKunciPenyapu(lakukan: () => Promise<void>) {
 
 // Sapuan lintas akun tetap menautkan setiap baris lewat account_id. Klaim sekaligus
 // mengambil draf aktif per akun dan nomor pengirim dalam satu kueri, tanpa muat per pesan.
-// Pesan lama tanpa nomor_pengirim dianggap dari nomor utama; draf lama tanpa nomor_wa
-// dianggap milik nomor utama.
+// Pesan lama tanpa nomor_pengirim dianggap dari nomor utama. Draf aktif hanya draf yang
+// kartunya dikirim ke nomor pengirim; draf web (nomor_wa null) tidak pernah dipilih.
 export async function klaimPesanMasuk(): Promise<KelompokPesan[]> {
   const baris = await getDb().sequelize.query<BarisKlaim>(`
     WITH akun_siap AS (
@@ -90,15 +102,14 @@ export async function klaimPesanMasuk(): Promise<KelompokPesan[]> {
         AND pesan.sumber = 'whatsapp' AND pesan.status IN ('baru', 'diproses')
       RETURNING pesan.*, COALESCE(pesan.nomor_pengirim, siap.nomor_wa) AS nomor_balas
     ), pengirim AS (
-      SELECT DISTINCT klaim.account_id, klaim.nomor_balas, siap.nomor_wa AS nomor_utama
-      FROM klaim JOIN akun_siap AS siap ON siap.account_id = klaim.account_id
+      SELECT DISTINCT klaim.account_id, klaim.nomor_balas FROM klaim
     ), konteks AS (
       SELECT pengirim.account_id, pengirim.nomor_balas, draf.id AS draft_id, draf.created_at, draf.pertanyaan
       FROM pengirim
       LEFT JOIN LATERAL (
         SELECT id, created_at, pertanyaan FROM public.drafts
         WHERE account_id = pengirim.account_id AND status = 'menunggu'
-          AND (nomor_wa = pengirim.nomor_balas OR (nomor_wa IS NULL AND pengirim.nomor_balas = pengirim.nomor_utama))
+          AND nomor_wa = pengirim.nomor_balas
         ORDER BY created_at DESC, id DESC LIMIT 1
       ) AS draf ON TRUE
     )

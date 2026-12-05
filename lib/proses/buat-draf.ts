@@ -216,3 +216,15 @@ async function buatDraf(
   }
   return { status: "ok", draftId: id } as const;
 }
+
+/** Mengirim ulang kartu terbaru draf yang masih menunggu ke nomor pengirim. False bila draf sudah diputus. */
+export async function kirimUlangKartu(kelompok: KelompokPesan, draftId: string, sekarang = new Date()) {
+  const kueri = kueriAkun(kelompok.accountId);
+  const baris = await kueri.draf.findOne({ where: { id: draftId, status: "menunggu" } });
+  if (!baris) return false;
+  const draf = baris.get({ plain: true });
+  const menu = await ambilMenuDraf(kueri);
+  const pesananAktif = draf.jenis === "pesanan_baru" ? [] : await ambilSasaranDraf(kueri, sekarang);
+  await kirimKartu(kelompok, kueri, draf, menu, pesananAktif);
+  return true;
+}

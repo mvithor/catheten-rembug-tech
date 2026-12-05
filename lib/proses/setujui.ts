@@ -5,7 +5,10 @@ import { getDb, kueriAkun } from "@/lib/db";
 import { ambilMenuDraf, ambilPesanDraf, sumberDraf, teksPesanDraf } from "@/lib/layanan/konteks-draf";
 import { teksTotalKurang } from "@/lib/layanan/pesanan";
 import { hitungBayar } from "@/lib/layanan/pesanan-ringkas";
-import { cariMenu, samakan, saranJam, syaratSetujui, tanggalJakarta, terapkanPerubahan, totalItem, type MenuAktif } from "@/lib/periksa";
+import {
+  cariMenu, samakan, saranJam, syaratSetujui, tanggalJakarta, tanyaSebelumSetujui, terapkanPerubahan, totalItem,
+  type MenuAktif,
+} from "@/lib/periksa";
 
 type HasilPutusan =
   | { status: "disetujui"; orderId: string; balas: boolean }
@@ -258,6 +261,10 @@ export async function putuskanDraf(masukan: MasukanPutusan): Promise<HasilPutusa
       return { status: "ditolak", balas: true };
     }
 
+    // Jalur WhatsApp (bertanda pesanId) menahan Setujui seperti web: nama yang gagal diperiksa
+    // atau isian yang gagal batas harus dijawab dulu.
+    const tanya = pesanId ? tanyaSebelumSetujui(draf.pemeriksaan) : null;
+    if (tanya) return belumLengkap(tanya);
     const perubahan = await setujuiDraf({ kueri, draf, sekarang, transaction });
     if ("status" in perubahan) return perubahan;
     await kueri.riwayatPesanan.create({

@@ -48,6 +48,7 @@ describe("webhook Meta", () => {
     vi.resetAllMocks();
     vi.stubEnv("META_APP_SECRET", rahasiaUji);
     vi.stubEnv("META_VERIFY_TOKEN", tokenVerifikasi);
+    vi.stubEnv("META_WA_PHONE_NUMBER_ID", "pn");
     cariAkun.mockImplementation(async (nomor: string) => (nomor === nomorUji ? { getDataValue: () => "akun-uji" } : null));
     kueriAkun.mockReturnValue({ pesanMasuk: { create: buatPesan } });
     buatPesan.mockResolvedValue({});
@@ -102,14 +103,18 @@ describe("webhook Meta", () => {
         pesan("wamid.asing", { type: "text", text: { body: isiUji } }, nomorAsing),
       ] }),
       nilai({ messages: [pesan("wamid.tombol", {
-        type: "interactive", interactive: { type: "button_reply", button_reply: { id: "setujui:d1", title: "Setujui" } },
+        type: "interactive", context: { from: "628000000009", id: "wamid.kartu" },
+        interactive: { type: "button_reply", button_reply: { id: "setujui:d1", title: "Setujui" } },
       })] }),
+      // Nomor bisnis lain: diabaikan sebelum mencari akun.
+      { ...nilai({ messages: [pesan("wamid.lain", { type: "text", text: { body: isiUji } })] }),
+        metadata: { phone_number_id: "pn-lain" } },
     );
     expect((await POST(kirimPost(mentah))).status).toBe(200);
     expect(cariAkun).toHaveBeenCalledTimes(2);
     expect(buatPesan.mock.calls.map(([isi]) => isi)).toEqual([
       expect.objectContaining({ eventId: "wamid.suara", tipe: "suara", mediaUrl: "meta-media:media-1" }),
-      expect.objectContaining({ eventId: "wamid.tombol", tipe: "tombol", isi: "setujui:d1" }),
+      expect.objectContaining({ eventId: "wamid.tombol", tipe: "tombol", isi: "setujui:d1", mediaUrl: "konteks-wa:wamid.kartu" }),
     ]);
     expect(JSON.stringify(buatPesan.mock.calls)).not.toContain(nomorAsing);
     expect(tandaiDibaca.mock.calls).toEqual([["wamid.suara"], ["wamid.tombol"]]);

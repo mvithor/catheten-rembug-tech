@@ -30,8 +30,11 @@ export async function terimaWebhookMeta(bodyMentah: string, header: Headers) {
   });
   if (!sah) return 401;
 
-  // Change tanpa pesan (statuses kirim/terbaca) tidak menghasilkan apa pun.
-  const semua = uraiSemuaPesan(bodyMentah.replace(/^﻿/, ""));
+  // Change tanpa pesan (statuses kirim/terbaca) tidak menghasilkan apa pun. Pesan untuk nomor
+  // bisnis lain (phone_number_id berbeda) diabaikan tanpa disimpan, sebelum mencari akun.
+  const nomorBisnis = process.env.META_WA_PHONE_NUMBER_ID?.trim();
+  const semua = uraiSemuaPesan(bodyMentah.replace(/^﻿/, ""))
+    .filter((pesan) => Boolean(nomorBisnis) && pesan.phoneNumberId === nomorBisnis);
   if (!semua.length) return 200;
 
   try {

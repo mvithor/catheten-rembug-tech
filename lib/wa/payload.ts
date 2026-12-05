@@ -14,6 +14,8 @@ export type PesanWa = {
   mimeType: string | null;
   diteruskan: boolean;
   phoneNumberId: string | null;
+  /** wamid pesan yang dibalas (context.id), misalnya kartu tempat tombol ditekan. */
+  konteksWamid?: string | null;
 };
 
 const teks = z.string().min(1).optional().catch(undefined);
@@ -29,7 +31,11 @@ const Pesan = z.object({
   audio: Media,
   image: Media,
   interactive: z.object({ button_reply: z.object({ id: z.string().min(1) }) }).optional().catch(undefined),
-  context: z.object({ forwarded: z.boolean().optional(), frequently_forwarded: z.boolean().optional() })
+  context: z.object({
+    id: z.string().min(1).optional().catch(undefined),
+    forwarded: z.boolean().optional(),
+    frequently_forwarded: z.boolean().optional(),
+  })
     .optional().catch(undefined),
   kirim: Kirim,
 });
@@ -87,6 +93,7 @@ function uraiPesan(
     mimeType: null,
     diteruskan: Boolean(p.context?.forwarded || p.context?.frequently_forwarded),
     phoneNumberId: metadata?.phone_number_id ?? null,
+    konteksWamid: p.context?.id ?? null,
   };
 
   if (p.type === "text") {
