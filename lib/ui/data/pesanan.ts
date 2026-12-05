@@ -1,17 +1,22 @@
 import { addDays, endOfMonth, format, parseISO, startOfMonth, subMonths } from "date-fns";
 import {
   BerkasEksporSchema,
+  CatatPembayaranSchema,
   DaftarPesananSchema,
   PesananDetailSchema,
+  PesananRingkasSchema,
   QueryDaftarPesananSchema,
   QueryEksporSchema,
   TipeMediaEkspor,
+  UbahPesananSchema,
   type CaraKirim,
+  type CatatPembayaran,
   type DaftarPesanan,
   type DrafDitambah,
   type IsiEkspor,
   type PesananDetail,
   type StatusBayar,
+  type UbahPesanan,
 } from "@/lib/kontrak";
 import daftarDraf from "@/mock/draf.json";
 import { apiWeb, ApiWebError, berkasApiWeb } from "../api";
@@ -56,6 +61,27 @@ export async function muatDetailPesanan(id: string, signal?: AbortSignal): Promi
     if (galat instanceof ApiWebError && galat.status === 404) return null;
     throw galat;
   }
+}
+
+export async function catatPembayaran(id: string, pembayaran: CatatPembayaran) {
+  const isi = CatatPembayaranSchema.safeParse(pembayaran);
+  if (!isi.success) throw new Error("Periksa nominal dan tanggal pembayaran.");
+  const hasil = PesananRingkasSchema.safeParse(await apiWeb(`pesanan/${encodeURIComponent(id)}/pembayaran`, {
+    metode: "POST", isi: isi.data,
+  }));
+  if (!hasil.success) throw new Error("Balasan pembayaran tidak bisa dibaca. Periksa riwayat sebelum mencatat ulang.");
+  return hasil.data;
+}
+
+export async function ubahPesanan(id: string, perubahan: UbahPesanan) {
+  if (!perubahan.alasan.trim()) throw new Error("Alasan perubahan wajib diisi.");
+  const isi = UbahPesananSchema.safeParse(perubahan);
+  if (!isi.success) throw new Error("Periksa isian perubahan pesanan.");
+  const hasil = PesananRingkasSchema.safeParse(await apiWeb(`pesanan/${encodeURIComponent(id)}`, {
+    metode: "PATCH", isi: isi.data,
+  }));
+  if (!hasil.success) throw new Error("Balasan perubahan pesanan tidak bisa dibaca. Periksa riwayat pesanan.");
+  return hasil.data;
 }
 
 /** Mock tidak membaca teks: selalu mengembalikan kartu contoh dari chat. */

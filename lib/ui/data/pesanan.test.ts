@@ -4,12 +4,14 @@ import contoh from "@/mock/pesanan.json";
 import detail from "@/mock/pesanan-detail.json";
 import { belumDibayarLainnya, bulanBerjalan, geserBulan, muatPenjualan } from "./penjualan";
 import {
+  catatPembayaran,
   muatDaftarPesanan,
   muatDetailPesanan,
   rentangCepat,
   tanggalAcuanPesanan,
   tambahPesanan,
   unduhEkspor,
+  ubahPesanan,
   urlEkspor,
   waktuWib,
 } from "./pesanan";
@@ -100,6 +102,30 @@ describe("data pesanan", () => {
       .mockResolvedValueOnce(Response.json({ pesan: "Balasan JSON." })));
     await expect(unduhEkspor({ isi: ["masak"] })).rejects.toMatchObject({ status: 400, message: "Pilih isi unduhan." });
     await expect(unduhEkspor({ isi: ["masak"] })).rejects.toThrow("Berkas Excel tidak bisa dibaca.");
+  });
+
+  it("mengirim pembayaran dan koreksi ke endpoint masing-masing", async () => {
+    const ringkas = contoh.baris[1];
+    const fetch = vi.fn().mockImplementation(() => Response.json(ringkas));
+    vi.stubGlobal("fetch", fetch);
+    const bayar = { jumlah: 50_000, cara: "transfer", tanggal: "2026-12-05", catatan: null } as const;
+    const ubah = { jamKirim: "14:30", alasan: "  Pelanggan minta mundur  " };
+    await expect(catatPembayaran(ringkas.id, bayar)).resolves.toEqual(ringkas);
+    await expect(ubahPesanan(ringkas.id, ubah)).resolves.toEqual(ringkas);
+    expect(fetch).toHaveBeenNthCalledWith(1, `/api/web/pesanan/${ringkas.id}/pembayaran`, expect.objectContaining({
+      method: "POST", body: JSON.stringify(bayar),
+    }));
+    expect(fetch).toHaveBeenNthCalledWith(2, `/api/web/pesanan/${ringkas.id}`, expect.objectContaining({
+      method: "PATCH", body: JSON.stringify({ ...ubah, alasan: "Pelanggan minta mundur" }),
+    }));
+  });
+
+  it("menolak nominal nol dan alasan kosong sebelum mengirim", async () => {
+    const fetch = vi.fn();
+    vi.stubGlobal("fetch", fetch);
+    await expect(catatPembayaran(detail.id, { jumlah: 0, tanggal: "2026-12-05" })).rejects.toThrow("Periksa nominal");
+    await expect(ubahPesanan(detail.id, { namaPelanggan: "Pelanggan", alasan: "  " })).rejects.toThrow("Alasan perubahan wajib");
+    expect(fetch).not.toHaveBeenCalled();
   });
 });
 

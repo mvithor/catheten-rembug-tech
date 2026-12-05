@@ -1,19 +1,20 @@
 "use client";
 
-import { Banknote, Copy, Pencil, Users } from "lucide-react";
+import { Ban, Copy, Users } from "lucide-react";
 import Link from "next/link";
+import { useState } from "react";
 import { cn } from "cn";
 import { EmptyState, ErrorState, LoadingState } from "@/components/dashboard/states";
 import { Button } from "@/components/ui/button";
 import { useData } from "@/hooks/use-data";
 import { formatJam, formatTanggal, formatUang } from "@/lib/format";
-import type { CaraBayar, PesananDetail } from "@/lib/kontrak";
-import { muatDetailPesanan, waktuWib } from "@/lib/ui/data";
+import type { PesananDetail } from "@/lib/kontrak";
+import { muatDetailPesanan, waktuWib } from "@/lib/ui/data/pesanan";
 import { ChipBayar, ChipStatusPesanan, tombolKedua, TombolSegera, tombolUtama } from "./bersama";
+import { DialogPembayaran, DialogUbahPesanan, LABEL_BAYAR } from "./dialog-aksi-pesanan";
 import { DialogTagihan } from "./dialog-tagihan";
 import { hariBulan, isiPesanan, LABEL_SUMBER, potongKutipan } from "./logika";
 
-const LABEL_BAYAR: Record<CaraBayar, string> = { tunai: "Tunai", transfer: "Transfer", qris: "QRIS" };
 const kartu = "rounded-2xl bg-card p-5 md:rounded-xl md:p-0";
 
 function waktuSingkat(waktu: string) {
@@ -27,14 +28,14 @@ function keteranganKirim({ cara, alamat }: PesananDetail) {
   return "Cara kirim belum disebut";
 }
 
-function Rincian({ pesanan }: { pesanan: PesananDetail }) {
+function Rincian({ pesanan, menunggu, onTersimpan }: { pesanan: PesananDetail; menunggu: boolean; onTersimpan: () => void }) {
   const baris = "flex justify-between gap-4 py-3";
   return (
     <section aria-labelledby="rincian" className={kartu}>
       <h2 id="rincian" className="sr-only text-section font-bold md:not-sr-only md:mb-1">Rincian dan pembayaran</h2>
       <dl className="divide-y">
-        {pesanan.item.map((item) => (
-          <div key={item.namaMenu} className={cn(baris, "first:pt-0 md:first:pt-3")}>
+        {pesanan.item.map((item, indeks) => (
+          <div key={indeks} className={cn(baris, "first:pt-0 md:first:pt-3")}>
             <dt>{item.namaMenu} × {item.jumlah} box</dt>
             <dd className="font-semibold">{formatUang(item.jumlah * item.hargaSatuan)}</dd>
           </div>
@@ -68,10 +69,7 @@ function Rincian({ pesanan }: { pesanan: PesananDetail }) {
         </ul>
       )}
       {pesanan.sisa > 0 && pesanan.status !== "batal" && (
-        <TombolSegera className="mt-4 w-full md:w-auto">
-          <Banknote aria-hidden="true" strokeWidth={1.75} />
-          Catat pembayaran
-        </TombolSegera>
+        <DialogPembayaran pesanan={pesanan} menunggu={menunggu} onTersimpan={onTersimpan} className="mt-4 w-full md:w-auto" />
       )}
     </section>
   );
@@ -135,26 +133,20 @@ function Riwayat({ pesanan }: { pesanan: PesananDetail }) {
 }
 
 function TombolTagihan({ pesanan, label, className }: { pesanan: PesananDetail; label: string; className?: string }) {
-  if (pesanan.teksTagihan && pesanan.sisa > 0) {
+  if (pesanan.teksTagihan && pesanan.sisa > 0 && pesanan.status !== "batal") {
     return <DialogTagihan pesanan={pesanan} teksTagihan={pesanan.teksTagihan} label={label} className={className} />;
   }
   return (
     <Button type="button" variant="ghost" disabled className={cn(tombolKedua, "disabled:pointer-events-auto disabled:cursor-not-allowed", className)}>
       <Copy aria-hidden="true" strokeWidth={1.75} />
-      {pesanan.sisa === 0 ? "Tidak ada tagihan" : label}
+      Tidak ada tagihan
     </Button>
   );
 }
 
-function Isi({ pesanan }: { pesanan: PesananDetail }) {
+function Isi({ pesanan, menunggu, onTersimpan }: { pesanan: PesananDetail; menunggu: boolean; onTersimpan: () => void }) {
   const dibuat = pesanan.riwayat.find((r) => r.jenis === "dibuat");
   const waktuKirim = `${formatTanggal(pesanan.tanggalKirim)}, ${pesanan.jamKirim ? formatJam(pesanan.jamKirim) : "jam belum diisi"}`;
-  const ubah = (
-    <>
-      <Pencil aria-hidden="true" strokeWidth={1.75} />
-      Ubah pesanan
-    </>
-  );
 
   return (
     <div className="pb-20 md:pb-0">
@@ -164,9 +156,10 @@ function Isi({ pesanan }: { pesanan: PesananDetail }) {
           <p className="text-caption text-muted-foreground md:hidden">{isiPesanan(pesanan.item, " box")}</p>
           <p className="hidden text-muted-foreground md:block">{waktuKirim}. {keteranganKirim(pesanan)}.</p>
         </div>
-        <div className="hidden gap-2 md:flex">
-          <TombolTagihan pesanan={pesanan} label="Salin teks tagihan" />
-          <TombolSegera>{ubah}</TombolSegera>
+        <div className="fixed inset-x-0 bottom-(--bottom-bar-height) z-30 flex gap-2 border-t bg-card px-5 py-3 md:static md:border-0 md:p-0">
+          <TombolTagihan pesanan={pesanan} label="Salin tagihan" className="min-w-0 flex-1 px-2 md:flex-initial md:px-4" />
+          {pesanan.status !== "batal" && <DialogUbahPesanan pesanan={pesanan} menunggu={menunggu} onTersimpan={onTersimpan}
+            className="min-w-0 flex-1 px-2 md:flex-initial md:px-4" />}
         </div>
       </div>
 
@@ -186,7 +179,7 @@ function Isi({ pesanan }: { pesanan: PesananDetail }) {
             Daftar pelanggan
           </Link>
         </div>
-        <Rincian pesanan={pesanan} />
+        <Rincian pesanan={pesanan} menunggu={menunggu} onTersimpan={onTersimpan} />
         <PesanAsli pesanan={pesanan} />
         <div className="hidden items-center justify-between gap-4 rounded-xl bg-muted p-5 md:flex">
           <div>
@@ -200,16 +193,18 @@ function Isi({ pesanan }: { pesanan: PesananDetail }) {
         <Riwayat pesanan={pesanan} />
       </div>
 
-      <div className="fixed inset-x-0 bottom-(--bottom-bar-height) z-30 flex gap-3 border-t bg-card px-5 py-3 md:hidden">
-        <TombolTagihan pesanan={pesanan} label="Salin tagihan" className="min-w-0 flex-1" />
-        <TombolSegera className="min-w-0 flex-1 flex-col gap-0.5 px-2">Ubah pesanan</TombolSegera>
-      </div>
+      {pesanan.status !== "batal" && (
+        <TombolSegera className="mt-6">
+          <Ban aria-hidden="true" strokeWidth={1.75} /> Batalkan pesanan
+        </TombolSegera>
+      )}
     </div>
   );
 }
 
 export function DetailPesanan({ id }: { id: string }) {
   const { data, galat, memuat, muatUlang } = useData((signal) => muatDetailPesanan(id, signal), { kunci: id });
+  const [sebelumMutasi, setSebelumMutasi] = useState<PesananDetail>();
 
   if (galat) return <ErrorState message={`Detail pesanan belum bisa dimuat. ${galat.message}`} onRetry={() => muatUlang()} />;
   if (memuat || data === undefined) return <LoadingState message="Memuat pesanan…" />;
@@ -222,5 +217,13 @@ export function DetailPesanan({ id }: { id: string }) {
       />
     );
   }
-  return <Isi pesanan={data} />;
+  return (
+    <>
+      {sebelumMutasi === data && <p role="status" className="mb-3 text-muted-foreground">Memuat perubahan pesanan…</p>}
+      <Isi pesanan={data} menunggu={sebelumMutasi === data} onTersimpan={() => {
+        setSebelumMutasi(data);
+        muatUlang();
+      }} />
+    </>
+  );
 }

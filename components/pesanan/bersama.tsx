@@ -22,6 +22,7 @@ import {
   DrawerTitle,
   DrawerTrigger,
 } from "@/components/ui/drawer";
+import { Sheet, SheetContent } from "@/components/ui/sheet";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { formatUang } from "@/lib/format";
 import type { PesananRingkas } from "@/lib/kontrak";
@@ -77,7 +78,7 @@ const tombolTutup = (
 );
 
 /** Dialog di desktop, lembar dari bawah di seluler. */
-export function JendelaKerja({ open, onOpenChange, pemicu, judul, keterangan, children, kaki }: {
+export function JendelaKerja({ open, onOpenChange, pemicu, judul, keterangan, children, kaki, samping = false }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   pemicu: ReactNode;
@@ -85,6 +86,7 @@ export function JendelaKerja({ open, onOpenChange, pemicu, judul, keterangan, ch
   keterangan: string;
   children: ReactNode;
   kaki: ReactNode;
+  samping?: boolean;
 }) {
   const mobile = useIsMobile();
   const kakiBaris = <div className="flex shrink-0 justify-end gap-2 border-t px-5 py-4">{kaki}</div>;
@@ -92,7 +94,7 @@ export function JendelaKerja({ open, onOpenChange, pemicu, judul, keterangan, ch
 
   if (mobile) {
     return (
-      <Drawer open={open} onOpenChange={onOpenChange} autoFocus repositionInputs={false}>
+      <Drawer open={open} onOpenChange={onOpenChange} autoFocus>
         <DrawerTrigger asChild>{pemicu}</DrawerTrigger>
         <DrawerContent
           overlayClassName="bg-(--scrim) supports-backdrop-filter:backdrop-blur-none"
@@ -112,12 +114,15 @@ export function JendelaKerja({ open, onOpenChange, pemicu, judul, keterangan, ch
     );
   }
 
+  const Jendela = samping ? Sheet : Dialog;
+  const Panel = samping ? SheetContent : DialogContent;
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Jendela open={open} onOpenChange={onOpenChange}>
       <DialogTrigger asChild>{pemicu}</DialogTrigger>
-      <DialogContent
+      <Panel
         showCloseButton={false}
-        className="flex max-h-[90dvh] flex-col gap-0 rounded-2xl p-0 shadow-popup ring-0 sm:max-w-md"
+        className={cn("flex flex-col gap-0 p-0 shadow-popup ring-0 motion-reduce:animate-none",
+          samping ? "border-0 data-[side=right]:w-full data-[side=right]:sm:max-w-[32.5rem]" : "max-h-[90dvh] rounded-2xl sm:max-w-md")}
       >
         <div className="flex items-start gap-3 px-5 pt-5">
           <div className="min-w-0 flex-1">
@@ -127,8 +132,8 @@ export function JendelaKerja({ open, onOpenChange, pemicu, judul, keterangan, ch
           <DialogClose asChild>{tombolTutup}</DialogClose>
         </div>
         {isi}
-        {kakiBaris}
-      </DialogContent>
-    </Dialog>
+        {samping ? <div className="mt-auto">{kakiBaris}</div> : kakiBaris}
+      </Panel>
+    </Jendela>
   );
 }
