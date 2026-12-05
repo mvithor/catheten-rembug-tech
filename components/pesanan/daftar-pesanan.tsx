@@ -22,21 +22,27 @@ export function DaftarPesanan() {
   const [per, setPer] = useState(10);
   const [banyakSeluler, setBanyakSeluler] = useState(10);
   const cari = useDeferredValue(saringan.cari);
+  const saring = { ...saringan, cari };
+  const kunciSaring = JSON.stringify(saring);
 
   const permintaan = {
-    ...saringan,
-    cari,
+    ...saring,
     hal: mobile ? 1 : halaman,
     per: mobile ? banyakSeluler : per,
   };
-  const { data, galat, muatUlang } = useData(
+  const { data, galat, memuat, muatUlang } = useData(
     (signal) => muatDaftarPesanan(permintaan, signal),
     { kunci: JSON.stringify(permintaan) },
   );
-  // Hasil sebelumnya tetap tampil selagi memuat, supaya daftar tidak melompat.
-  const [terakhir, setTerakhir] = useState<HasilDaftar>();
-  if (data && data !== terakhir) setTerakhir(data);
-  const hasil = data ?? terakhir;
+  // Pertahankan baris yang sudah tampil saat memuat tambahan untuk saringan yang sama.
+  const [terakhir, setTerakhir] = useState<{ kunci: string; data: HasilDaftar }>();
+  if (mobile && data && (terakhir?.data !== data || terakhir.kunci !== kunciSaring)) {
+    setTerakhir({ kunci: kunciSaring, data });
+  }
+  const hasil = data ?? (mobile && terakhir?.kunci === kunciSaring ? terakhir.data : undefined);
+  if (!mobile && data && halaman > Math.max(1, Math.ceil(data.total / per))) {
+    setHalaman(Math.max(1, Math.ceil(data.total / per)));
+  }
 
   function ubah(perubahan: Partial<Saringan>) {
     setSaringan((sebelum) => ({ ...sebelum, ...perubahan }));
@@ -66,7 +72,7 @@ export function DaftarPesanan() {
           </div>
           {mobile
             ? <SaringSeluler saringan={saringan} onUbah={ubah} />
-            : <SaringDesktop saringan={saringan} onUbah={ubah} />}
+            : <div className="hidden md:contents"><SaringDesktop saringan={saringan} onUbah={ubah} /></div>}
         </div>
       </div>
 
@@ -101,9 +107,9 @@ export function DaftarPesanan() {
           />
         )
       ) : mobile ? (
-        <DaftarSeluler baris={hasil.baris} total={hasil.total} onMuatLagi={() => setBanyakSeluler((n) => n + 10)} />
+        <DaftarSeluler baris={hasil.baris} total={hasil.total} memuat={memuat} onMuatLagi={() => setBanyakSeluler((n) => n + 10)} />
       ) : (
-        <>
+        <div className="hidden md:block">
           <TabelPesanan baris={hasil.baris} />
           <Paginasi
             hal={halaman}
@@ -115,7 +121,7 @@ export function DaftarPesanan() {
               setHalaman(1);
             }}
           />
-        </>
+        </div>
       )}
     </>
   );
