@@ -22,7 +22,10 @@ export function proxy(permintaan: NextRequest) {
   }
 
   if (pathname === "/" && permintaan.method === "GET" && !sesiPermintaan(permintaan)) {
-    return NextResponse.rewrite(new URL("/beranda", permintaan.url));
+    const tujuan = permintaan.nextUrl.clone();
+    tujuan.protocol = "http:";
+    tujuan.pathname = "/beranda";
+    return NextResponse.rewrite(tujuan);
   }
 
   if (terbuka(pathname) || sesiPermintaan(permintaan)) return NextResponse.next();
