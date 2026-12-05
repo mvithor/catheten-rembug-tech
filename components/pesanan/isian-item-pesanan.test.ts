@@ -13,10 +13,25 @@ describe("perubahan isi pesanan", () => {
       .toEqual({ item: [{ menuItemId, jumlah: 3 }] });
   });
 
-  it.each([null, undefined])("mempertahankan item lama ketika ID menu %s", (id) => {
-    const lama = [item, { ...item, menuItemId: id }];
-    expect(alasanKunciItem(lama)).toBe("Ada item yang belum tertaut ke menu.");
-    expect(bacaPerubahanItem(lama, siapkanItemPesanan(awal))).toEqual({});
+  it.each([null, undefined])("baris tanpa ID menu (%s) menjadi menu lain dengan nama dan harga tercatat", (id) => {
+    const liwet = { menuItemId: id, namaMenu: "Nasi Liwet", jumlah: 20, hargaSatuan: 30_000 };
+    const lama = [item, liwet];
+    expect(alasanKunciItem(lama)).toBeUndefined();
+    const isian = siapkanItemPesanan(lama);
+    expect(isian[1]).toMatchObject({ menuItemId: "menu-lain", namaLain: "Nasi Liwet", hargaLain: "30000" });
+    expect(bacaPerubahanItem(lama, isian)).toEqual({});
+    expect(bacaPerubahanItem(lama, [isian[0], { ...isian[1], jumlah: "25" }])).toEqual({ item: [
+      { menuItemId, jumlah: 2 }, { menuItemId: null, namaMenu: "Nasi Liwet", hargaSatuan: 30_000, jumlah: 25 },
+    ] });
+  });
+
+  it("menambah menu lain hanya dengan nama dan harga minimal Rp1.000", () => {
+    const [baris] = siapkanItemPesanan(awal);
+    const lain = { kunci: 1, menuItemId: "menu-lain", jumlah: "5", namaLain: "Nasi Liwet", hargaLain: "500" };
+    expect(bacaPerubahanItem(awal, [baris, lain])).toHaveProperty("galat");
+    expect(bacaPerubahanItem(awal, [baris, { ...lain, hargaLain: "30000" }])).toEqual({ item: [
+      { menuItemId, jumlah: 2 }, { menuItemId: null, namaMenu: "Nasi Liwet", hargaSatuan: 30_000, jumlah: 5 },
+    ] });
   });
 
   it("mempertahankan daftar lama jika ada ID ganda", () => {
