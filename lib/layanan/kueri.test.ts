@@ -54,10 +54,10 @@ function dbUji(banyak: number) {
 }
 
 describe("jumlah kueri tidak bergantung jumlah baris", () => {
-  it.each([1, 50])("hari ini dengan %i pesanan: empat kueri", async (banyak) => {
+  it.each([1, 50])("hari ini dengan %i pesanan: lima kueri (termasuk kapasitas akun)", async (banyak) => {
     const { model, sql } = dbUji(banyak);
     const hasil = HariIniSchema.parse(await ambilHariIni(akun, "2026-12-06", model));
-    expect(sql).toHaveLength(4);
+    expect(sql).toHaveLength(5);
     for (const perintah of sql) expect(perintah).toContain(`'${akun}'`);
     expect(sql.find((perintah) => perintah.includes("SUM("))).toContain('GROUP BY "order_id"');
     expect(hasil.jadwal).toHaveLength(banyak);

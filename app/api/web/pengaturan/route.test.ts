@@ -64,4 +64,21 @@ describe("route pelanggan, menu, pengaturan", () => {
     expect(layanan.daftarPelanggan).toHaveBeenCalledExactlyOnceWith("akun-a", "rina");
     expect(layanan.tambahMenu).toHaveBeenCalledExactlyOnceWith("akun-a", isiMenu);
   });
+
+  it("kapasitas harian: bilangan bulat 1 sampai 10000 atau null; selain itu 400 dengan kalimat kapasitas", async () => {
+    const profil = { namaUsaha: "Dapur", namaPemilik: "Bu Sari", kota: null };
+    for (const kapasitasBoxHarian of [0, -5, 12.5, 10001, "150"]) {
+      const balasan = await pengaturan.PATCH(minta("pengaturan", "PATCH", { ...profil, kapasitasBoxHarian }));
+      expect(balasan.status).toBe(400);
+      expect(await balasan.json()).toMatchObject({ galat: "kapasitas_salah" });
+    }
+    expect(layanan.ubahPengaturan).not.toHaveBeenCalled();
+    for (const kapasitasBoxHarian of [150, null]) {
+      expect((await pengaturan.PATCH(minta("pengaturan", "PATCH", { ...profil, kapasitasBoxHarian }))).status).toBe(200);
+    }
+    expect(layanan.ubahPengaturan.mock.calls).toEqual([
+      ["akun-a", { ...profil, kapasitasBoxHarian: 150 }],
+      ["akun-a", { ...profil, kapasitasBoxHarian: null }],
+    ]);
+  });
 });

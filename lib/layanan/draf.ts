@@ -15,6 +15,7 @@ import { PESAN_LEBIH_SISA, PESAN_LUNAS_KURANG, rencanaBayarDraf } from "@/lib/pe
 import {
   ambilDrafMenunggu, ambilMenuDraf, ambilPelangganDraf, ambilPesanDraf, ambilSasaranDraf, sumberDraf, sumberMediaDraf, teksPesanDraf,
 } from "./konteks-draf";
+import { kapasitasUntuk } from "./kapasitas";
 import { ambilPesananRingkas } from "./pesanan-ringkas";
 import { teksTanyaPelanggan } from "./teks-tanya";
 
@@ -207,6 +208,7 @@ export async function ubahDraf(accountId: string, draftId: string, isi: UbahDraf
       tanggalSebelumnya: { masalah: isi.tanggalKirim === undefined ? masalahTanggalKirim(lama.pemeriksaan) : undefined },
       angkaSebelumnya: { teks: teks || lama.data.transkrip || "", peringatan: pesanAngkaBelumDipakai(lama.pemeriksaan) },
       janganAlihkan: true, sasaranTerpilih: dipilih, pelanggan, sumberMedia: sumberMediaDraf(pesan), itemManual: isi.item !== undefined,
+      kapasitas: await kapasitasUntuk(lama.jenis, kueri, sekarang, transaction),
       namaManual: isi.namaPelanggan !== undefined || (!lama.data.pelanggan.bukti
         && !lama.pemeriksaan.some((satu) => satu.kolom === "pelanggan.nama" && !satu.lulus)),
     });

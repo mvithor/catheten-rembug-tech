@@ -8,7 +8,8 @@ import {
   type Draf, type PesananRingkas,
 } from "../../lib/kontrak";
 
-export const profilDemo = { namaUsaha: "Dapur Bu Sari", namaPemilik: "Bu Sari", kota: "Sleman", demo: true };
+// Kapasitas 200 box per hari. Data contoh paling banyak 85 box sehari, jadi tanda kapasitas baru muncul saat demo menambah pesanan besar.
+export const profilDemo = { namaUsaha: "Dapur Bu Sari", namaPemilik: "Bu Sari", kota: "Sleman", demo: true, kapasitasBoxHarian: 200 };
 
 type PesananDemo = Omit<PesananRingkas, "id" | "sisa" | "statusBayar" | "totalBox">;
 const MS_SEHARI = 24 * 60 * 60 * 1000;

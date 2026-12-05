@@ -7,6 +7,7 @@ import { ringkasSasaran, teksSaranSasaran, type PesananAktif } from "@/lib/perik
 import { pesanAngkaBelumDipakai, tanyaSebelumSetujui } from "@/lib/periksa/batas";
 import { KOLOM_MENU_LAIN, pesanMenuLainTanpaHarga, tanyaHargaMenuLain } from "@/lib/periksa/menu-lain";
 import { KOLOM_SARAN_PELANGGAN } from "@/lib/periksa/pelanggan-sama";
+import { KOLOM_KAPASITAS } from "@/lib/periksa/kapasitas";
 import { tanyaTanggalKirim } from "@/lib/periksa/tanggal";
 import { ringkasPerubahanDraf, tulisanPerubahan } from "@/lib/ui/data/perubahan-draf";
 import { BATAS_KARTU_WA, teksKartuDataUsaha } from "./teks-data-usaha";
@@ -157,7 +158,7 @@ export function teksKartu(masukan: {
   const judul = jenis === "ubah" && sasaran ? `${JUDUL.ubah} ${sasaran.namaTampil}` : JUDUL[jenis];
   const peringatan = pemeriksaan.filter((p) => !p.lulus && (p.kolom === "media" || p.kolom === "saran.nama"
     || p.kolom === "sasaran.ganda" || p.kolom.startsWith("harga.") || p.kolom === KOLOM_SARAN_PELANGGAN
-    || p.kolom.startsWith(`${KOLOM_MENU_LAIN}.`)));
+    || p.kolom.startsWith(`${KOLOM_MENU_LAIN}.`) || p.kolom === KOLOM_KAPASITAS));
   // Menu di luar daftar tanpa harga: harga ditanyakan, tidak disimpan Rp0.
   const tanyaHarga = data.item.flatMap((i, indeks) => i.teks && pemeriksaan.some((p) => !p.lulus
     && p.kolom === `item.${indeks}.menu` && p.pesan === pesanMenuLainTanpaHarga(i.teks!)) ? [tanyaHargaMenuLain(i.teks)] : []);
