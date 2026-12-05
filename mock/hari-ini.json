@@ -1,0 +1,178 @@
+{
+  "tanggal": "2026-12-06",
+  "pita": [
+    {
+      "tanggal": "2026-12-05",
+      "totalBox": 25,
+      "menunggu": 0
+    },
+    {
+      "tanggal": "2026-12-06",
+      "totalBox": 65,
+      "menunggu": 0
+    },
+    {
+      "tanggal": "2026-12-07",
+      "totalBox": 85,
+      "menunggu": 0
+    },
+    {
+      "tanggal": "2026-12-08",
+      "totalBox": 0,
+      "menunggu": 0
+    },
+    {
+      "tanggal": "2026-12-09",
+      "totalBox": 15,
+      "menunggu": 0
+    },
+    {
+      "tanggal": "2026-12-10",
+      "totalBox": 0,
+      "menunggu": 0
+    },
+    {
+      "tanggal": "2026-12-11",
+      "totalBox": 0,
+      "menunggu": 0
+    },
+    {
+      "tanggal": "2026-12-12",
+      "totalBox": 0,
+      "menunggu": 1
+    },
+    {
+      "tanggal": "2026-12-13",
+      "totalBox": 0,
+      "menunggu": 1
+    }
+  ],
+  "perluTindakan": [
+    {
+      "jenis": "cek",
+      "judul": "Cek pesanan Mbak Ayu",
+      "keterangan": "Jam masih perkiraan dan alamat kirim belum ada.",
+      "draftId": "30000000-0000-4000-8000-000000000001"
+    },
+    {
+      "jenis": "cek",
+      "judul": "Cek pesanan Pak Joko",
+      "keterangan": "Pembayaran belum disebut.",
+      "draftId": "30000000-0000-4000-8000-000000000002"
+    },
+    {
+      "jenis": "tagih",
+      "judul": "Sisa bayar Bu Rina",
+      "keterangan": "Rp200.000 untuk 20 box Paket A.",
+      "orderId": "20000000-0000-4000-8000-000000000002"
+    },
+    {
+      "jenis": "tagih",
+      "judul": "Tagihan Mbak Dewi",
+      "keterangan": "Rp180.000 untuk 15 Snack Box.",
+      "orderId": "20000000-0000-4000-8000-000000000004"
+    },
+    {
+      "jenis": "besok",
+      "judul": "Siapkan pesanan besok",
+      "keterangan": "85 box dari 3 pesanan."
+    }
+  ],
+  "jadwal": [
+    {
+      "id": "20000000-0000-4000-8000-000000000002",
+      "namaTampil": "Bu Rina",
+      "tanggalKirim": "2026-12-06",
+      "jamKirim": "10:00",
+      "cara": "diantar",
+      "alamat": "Jl. Melati 12",
+      "status": "aktif",
+      "sumber": "chat",
+      "item": [
+        {
+          "namaMenu": "Paket A",
+          "jumlah": 20,
+          "hargaSatuan": 35000
+        }
+      ],
+      "totalBox": 20,
+      "total": 700000,
+      "dibayar": 500000,
+      "sisa": 200000,
+      "statusBayar": "dp"
+    },
+    {
+      "id": "20000000-0000-4000-8000-000000000003",
+      "namaTampil": "Pak Darto",
+      "tanggalKirim": "2026-12-06",
+      "jamKirim": "11:30",
+      "cara": "diantar",
+      "alamat": "Balai Kelurahan",
+      "status": "aktif",
+      "sumber": "web",
+      "item": [
+        {
+          "namaMenu": "Nasi Ayam Bakar",
+          "jumlah": 30,
+          "hargaSatuan": 25000
+        }
+      ],
+      "totalBox": 30,
+      "total": 750000,
+      "dibayar": 750000,
+      "sisa": 0,
+      "statusBayar": "lunas"
+    },
+    {
+      "id": "20000000-0000-4000-8000-000000000004",
+      "namaTampil": "Mbak Dewi",
+      "tanggalKirim": "2026-12-06",
+      "jamKirim": "15:00",
+      "cara": "diambil",
+      "alamat": null,
+      "status": "aktif",
+      "sumber": "chat",
+      "item": [
+        {
+          "namaMenu": "Snack Box",
+          "jumlah": 15,
+          "hargaSatuan": 12000
+        }
+      ],
+      "totalBox": 15,
+      "total": 180000,
+      "dibayar": 0,
+      "sisa": 180000,
+      "statusBayar": "belum_bayar"
+    }
+  ],
+  "daftarMasak": [
+    {
+      "namaMenu": "Paket A",
+      "jumlah": 20
+    },
+    {
+      "namaMenu": "Nasi Ayam Bakar",
+      "jumlah": 30
+    },
+    {
+      "namaMenu": "Snack Box",
+      "jumlah": 15
+    }
+  ],
+  "pembayaran": {
+    "nilai": 1630000,
+    "masuk": 1250000,
+    "belum": 380000
+  },
+  "perubahan": [
+    {
+      "keterangan": "Pembayaran Rp750.000 untuk pesanan Pak Darto dicatat.",
+      "waktu": "2026-12-06T08:00:00+07:00"
+    },
+    {
+      "keterangan": "DP Rp500.000 untuk pesanan Bu Rina dicatat.",
+      "waktu": "2026-12-05T15:15:00+07:00"
+    }
+  ]
+}

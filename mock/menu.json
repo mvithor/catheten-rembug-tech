@@ -1,0 +1,54 @@
+{
+  "baris": [
+    {
+      "id": "10000000-0000-4000-8000-000000000001",
+      "nama": "Paket A",
+      "harga": 35000,
+      "satuan": "box",
+      "alias": [
+        "paket a",
+        "pkt a"
+      ],
+      "isi": null,
+      "aktif": true
+    },
+    {
+      "id": "10000000-0000-4000-8000-000000000002",
+      "nama": "Nasi Ayam Bakar",
+      "harga": 25000,
+      "satuan": "box",
+      "alias": [
+        "paket b",
+        "ayam bakar",
+        "nasi box ayam bakar"
+      ],
+      "isi": null,
+      "aktif": true
+    },
+    {
+      "id": "10000000-0000-4000-8000-000000000003",
+      "nama": "Snack Box",
+      "harga": 12000,
+      "satuan": "box",
+      "alias": [
+        "snack",
+        "snek",
+        "kotak snack"
+      ],
+      "isi": null,
+      "aktif": true
+    },
+    {
+      "id": "10000000-0000-4000-8000-000000000004",
+      "nama": "Tumpeng Mini",
+      "harga": 35000,
+      "satuan": "porsi",
+      "alias": [
+        "tumpeng",
+        "nasi kuning"
+      ],
+      "isi": null,
+      "aktif": true
+    }
+  ]
+}

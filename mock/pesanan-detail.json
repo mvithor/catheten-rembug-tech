@@ -1,0 +1,53 @@
+{
+  "id": "20000000-0000-4000-8000-000000000002",
+  "namaTampil": "Bu Rina",
+  "tanggalKirim": "2026-12-06",
+  "jamKirim": "10:00",
+  "cara": "diantar",
+  "alamat": "Jl. Melati 12",
+  "status": "aktif",
+  "sumber": "chat",
+  "item": [
+    {
+      "namaMenu": "Paket A",
+      "jumlah": 20,
+      "hargaSatuan": 35000
+    }
+  ],
+  "totalBox": 20,
+  "total": 700000,
+  "dibayar": 500000,
+  "sisa": 200000,
+  "statusBayar": "dp",
+  "kutipan": {
+    "teksAsli": "Bu Rina. Pesan Paket A 20 box untuk Minggu 6 Desember jam 10.00. Kirim ke Jl. Melati 12. DP Rp500.000.",
+    "bukti": [
+      "Bu Rina",
+      "Paket A 20 box",
+      "Minggu 6 Desember jam 10.00",
+      "Kirim ke Jl. Melati 12",
+      "DP Rp500.000"
+    ]
+  },
+  "riwayat": [
+    {
+      "jenis": "dibuat",
+      "keterangan": "Pesanan Bu Rina dicatat.",
+      "waktu": "2026-12-05T15:10:00+07:00"
+    },
+    {
+      "jenis": "bayar",
+      "keterangan": "DP Rp500.000 untuk pesanan Bu Rina dicatat.",
+      "waktu": "2026-12-05T15:15:00+07:00"
+    }
+  ],
+  "pembayaran": [
+    {
+      "jumlah": 500000,
+      "cara": null,
+      "tanggal": "2026-12-05",
+      "catatan": "DP"
+    }
+  ],
+  "teksTagihan": "Halo Bu Rina, sisa pembayaran 20 box Paket A untuk 6 Desember 2026 sebesar Rp200.000. Terima kasih."
+}

@@ -1,0 +1,205 @@
+{
+  "penjualan": 4655000,
+  "uangMasuk": 2950000,
+  "belumDibayar": 1705000,
+  "jumlahPesanan": 8,
+  "jumlahBox": 190,
+  "bulanLalu": 26950000,
+  "grafik": [
+    {
+      "bulan": "2026-07",
+      "nilai": 18350000
+    },
+    {
+      "bulan": "2026-08",
+      "nilai": 20800000
+    },
+    {
+      "bulan": "2026-09",
+      "nilai": 22450000
+    },
+    {
+      "bulan": "2026-10",
+      "nilai": 24700000
+    },
+    {
+      "bulan": "2026-11",
+      "nilai": 26950000
+    },
+    {
+      "bulan": "2026-12",
+      "nilai": 4655000
+    }
+  ],
+  "tagihanTerbesar": [
+    {
+      "id": "20000000-0000-4000-8000-000000000008",
+      "namaTampil": "Pak Wahyu",
+      "tanggalKirim": "2026-12-09",
+      "jamKirim": "10:00",
+      "cara": "diantar",
+      "alamat": "Kantor Desa",
+      "status": "aktif",
+      "sumber": "chat",
+      "item": [
+        {
+          "namaMenu": "Paket A",
+          "jumlah": 15,
+          "hargaSatuan": 35000
+        }
+      ],
+      "totalBox": 15,
+      "total": 525000,
+      "dibayar": 0,
+      "sisa": 525000,
+      "statusBayar": "belum_bayar"
+    },
+    {
+      "id": "20000000-0000-4000-8000-000000000007",
+      "namaTampil": "Pak Bayu",
+      "tanggalKirim": "2026-12-07",
+      "jamKirim": "16:00",
+      "cara": "diambil",
+      "alamat": null,
+      "status": "aktif",
+      "sumber": "chat",
+      "item": [
+        {
+          "namaMenu": "Nasi Ayam Bakar",
+          "jumlah": 20,
+          "hargaSatuan": 25000
+        }
+      ],
+      "totalBox": 20,
+      "total": 500000,
+      "dibayar": 0,
+      "sisa": 500000,
+      "statusBayar": "belum_bayar"
+    },
+    {
+      "id": "20000000-0000-4000-8000-000000000005",
+      "namaTampil": "Bu Wulan",
+      "tanggalKirim": "2026-12-07",
+      "jamKirim": "07:00",
+      "cara": "diantar",
+      "alamat": null,
+      "status": "aktif",
+      "sumber": "chat",
+      "item": [
+        {
+          "namaMenu": "Snack Box",
+          "jumlah": 50,
+          "hargaSatuan": 12000
+        }
+      ],
+      "totalBox": 50,
+      "total": 600000,
+      "dibayar": 300000,
+      "sisa": 300000,
+      "statusBayar": "dp"
+    },
+    {
+      "id": "20000000-0000-4000-8000-000000000002",
+      "namaTampil": "Bu Rina",
+      "tanggalKirim": "2026-12-06",
+      "jamKirim": "10:00",
+      "cara": "diantar",
+      "alamat": "Jl. Melati 12",
+      "status": "aktif",
+      "sumber": "chat",
+      "item": [
+        {
+          "namaMenu": "Paket A",
+          "jumlah": 20,
+          "hargaSatuan": 35000
+        }
+      ],
+      "totalBox": 20,
+      "total": 700000,
+      "dibayar": 500000,
+      "sisa": 200000,
+      "statusBayar": "dp"
+    },
+    {
+      "id": "20000000-0000-4000-8000-000000000004",
+      "namaTampil": "Mbak Dewi",
+      "tanggalKirim": "2026-12-06",
+      "jamKirim": "15:00",
+      "cara": "diambil",
+      "alamat": null,
+      "status": "aktif",
+      "sumber": "chat",
+      "item": [
+        {
+          "namaMenu": "Snack Box",
+          "jumlah": 15,
+          "hargaSatuan": 12000
+        }
+      ],
+      "totalBox": 15,
+      "total": 180000,
+      "dibayar": 0,
+      "sisa": 180000,
+      "statusBayar": "belum_bayar"
+    }
+  ],
+  "menuTerlaris": [
+    {
+      "namaMenu": "Paket A",
+      "jumlah": 75,
+      "nilai": 2625000
+    },
+    {
+      "namaMenu": "Snack Box",
+      "jumlah": 65,
+      "nilai": 780000
+    },
+    {
+      "namaMenu": "Nasi Ayam Bakar",
+      "jumlah": 50,
+      "nilai": 1250000
+    }
+  ],
+  "pelangganTerbesar": [
+    {
+      "nama": "Bu Ningsih",
+      "pesanan": 1,
+      "nilai": 875000
+    },
+    {
+      "nama": "Pak Darto",
+      "pesanan": 1,
+      "nilai": 750000
+    },
+    {
+      "nama": "Bu Rina",
+      "pesanan": 1,
+      "nilai": 700000
+    },
+    {
+      "nama": "Bu Wulan",
+      "pesanan": 1,
+      "nilai": 600000
+    },
+    {
+      "nama": "Bu Sinta",
+      "pesanan": 1,
+      "nilai": 525000
+    },
+    {
+      "nama": "Pak Wahyu",
+      "pesanan": 1,
+      "nilai": 525000
+    },
+    {
+      "nama": "Pak Bayu",
+      "pesanan": 1,
+      "nilai": 500000
+    },
+    {
+      "nama": "Mbak Dewi",
+      "pesanan": 1,
+      "nilai": 180000
+    }
+  ]
+}
