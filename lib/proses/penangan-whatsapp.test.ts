@@ -9,6 +9,7 @@ const { kueri, buatDraf, kirimTeks, ambilHariIni, buatTautanMasuk, putuskanDraf 
     pesanMasuk: { update: vi.fn() },
     draf: { findOne: vi.fn() },
     pesanan: { findOne: vi.fn() },
+    menu: { findAll: vi.fn() },
   },
   buatDraf: vi.fn(), kirimTeks: vi.fn(), ambilHariIni: vi.fn(), buatTautanMasuk: vi.fn(), putuskanDraf: vi.fn(),
 }));
@@ -132,5 +133,89 @@ describe("tautan balasan menuju halaman terkait", () => {
     await penanganWhatsApp.aksi_draf!(tombol("ubah"), { jenis: "aksi_draf", aksi: "ubah", draftId });
     expect(buatTautanMasuk).toHaveBeenCalledExactlyOnceWith("akun-a", { tujuan: `/cek/${draftId}` });
     expect(kirimTeks.mock.calls[0][1]).toBe("Buka tautan ini untuk membetulkan: https://contoh.invalid/masuk?t=abc");
+  });
+});
+
+describe("balasan Tersimpan dipecah dua pesan", () => {
+  const draftId = "20000000-0000-4000-8000-000000000000";
+  const orderId = "30000000-0000-4000-8000-000000000000";
+  const tombol = { ...kelompok(), pesan: [{ ...kelompok().pesan[0], tipe: "tombol" as const, isi: `setujui:${draftId}` }] };
+  const tumpeng = { id: "menu-tumpeng", nama: "Tumpeng Mini", alias: ["nasi kuning"], harga: 25000, satuan: "porsi", aktif: true };
+  const paketA = { id: "menu-a", nama: "Paket A", alias: [], harga: 35000, satuan: "box", aktif: true };
+  const baris = (id: string, namaTampil: string, item: { menuItemId?: string; namaMenu: string; jumlah: number }[]) =>
+    ({ id, namaTampil, item: item.map((i) => ({ ...i, hargaSatuan: 0 })), totalBox: item.reduce((n, i) => n + i.jumlah, 0) });
+
+  function siapkan(jenis: string, tersimpan = baris(orderId, "Bang Bursah", [{ menuItemId: "menu-tumpeng", namaMenu: "Tumpeng Mini", jumlah: 10 }])) {
+    putuskanDraf.mockResolvedValue({ status: "disetujui", orderId, balas: true });
+    kueri.pesanan.findOne.mockResolvedValue({ getDataValue: () => "2026-12-07" });
+    kueri.draf.findOne.mockResolvedValue({ getDataValue: () => jenis });
+    kueri.menu.findAll.mockResolvedValue([tumpeng, paketA].map((m) => ({ get: () => m })));
+    ambilHariIni.mockResolvedValue({ tanggal: "2026-12-07", jadwal: [
+      baris("lain-1", "Bu Rina", [{ menuItemId: "menu-a", namaMenu: "Paket A", jumlah: 200 }]),
+      baris("lain-2", "Desi", [{ namaMenu: "Paket A", jumlah: 49 }]),
+      tersimpan,
+    ] });
+    buatTautanMasuk.mockResolvedValue("https://contoh.invalid/masuk?t=abc");
+  }
+
+  it("pesan 1 untuk pemilik bertautan, pesan 2 hanya teks pelanggan bersatuan porsi tanpa tautan", async () => {
+    siapkan("pesanan_baru");
+    await penanganWhatsApp.aksi_draf!(tombol, { jenis: "aksi_draf", aksi: "setujui", draftId });
+    expect(kirimTeks.mock.calls).toEqual([
+      ["628000000000", [
+        "Tersimpan: Bang Bursah, Tumpeng Mini 10 porsi, Senin 7 Des.",
+        "",
+        "Total Senin, 7 Des: 3 pesanan, 249 box, 10 porsi",
+        "Lihat pesanan: https://contoh.invalid/masuk?t=abc",
+        "Pesan berikut bisa diteruskan ke pelanggan.",
+      ].join("\n"), "setujui:p1"],
+      ["628000000000", "Baik Bang Bursah, pesanan Tumpeng Mini 10 porsi untuk Senin 7 Des sudah kami catat.", "setujui-pelanggan:p1"],
+    ]);
+    expect(kueri.menu.findAll).toHaveBeenCalledOnce();
+  });
+
+  it("percobaan ulang memakai kunci kirim yang sama untuk kedua pesan", async () => {
+    siapkan("pesanan_baru");
+    kirimTeks.mockResolvedValueOnce({ ok: true }).mockResolvedValueOnce({ ok: false });
+    await expect(penanganWhatsApp.aksi_draf!(tombol, { jenis: "aksi_draf", aksi: "setujui", draftId })).rejects.toThrow();
+    kirimTeks.mockResolvedValue({ ok: true });
+    await penanganWhatsApp.aksi_draf!(tombol, { jenis: "aksi_draf", aksi: "setujui", draftId });
+    expect(kirimTeks.mock.calls.map(([, , kunci]) => kunci))
+      .toEqual(["setujui:p1", "setujui-pelanggan:p1", "setujui:p1", "setujui-pelanggan:p1"]);
+  });
+
+  it("pesanan tanpa nama: ringkasan tanpa nama, teks pelanggan menyapa tanpa nama, menu dicocokkan lewat nama", async () => {
+    siapkan("pesanan_baru", baris(orderId, "Tanpa nama", [{ namaMenu: "nasi kuning", jumlah: 10 }]));
+    await penanganWhatsApp.aksi_draf!(tombol, { jenis: "aksi_draf", aksi: "setujui", draftId });
+    expect(kirimTeks.mock.calls[0][1]).toMatch(/^Tersimpan: nasi kuning 10 porsi, Senin 7 Des\.\n/);
+    expect(kirimTeks.mock.calls[1][1]).toBe("Baik, pesanan nasi kuning 10 porsi untuk Senin 7 Des sudah kami catat.");
+  });
+
+  it("perubahan pesanan hanya mengirim pesan 1", async () => {
+    siapkan("ubah");
+    await penanganWhatsApp.aksi_draf!(tombol, { jenis: "aksi_draf", aksi: "setujui", draftId });
+    expect(kirimTeks).toHaveBeenCalledOnce();
+    expect(kirimTeks.mock.calls[0][1]).not.toContain("pelanggan");
+  });
+});
+
+describe("suara satu kata atas kartu aktif", () => {
+  const draftId = "20000000-0000-4000-8000-000000000000";
+  const suara = { ...kelompok(), pesan: [{ ...kelompok().pesan[0], tipe: "suara" as const, isi: null }] };
+
+  it.each(["setujui", "tolak"] as const)("buat-draf mengenali %s lalu draf diputus seperti teks", async (aksi) => {
+    kueri.panggilanAi.count.mockResolvedValue(0);
+    buatDraf.mockResolvedValue({ status: "aksi", aksi, draftId });
+    putuskanDraf.mockResolvedValue(aksi === "tolak" ? { status: "ditolak", balas: true } : { status: "belum_lengkap", pesan: "Tanggal kirim belum ada." });
+    await penanganWhatsApp.jawaban_draf!(suara, { jenis: "jawaban_draf", draftId });
+    expect(putuskanDraf).toHaveBeenCalledExactlyOnceWith({ accountId: "akun-a", draftId, aksi, pesanId: "p1", dariTeks: true });
+    expect(kirimTeks).toHaveBeenCalledExactlyOnceWith("628000000000", expect.any(String), `${aksi}:p1`);
+  });
+
+  it("tanpa aksi dari buat-draf, tidak ada putusan", async () => {
+    kueri.panggilanAi.count.mockResolvedValue(0);
+    buatDraf.mockResolvedValue(undefined);
+    await penanganWhatsApp.draf_baru!(suara, { jenis: "draf_baru" });
+    expect(putuskanDraf).not.toHaveBeenCalled();
   });
 });

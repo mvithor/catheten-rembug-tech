@@ -31,6 +31,25 @@ describe("pilahPesan", () => {
     },
   );
 
+  it.each([
+    ["Setujui.", "setujui"], ["  SETUJU! ", "setujui"], ["Ya", "setujui"], ["Satujui", "setujui"], ["stujui", "setujui"],
+    ["setujuii", "setujui"], ["Tolak.", "tolak"],
+  ])("satu kata aksi %j dengan tanda baca atau salah ketik ringan menjadi aksi bila ada draf", (isi, aksi) => {
+    expect(pilahPesan({ tipe: "teks", isi }, draf, sekarang)).toEqual({ jenis: "aksi_draf", aksi, draftId: draf.id });
+    expect(pilahPesan({ tipe: "teks", isi }, null, sekarang)).toEqual({ jenis: "draf_baru" });
+  });
+
+  it.each(["setujui tapi jamnya 6", "ya, jam 5", "ya 2", "tolk", "ketujuh", "sejuta", "tolak:draf-aktif"])(
+    "kalimat lebih panjang atau kata lain %j tetap jawaban draf",
+    (isi) => {
+      expect(pilahPesan({ tipe: "teks", isi }, draf, sekarang)).toEqual({ jenis: "jawaban_draf", draftId: draf.id });
+    },
+  );
+
+  it("suara selalu masuk jalur draf karena transkripnya baru ada setelah AI", () => {
+    expect(pilahPesan({ tipe: "suara", isi: null }, draf, sekarang)).toEqual({ jenis: "jawaban_draf", draftId: draf.id });
+  });
+
   it("mengirim konteks draf selama maksimal 30 menit termasuk kartu tanpa pertanyaan", () => {
     const pesan = { tipe: "teks", isi: "hari ini jam 10" } as const;
     expect(pilahPesan(pesan, draf, sekarang)).toEqual({ jenis: "jawaban_draf", draftId: draf.id });
