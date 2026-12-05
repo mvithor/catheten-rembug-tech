@@ -104,3 +104,88 @@ describe("POST /api/web/tambah", () => {
     expect(klienWa).not.toHaveBeenCalled();
   });
 });
+
+describe("POST /api/web/tambah multipart", () => {
+  const asal = "http://localhost";
+
+  function kirimBerkas(berkas: Blob | null, opsi: { masuk?: boolean; origin?: string | null; headers?: Record<string, string> } = {}) {
+    const isian = new FormData();
+    if (berkas) isian.set("berkas", berkas, "berkas");
+    const headers = new Headers(opsi.headers);
+    if (opsi.masuk !== false) headers.set("cookie", `${NAMA_COOKIE_SESI}=${buatTokenSesi(akun)}`);
+    const origin = opsi.origin === undefined ? asal : opsi.origin;
+    if (origin) headers.set("origin", origin);
+    return new NextRequest("http://localhost/api/web/tambah", { method: "POST", body: isian, headers });
+  }
+  const wav = new Blob([new Uint8Array([82, 73, 70, 70, 1, 2, 3])], { type: "audio/wav" });
+
+  it("membuat draf dari rekaman WAV dan meneruskan berkas ke ekstraksi", async () => {
+    ekstrak.mockResolvedValue({ ...catatan, berhasil: true, data: { ...data, transkrip: "pesan dua puluh lima snack box" }, galat: null });
+    const respons = await POST(kirimBerkas(wav));
+    expect(respons.status).toBe(200);
+    expect(await respons.json()).toEqual({ draftId });
+    expect(kueri.pesanMasuk.create).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      sumber: "web", tipe: "suara", isi: null, mediaUrl: null, status: "diproses",
+    }));
+    expect(ekstrak).toHaveBeenCalledExactlyOnceWith(
+      { teks: "", berkas: [{ data: new Uint8Array([82, 73, 70, 70, 1, 2, 3]), mimeType: "audio/wav" }] },
+      expect.objectContaining({ menu: MENU }),
+    );
+    expect(kueri.pesanMasuk.update).toHaveBeenCalledWith({ transkrip: "pesan dua puluh lima snack box" },
+      { where: { id: "pesan-1" }, transaction });
+    expect(klienWa).not.toHaveBeenCalled();
+  });
+
+  it("membuat draf dari foto JPEG bertipe foto", async () => {
+    const foto = new Blob([new Uint8Array([255, 216, 255])], { type: "image/jpeg" });
+    const respons = await POST(kirimBerkas(foto));
+    expect(respons.status).toBe(200);
+    expect(await respons.json()).toEqual({ draftId });
+    expect(kueri.pesanMasuk.create).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ sumber: "web", tipe: "foto", isi: null }));
+    expect(ekstrak).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ berkas: [expect.objectContaining({ mimeType: "image/jpeg" })] }), expect.anything(),
+    );
+  });
+
+  it("menerima origin dari X-Forwarded-Host di belakang nginx", async () => {
+    const respons = await POST(kirimBerkas(wav, {
+      origin: "https://catheten.contoh", headers: { "x-forwarded-host": "catheten.contoh", "x-forwarded-proto": "https" },
+    }));
+    expect(respons.status).toBe(200);
+  });
+
+  it.each([
+    { kasus: "jenis lain", berkas: new Blob(["teks"], { type: "text/plain" }), status: 415, galat: "jenis_berkas_tidak_didukung" },
+    { kasus: "audio ogg", berkas: new Blob(["x"], { type: "audio/ogg" }), status: 415, galat: "jenis_berkas_tidak_didukung" },
+    { kasus: "berkas > 5 MB", berkas: new Blob([new Uint8Array(5 * 1024 * 1024 + 1)], { type: "image/png" }), status: 413, galat: "berkas_terlalu_besar" },
+    { kasus: "tanpa field berkas", berkas: null, status: 400, galat: "isian_salah" },
+    { kasus: "berkas kosong", berkas: new Blob([], { type: "audio/wav" }), status: 400, galat: "isian_salah" },
+  ])("menolak $kasus dengan $status sebelum menyimpan pesan", async ({ berkas, status, galat }) => {
+    const respons = await POST(kirimBerkas(berkas));
+    expect(respons.status).toBe(status);
+    expect(await respons.json()).toMatchObject({ galat, pesan: expect.any(String) });
+    expect(kueriAkun).not.toHaveBeenCalled();
+    expect(ekstrak).not.toHaveBeenCalled();
+  });
+
+  it("menolak Content-Length besar sebelum membaca isian", async () => {
+    const minta = kirimBerkas(wav, { headers: { "content-length": String(6 * 1024 * 1024) } });
+    const formData = vi.spyOn(minta, "formData");
+    const respons = await POST(minta);
+    expect(respons.status).toBe(413);
+    expect(formData).not.toHaveBeenCalled();
+  });
+
+  it.each([{ origin: "https://situs-lain.contoh" }, { origin: null }])("menolak origin $origin dengan 403", async ({ origin }) => {
+    const respons = await POST(kirimBerkas(wav, { origin }));
+    expect(respons.status).toBe(403);
+    expect(await respons.json()).toMatchObject({ galat: "asal_ditolak" });
+    expect(kueriAkun).not.toHaveBeenCalled();
+  });
+
+  it("menolak multipart tanpa sesi dengan 401", async () => {
+    const respons = await POST(kirimBerkas(wav, { masuk: false }));
+    expect(respons.status).toBe(401);
+    expect(kueriAkun).not.toHaveBeenCalled();
+  });
+});

@@ -72,13 +72,14 @@ export async function buatDrafDariWhatsApp(kelompok: KelompokPesan, sekarang = n
   await buatDraf(kueriAkun(accountId), pesan, sekarang, { kelompok, draftAktifId });
 }
 
-export function buatDrafDariWeb(kueri: Kueri, pesan: PesanDiklaim) {
-  return buatDraf(kueri, [pesan], pesan.diterimaPada);
+/** Berkas web (suara/foto) diteruskan langsung ke AI; tidak diunduh atau disimpan. */
+export function buatDrafDariWeb(kueri: Kueri, pesan: PesanDiklaim, berkas?: BerkasAI) {
+  return buatDraf(kueri, [pesan], pesan.diterimaPada, undefined, berkas);
 }
 
 async function buatDraf(
   kueri: Kueri, pesan: PesanDiklaim[], sekarang: Date,
-  whatsapp?: { kelompok: KelompokPesan; draftAktifId?: string },
+  whatsapp?: { kelompok: KelompokPesan; draftAktifId?: string }, berkasWeb?: BerkasAI,
 ) {
   const pertama = pesan[0];
   const kelompok = whatsapp?.kelompok;
@@ -104,10 +105,10 @@ async function buatDraf(
   }) : null;
   const aktif = barisAktif?.get({ plain: true });
   const drafAktif = aktif?.pertanyaan.length ? { data: aktif.data, pertanyaan: aktif.pertanyaan } : undefined;
-  const media = kelompok ? pesan.filter(({ tipe }) => tipe === "suara" || tipe === "foto") : [];
+  const media = kelompok || berkasWeb ? pesan.filter(({ tipe }) => tipe === "suara" || tipe === "foto") : [];
   let berkas: BerkasAI[];
   try {
-    berkas = await unduhLampiran(media);
+    berkas = berkasWeb ? [berkasWeb] : await unduhLampiran(media);
   } catch {
     if (kelompok && pertama.percobaan >= MAKS_PERCOBAAN_PESAN) {
       await balasTeks(kelompok, TEKS_GAGAL_BACA, "gagal-baca");

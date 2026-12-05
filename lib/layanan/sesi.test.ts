@@ -1,6 +1,6 @@
 import { createHmac } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { bacaTokenSesi, buatTokenSesi, opsiCookieSesi, UMUR_SESI_DETIK } from "./sesi";
+import { asalSama, bacaTokenSesi, buatTokenSesi, opsiCookieSesi, UMUR_SESI_DETIK } from "./sesi";
 
 const awal = new Date("2026-12-05T10:00:00+07:00");
 const setelah = (detik: number) => new Date(awal.getTime() + detik * 1000);
@@ -38,5 +38,26 @@ describe("token sesi", () => {
     expect(opsiCookieSesi()).toEqual({ httpOnly: true, secure: true, sameSite: "lax", path: "/", maxAge: 604800 });
     vi.stubEnv("NODE_ENV", "development");
     expect(opsiCookieSesi().secure).toBe(false);
+  });
+});
+
+describe("asalSama", () => {
+  const minta = (url: string, headers: Record<string, string>) => ({ headers: new Headers(headers), nextUrl: new URL(url) });
+
+  it("menerima origin yang sama dengan URL, Host, atau header nginx", () => {
+    expect(asalSama(minta("http://localhost:3000/api", { origin: "http://localhost:3000" }))).toBe(true);
+    expect(asalSama(minta("http://127.0.0.1:3000/api", { origin: "http://catheten.contoh", host: "catheten.contoh" }))).toBe(true);
+    expect(asalSama(minta("http://127.0.0.1:3000/api", {
+      origin: "https://catheten.contoh", "x-forwarded-host": "catheten.contoh", "x-forwarded-proto": "https",
+    }))).toBe(true);
+  });
+
+  it("menolak origin kosong, null, lintas situs, atau beda protokol", () => {
+    const url = "http://127.0.0.1:3000/api";
+    const nginx = { "x-forwarded-host": "catheten.contoh", "x-forwarded-proto": "https" };
+    expect(asalSama(minta(url, nginx))).toBe(false);
+    expect(asalSama(minta(url, { ...nginx, origin: "null" }))).toBe(false);
+    expect(asalSama(minta(url, { ...nginx, origin: "https://situs-lain.contoh" }))).toBe(false);
+    expect(asalSama(minta(url, { ...nginx, origin: "http://catheten.contoh" }))).toBe(false);
   });
 });

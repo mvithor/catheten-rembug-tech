@@ -42,7 +42,7 @@ export const GalatApiSchema = z.strictObject({
   galat: z.string().min(1),
   pesan: z.string().min(1),
 });
-export const StatusGalatApiSchema = z.literal([400, 401, 404, 409, 500]);
+export const StatusGalatApiSchema = z.literal([400, 401, 403, 404, 409, 413, 415, 500]);
 
 const ItemPesananSchema = z.strictObject({
   namaMenu: z.string(),

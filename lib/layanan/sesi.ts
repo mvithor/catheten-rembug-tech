@@ -59,7 +59,29 @@ export function balasGalat(status: StatusGalatApi, galat: string, pesan: string)
 
 export const balasBelumMasuk = () => balasGalat(401, "belum_masuk", "Sesi berakhir. Masuk lagi untuk melanjutkan.");
 
-type PembawaCookie = { cookies: { get(nama: string): { value: string } | undefined } };
+type PembawaAsal = { headers: Headers; nextUrl: URL };
+
+const nilaiPertama = (nilai: string | null) => nilai?.split(",")[0]?.trim() || null;
+
+/**
+ * Multipart bisa dikirim lintas situs tanpa preflight. Header Origin wajib sama dengan
+ * origin permintaan: dari URL, Host, atau X-Forwarded-Host + X-Forwarded-Proto (nginx).
+ */
+export function asalSama(permintaan: PembawaAsal): boolean {
+  const asal = permintaan.headers.get("origin");
+  if (!asal || asal === "null") return false;
+  const { headers, nextUrl } = permintaan;
+  const protokol = nilaiPertama(headers.get("x-forwarded-proto"))?.replace(/:$/, "") ?? nextUrl.protocol.replace(/:$/, "");
+  const sah = new Set([nextUrl.origin]);
+  for (const host of [nilaiPertama(headers.get("x-forwarded-host")), nilaiPertama(headers.get("host"))]) {
+    if (host) sah.add(`${protokol}://${host}`.toLowerCase());
+  }
+  return sah.has(asal.toLowerCase());
+}
+
+export const balasAsalDitolak = () => balasGalat(403, "asal_ditolak", "Permintaan ditolak. Buka CATHETEN dari alamat resminya.");
+
+type PembawaCookie ={ cookies: { get(nama: string): { value: string } | undefined } };
 
 export function sesiPermintaan(permintaan: PembawaCookie) {
   return bacaTokenSesi(permintaan.cookies.get(NAMA_COOKIE_SESI)?.value);
