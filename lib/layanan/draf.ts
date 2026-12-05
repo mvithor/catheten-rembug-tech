@@ -103,6 +103,8 @@ function ubahData(data: Draf["data"], isi: UbahDraf, menu: MenuAktif[]) {
     kolomManual.add("bayar.nominal");
   }
   if (baru.bayar.status === "belum_bayar" && isi.statusBayar !== undefined) baru.bayar.nominal = null;
+  // Lunas = bayar penuh sebesar total. Nominal lama tidak boleh menjadikannya DP atau melebihi total baru.
+  if (baru.bayar.status === "lunas") baru.bayar.nominal = null;
   if (isi.orderId !== undefined) kolomManual.add("sasaran");
   if ([...kolomManual].some((kolom) => kolom.startsWith("bayar."))) baru.bayar.bukti = null;
   if ([...kolomManual].some((kolom) => kolom.startsWith("kirim."))) baru.kirim.bukti = null;

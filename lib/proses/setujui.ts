@@ -4,7 +4,7 @@ import type { EkstraksiV1, JenisDraf } from "@/lib/kontrak";
 import { getDb, kueriAkun } from "@/lib/db";
 import { ambilMenuDraf, ambilPesanDraf, sumberDraf, teksPesanDraf } from "@/lib/layanan/konteks-draf";
 import { hitungBayar } from "@/lib/layanan/pesanan-ringkas";
-import { cariMenu, samakan, syaratSetujui, tanggalJakarta, terapkanPerubahan, totalItem, type MenuAktif } from "@/lib/periksa";
+import { cariMenu, samakan, saranJam, syaratSetujui, tanggalJakarta, terapkanPerubahan, totalItem, type MenuAktif } from "@/lib/periksa";
 
 type HasilPutusan =
   | { status: "disetujui"; orderId: string; balas: boolean }
@@ -37,12 +37,14 @@ const KETERANGAN: Record<JenisDraf, string> = {
 
 const belumLengkap = (pesan: string): HasilPutusan => ({ status: "belum_lengkap", pesan });
 
+/** Lunas berarti bayar penuh sebesar sisa; nominal diabaikan. */
 function jumlahPembayaran(data: EkstraksiV1, sisa: number) {
   if (data.bayar.status === "belum_bayar") return 0;
-  if (data.bayar.nominal !== null && (data.intent === "info_bayar" || data.bayar.status === "dp" || data.bayar.status === "lunas")) {
+  if (data.bayar.status === "lunas") return sisa;
+  if (data.bayar.nominal !== null && (data.intent === "info_bayar" || data.bayar.status === "dp")) {
     return data.bayar.nominal;
   }
-  return data.bayar.status === "lunas" ? sisa : 0;
+  return 0;
 }
 
 function jumlahSah(item: ItemSimpan[], total: number) {
@@ -101,7 +103,8 @@ async function buatPesanan(konteks: Konteks): Promise<Perubahan | HasilPutusan> 
   const detail = {
     namaTampil: pelanggan.nama ?? "Tanpa nama",
     tanggalKirim: kirim.tanggal,
-    jamKirim: kirim.jam,
+    // Jam samar disimpan sebagai saran yang tampil di kartu.
+    jamKirim: kirim.jam ?? saranJam(kirim),
     cara: kirim.cara,
     alamat: kirim.alamat,
     total,
@@ -143,7 +146,7 @@ async function ubahPesanan(konteks: Konteks, pesanan: Attributes<Order>): Promis
 
   if (draf.jenis === "ubah") {
     ganti("tanggalKirim", kirim.tanggal);
-    ganti("jamKirim", kirim.jam);
+    ganti("jamKirim", kirim.jam ?? saranJam(kirim));
     ganti("cara", kirim.cara);
     ganti("alamat", kirim.alamat);
     if (draf.data.item.length) {

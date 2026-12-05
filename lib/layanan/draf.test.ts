@@ -91,6 +91,18 @@ describe("ubah draf dari web", () => {
       .resolves.toMatchObject({ status: "ok", draf: { data: { kirim: { bukti: "besok jam sepuluh" } } } });
   });
 
+  it("lunas mengabaikan nominal lama saat jumlah item diubah", async () => {
+    const data = ekstraksi({
+      item: [{ menu: "Snack Box", teks: null, jumlah: 25, selisih: null, bukti: null }],
+      kirim: kirim({ tanggal: "2026-12-08" }), bayar: { status: "lunas", nominal: 300000, bukti: "lunas 300rb" },
+    });
+    kueri.draf.findOne.mockResolvedValue(model({
+      id: "draf-1", status: "menunggu", jenis: "pesanan_baru", orderId: null, createdAt: SEKARANG, data,
+    }));
+    await expect(ubahDraf("akun-a", "draf-1", { item: [{ menuItemId: "m2", jumlah: 10 }] }, SEKARANG))
+      .resolves.toMatchObject({ status: "ok", draf: { data: { bayar: { status: "lunas", nominal: null } } } });
+  });
+
   it("memuat teks tanya dan peringatan ganda dari draf lain, bukan dari dirinya", async () => {
     const lama = ekstraksi({
       pelanggan: { nama: "Bu Uji", bukti: null }, item: [{ menu: "Snack Box", teks: null, jumlah: 25, selisih: null, bukti: null }],
