@@ -33,6 +33,47 @@ export function cariMenu(sebutan: string | null, menu: MenuAktif[]): MenuAktif |
   );
 }
 
+/** Baris dengan menu dan harga yang sama dijumlahkan. Harga yang berbeda tetap baris terpisah. */
+export function gabungItem<T extends ItemPesanan>(item: T[]): T[] {
+  const hasil = new Map<string, T>();
+  for (const satu of item) {
+    const kunci = JSON.stringify([samakan(satu.namaMenu), satu.hargaSatuan]);
+    const ada = hasil.get(kunci);
+    if (ada) ada.jumlah += satu.jumlah;
+    else hasil.set(kunci, { ...satu });
+  }
+  return [...hasil.values()];
+}
+
+/** Menu yang masih tertulis di dua baris setelah digabung, artinya harganya berbeda. */
+export function menuDuaHarga(item: ItemPesanan[]): string | null {
+  const nama = new Set<string>();
+  for (const { namaMenu } of gabungItem(item)) {
+    if (nama.has(samakan(namaMenu))) return namaMenu;
+    nama.add(samakan(namaMenu));
+  }
+  return null;
+}
+
+/** Menu yang dalam satu perubahan diberi dua harga berbeda. */
+export function hargaBentrok(lama: ItemPesanan[], ubah: EkstraksiV1["item"], menu: MenuAktif[] = []): string | null {
+  const harga = new Map<string, number>();
+  const tunggal = gabungItem(lama);
+  for (const u of ubah) {
+    if (u.harga_satuan == null) continue;
+    const nama = (cariMenu(u.menu, menu) ?? cariMenu(u.teks, menu))?.nama ?? sebutanMenu(u)
+      ?? (tunggal.length === 1 ? tunggal[0].namaMenu : null);
+    if (!nama) continue;
+    const kunci = samakan(nama);
+    if (harga.has(kunci) && harga.get(kunci) !== u.harga_satuan) return nama;
+    harga.set(kunci, u.harga_satuan);
+  }
+  return null;
+}
+
+export const teksHargaBentrok = (namaMenu: string) =>
+  `${namaMenu} tertulis dengan dua harga. Samakan dulu sebelum menyetujui.`;
+
 /**
  * `jumlah` mengganti, `selisih` menambah atau mengurangi. Hasil <= 0 menghapus item.
  * Item tanpa nama menu hanya diterapkan bila pesanan lama berisi tepat satu item.
@@ -42,7 +83,8 @@ export function terapkanPerubahan(
   ubah: EkstraksiV1["item"],
   menu: MenuAktif[] = [],
 ): ItemPesanan[] {
-  const hasil = lama.map((item) => ({ ...item }));
+  // Baris ganda dari catatan lama digabung dulu; pratinjau dan simpan memakai hasil yang sama.
+  const hasil = gabungItem(lama);
   for (const u of ubah) {
     const sebutan = sebutanMenu(u);
     const cocok = cariMenu(u.menu, menu) ?? cariMenu(u.teks, menu);
@@ -86,7 +128,7 @@ export function totalItemDraf(item: EkstraksiV1["item"], menu: MenuAktif[]) {
 }
 
 export function itemSama(a: ItemPesanan[], b: ItemPesanan[]) {
-  const kunci = (item: ItemPesanan[]) => item.map(({ namaMenu, jumlah, hargaSatuan }) =>
+  const kunci = (item: ItemPesanan[]) => gabungItem(item).map(({ namaMenu, jumlah, hargaSatuan }) =>
     JSON.stringify([samakan(namaMenu), jumlah, hargaSatuan])).sort();
   return JSON.stringify(kunci(a)) === JSON.stringify(kunci(b));
 }

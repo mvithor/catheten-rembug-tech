@@ -1,6 +1,8 @@
 import type { EkstraksiV1 } from "@/lib/kontrak";
 import { formatJam, formatTanggal, formatUang } from "@/lib/format";
-import { samakan, terapkanPerubahan, totalItem, type MenuAktif } from "@/lib/periksa/perubahan";
+import {
+  gabungItem, hargaBentrok, menuDuaHarga, samakan, teksHargaBentrok, terapkanPerubahan, totalItem, type MenuAktif,
+} from "@/lib/periksa/perubahan";
 import type { PesananAktif } from "@/lib/periksa/sasaran";
 import { rencanaBayarDraf } from "@/lib/periksa/rencana-bayar";
 
@@ -29,14 +31,19 @@ export function ringkasPerubahanDraf(data: EkstraksiV1, sasaran: PesananAktif, m
       baris(`Harga satuan ${label}`, lama ? harga(lama.hargaSatuan) : KOSONG, baru ? harga(baru.hargaSatuan) : KOSONG)];
   }
 
-  const daftarMenu = sasaran.item.flatMap((lama) => {
+  const lamaGabung = gabungItem(sasaran.item);
+  const bentrok = menuDuaHarga(sasaran.item) ?? hargaBentrok(sasaran.item, data.item, menu);
+  const catatan = [data.item.length && bentrok ? teksHargaBentrok(bentrok) : null, rencana.peringatan ?? rencana.catatan]
+    .filter(Boolean).join(" ");
+
+  const daftarMenu = lamaGabung.flatMap((lama) => {
     const indeks = sisaItem.findIndex((baru) => samakan(lama.namaMenu) === samakan(baru.namaMenu));
     const baru = indeks < 0 ? null : sisaItem.splice(indeks, 1)[0];
     return barisMenu(lama, baru);
   });
   return {
     total,
-    catatanBayar: rencana.peringatan ?? rencana.catatan,
+    catatanBayar: catatan || undefined,
     baris: [
       baris("Pelanggan", sasaran.namaTampil),
       ...daftarMenu,

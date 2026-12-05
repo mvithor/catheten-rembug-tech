@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { EkstraksiV1 } from "@/lib/kontrak";
 import { ekstraksi, item, kirim, MENU, SEKARANG } from "@/lib/periksa/contoh";
+import { ringkasPerubahanDraf } from "@/lib/ui/data/perubahan-draf";
 import { putuskanDraf } from "./setujui";
 
 const { kueri, transaksi, transaction } = vi.hoisted(() => {
@@ -293,6 +294,46 @@ describe("putusan draf", () => {
     expect(kueri.itemPesanan.bulkCreate).toHaveBeenCalledExactlyOnceWith([
       { orderId: "pesanan-1", menuItemId: "m1", namaMenu: "Paket A", jumlah: 20, hargaSatuan: 35000 },
     ], { transaction });
+  });
+
+  it("nama kosong: web menyimpan Tanpa nama, WhatsApp tetap bertanya", async () => {
+    draf.data = { ...data, pelanggan: { nama: null, bukti: null } };
+    draf.pemeriksaan = [{ kolom: "pelanggan.nama", lulus: false, pesan: "Nama belum disebut." }];
+    await expect(putuskanDraf({ ...setujui, pesanId: "pesan-1" }))
+      .resolves.toEqual({ status: "belum_lengkap", pesan: "Atas nama siapa?" });
+    await expect(putuskanDraf(setujui)).resolves.toMatchObject({ status: "disetujui" });
+    expect(kueri.pesanan.create).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ namaTampil: "Tanpa nama", customerId: null }), { transaction });
+  });
+
+  it("pratinjau dan simpan sama pada pesanan lama berbaris ganda", async () => {
+    const lama = [10, 5].map((jumlah) => ({ menuItemId: "m1", namaMenu: "Paket A", jumlah, hargaSatuan: 35000 }));
+    draf = { jenis: "ubah", status: "menunggu", orderId: "pesanan-1", data: ekstraksi({ intent: "ubah",
+      item: [item({ menu: "Paket A", selisih: 5 })] }) };
+    kueri.pesanan.findOne.mockResolvedValue(model({ id: "pesanan-1", tanggalKirim: "2026-12-06", jamKirim: null, total: 525000 }));
+    kueri.itemPesanan.findAll.mockResolvedValue(lama.map(model));
+    kueri.pembayaran.findAll.mockResolvedValue([]);
+    const sasaran = { id: "pesanan-1", namaTampil: "Bu Uji", tanggalKirim: "2026-12-06", jamKirim: null, total: 525000, item: lama };
+    const pratinjau = ringkasPerubahanDraf(draf.data, sasaran as never, MENU);
+    await expect(putuskanDraf(setujui)).resolves.toMatchObject({ status: "disetujui" });
+    expect(pratinjau.total).toBe(700000);
+    expect(kueri.pesanan.update).toHaveBeenCalledWith(expect.objectContaining({ total: pratinjau.total }), expect.anything());
+    expect(pratinjau.baris).toContainEqual({ label: "Paket A", lama: "15", baru: "20" });
+  });
+
+  it("dua harga berbeda untuk menu sama dalam satu revisi ditandai dan ditahan", async () => {
+    const lama = [{ menuItemId: "m1", namaMenu: "Paket A", jumlah: 20, hargaSatuan: 35000 }];
+    draf = { jenis: "ubah", status: "menunggu", orderId: "pesanan-1", data: ekstraksi({ intent: "ubah", item: [
+      item({ menu: "Paket A", jumlah: 10, harga_satuan: 40000, bukti_harga: "harga 40rb" }),
+      item({ teks: "pkt a", jumlah: 12, harga_satuan: 45000, bukti_harga: "harga 45rb" }),
+    ] }) };
+    kueri.pesanan.findOne.mockResolvedValue(model({ id: "pesanan-1", tanggalKirim: "2026-12-06", jamKirim: null, total: 700000 }));
+    kueri.itemPesanan.findAll.mockResolvedValue(lama.map(model));
+    const pesan = "Paket A tertulis dengan dua harga. Samakan dulu sebelum menyetujui.";
+    await expect(putuskanDraf(setujui)).resolves.toEqual({ status: "belum_lengkap", pesan });
+    expect(kueri.itemPesanan.destroy).not.toHaveBeenCalled();
+    const sasaran = { id: "pesanan-1", namaTampil: "Bu Uji", tanggalKirim: "2026-12-06", jamKirim: null, total: 700000, item: lama };
+    expect(ringkasPerubahanDraf(draf.data, sasaran as never, MENU).catatanBayar).toContain(pesan);
   });
 
   it("B5 Setujui web dan WhatsApp sama-sama menahan nama yang gagal diperiksa", async () => {
