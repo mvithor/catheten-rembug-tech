@@ -1,0 +1,21 @@
+import { NextResponse, type NextRequest } from "next/server";
+import { QueryMasukTautanSchema } from "@/lib/kontrak";
+import { akunDariTautan } from "@/lib/layanan/masuk";
+import { balasGalat, buatTokenSesi, NAMA_COOKIE_SESI, opsiCookieSesi } from "@/lib/layanan/sesi";
+
+export async function GET(permintaan: NextRequest) {
+  const isi = QueryMasukTautanSchema.safeParse({ t: permintaan.nextUrl.searchParams.get("t") });
+  try {
+    const accountId = isi.success ? await akunDariTautan(isi.data.t) : null;
+    // Di belakang nginx alamat permintaan adalah alamat lokal, jadi APP_URL didahulukan.
+    const tujuan = new URL(accountId ? "/" : "/masuk?galat=tautan", process.env.APP_URL || permintaan.url);
+    const balasan = NextResponse.redirect(tujuan, 303);
+    balasan.headers.set("Cache-Control", "no-store");
+    balasan.headers.set("Referrer-Policy", "no-referrer");
+    if (accountId) balasan.cookies.set(NAMA_COOKIE_SESI, buatTokenSesi(accountId), opsiCookieSesi());
+    return balasan;
+  } catch (galat) {
+    console.error("masuk tautan gagal:", galat instanceof Error ? galat.name : "tidak dikenal");
+    return balasGalat(500, "galat_server", "Masuk belum berhasil. Coba lagi.");
+  }
+}
