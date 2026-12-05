@@ -36,7 +36,9 @@ async function utama() {
     const pes = await pesananBernama(akun, "Hartini");
     cek("pesanan tersimpan sekali", pes.length === 1, JSON.stringify(pes));
     cek("tanggal 8 Des, jam 11, diantar, total 1.050.000", pes[0]?.tanggal_kirim === "2026-12-08" && pes[0]?.jam_kirim?.startsWith("11:00") && pes[0]?.cara === "diantar" && pes[0]?.total === 1050000, JSON.stringify(pes[0]));
-    cek("balasan Tersimpan + teks pelanggan terpisah tanpa tautan", s.balasan.length === 2 && /Tersimpan/.test(s.balasan[0].teks) && !/https?:/.test(s.balasan[1].teks), `n=${s.balasan.length}`);
+    const pemilik = s.balasan.find((b) => /tersimpan/i.test(b.teks));
+    const pelanggan = s.balasan.find((b) => /sudah kami catat/i.test(b.teks));
+    cek("balasan tersimpan untuk pemilik + teks pelanggan terpisah tanpa tautan", s.balasan.length === 2 && Boolean(pemilik) && Boolean(pelanggan) && !/https?:/.test(pelanggan?.teks ?? "x http://"), `n=${s.balasan.length}`);
     const hari = await ambilHariIni(akun, "2026-12-08");
     cek("jadwal web 8 Des memuat Bu Hartini", hari.jadwal.some((j) => /Hartini/.test(j.namaTampil)));
     const s2 = await tukar({ tombol: `setujui:${draf}`, balasKe: kartu[0]?.wamid }, "ketuk Setujui lagi");
