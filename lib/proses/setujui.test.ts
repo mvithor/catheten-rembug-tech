@@ -69,6 +69,26 @@ beforeEach(() => {
 });
 
 describe("putusan draf", () => {
+  it.each(["pesanan_baru", "ubah"] as const)("tanggal bentrok pada %s memblokir Setujui lewat web dan WhatsApp", async (jenis) => {
+    const tanya = "Tanggal kirim yang benar Minggu, 6 Des atau Senin, 7 Des?";
+    draf = {
+      ...draf, jenis, orderId: jenis === "ubah" ? "pesanan-1" : null,
+      data: { ...data, intent: jenis, kirim: { ...data.kirim, tanggal: null } },
+      pemeriksaan: [{ kolom: "kirim.tanggal", lulus: false, pesan: `Minggu itu 6 Des, sedangkan 7 Des hari Senin.\n${tanya}` }],
+    };
+    await expect(putuskanDraf(setujui)).resolves.toEqual({ status: "belum_lengkap", pesan: tanya });
+    await expect(putuskanDraf({ ...setujui, pesanId: "pesan-setujui" })).resolves.toEqual({ status: "belum_lengkap", pesan: tanya });
+    expect(kueri.draf.update).not.toHaveBeenCalled();
+    expect(kueri.pesanan.create).not.toHaveBeenCalled();
+    expect(kueri.pesanan.update).not.toHaveBeenCalled();
+  });
+
+  it("memeriksa ulang tanggal yang lewat setelah kartu dibuat", async () => {
+    await expect(putuskanDraf({ ...setujui, sekarang: new Date("2026-12-09T00:00:00+07:00") }))
+      .resolves.toEqual({ status: "belum_lengkap", pesan: "Tanggal 8 Des sudah lewat. Maksudnya Selasa, 15 Des?" });
+    expect(kueri.pesanan.create).not.toHaveBeenCalled();
+  });
+
   it("T2 membandingkan konteks kartu saat sudah dikunci, termasuk versi null", async () => {
     for (const aksi of ["setujui", "tolak"] as const) {
       for (const kartuWaId of [null, "wamid.baru"]) {
