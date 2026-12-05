@@ -1,5 +1,5 @@
 import {
-  DaftarDrafSchema, DaftarMenuSchema, DaftarPesananSchema, DrafDisetujuiSchema, DrafDitolakSchema,
+  DaftarDrafSchema, DaftarMenuSchema, DaftarPesananSchema, DrafSchema, DrafDisetujuiSchema, DrafDitolakSchema,
   HariIniSchema, RingkasSchema, UbahDrafSchema,
   type DaftarDraf, type Draf, type DrafDisetujui, type DrafDitolak, type HariIni,
   type Menu, type PesananRingkas, type Ringkas, type TolakDraf, type UbahDraf,
@@ -30,7 +30,7 @@ export function langgananHarian(callback: () => void) {
   return () => { pendengar.delete(callback); };
 }
 
-function kabariPerubahan() {
+export function kabariPerubahan() {
   for (const callback of pendengar) callback();
 }
 
@@ -54,7 +54,10 @@ export async function ambilDraf(signal?: AbortSignal): Promise<DaftarDraf> {
 
 export async function ambilMenuCek(signal?: AbortSignal): Promise<Menu[]> {
   signal?.throwIfAborted();
-  return HARIAN_MEMAKAI_CONTOH ? structuredClone(menu.filter((pilihan) => pilihan.aktif)) : [];
+  const pilihan = HARIAN_MEMAKAI_CONTOH
+    ? structuredClone(menu)
+    : DaftarMenuSchema.parse(await apiWeb("menu", { signal })).baris;
+  return pilihan.filter(({ aktif }) => aktif);
 }
 
 export function kekuranganDraf(draf: Draf) {
@@ -82,13 +85,19 @@ function cekNominal(status: PesananRingkas["statusBayar"] | null, nominal: numbe
 }
 
 export async function ubahDraf(id: string, perubahan: UbahDraf): Promise<Draf> {
-  pastikanModeContoh();
-  const asal = cariDraf(id);
-  pastikanMenunggu(asal);
-  const draf = structuredClone(asal);
   const hasil = UbahDrafSchema.safeParse(perubahan);
   if (!hasil.success) throw new ApiWebError("Periksa kembali isian pesanan.", 400);
   const isi = hasil.data;
+  if (!HARIAN_MEMAKAI_CONTOH) {
+    const respons = DrafSchema.safeParse(await apiWeb(`draf/${encodeURIComponent(id)}`, { metode: "PATCH", isi }));
+    if (!respons.success) throw new Error("Balasan perubahan pesanan tidak bisa dibaca.");
+    kabariPerubahan();
+    return respons.data;
+  }
+
+  const asal = cariDraf(id);
+  pastikanMenunggu(asal);
+  const draf = structuredClone(asal);
   const diperiksa = new Set<string>();
   const { pelanggan, kirim, bayar } = draf.data;
 

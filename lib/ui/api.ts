@@ -56,6 +56,14 @@ export function apiWeb<T>(jalur: string, opsi: OpsiApiWeb = {}): Promise<T> {
   return apiJson<T>(`/api/web/${jalur.replace(/^\//, "")}`, opsi, true);
 }
 
+export async function berkasApiWeb(jalur: string, tipeMedia: string, signal?: AbortSignal) {
+  const respons = await mintaApi(`/api/web/${jalur.replace(/^\//, "")}`, { signal }, tipeMedia, true);
+  if (!respons.ok) await bacaJson(respons, signal);
+  const berkas = await respons.blob();
+  signal?.throwIfAborted();
+  return { berkas, disposisi: respons.headers.get("Content-Disposition") };
+}
+
 export async function keluarSesi(): Promise<void> {
   const hasil = await apiJson<unknown>("/api/masuk/keluar", { metode: "POST" });
   if (!hasil || typeof hasil !== "object" || !("ok" in hasil) || hasil.ok !== true) {
@@ -65,10 +73,21 @@ export async function keluarSesi(): Promise<void> {
 
 async function apiJson<T>(
   jalur: string,
-  { metode = "GET", isi, signal }: OpsiApiWeb,
+  opsi: OpsiApiWeb,
   alihkanJikaSesiHabis = false,
 ): Promise<T> {
-  const headers: Record<string, string> = { Accept: "application/json" };
+  const respons = await mintaApi(jalur, opsi, "application/json", alihkanJikaSesiHabis);
+  if (respons.status === 204) return undefined as T;
+  return await bacaJson(respons, opsi.signal) as T;
+}
+
+async function mintaApi(
+  jalur: string,
+  { metode = "GET", isi, signal }: OpsiApiWeb,
+  tipeMedia: string,
+  alihkanJikaSesiHabis: boolean,
+) {
+  const headers: Record<string, string> = { Accept: tipeMedia };
   const body = JSON.stringify(isi);
   if (body !== undefined) headers["Content-Type"] = "application/json";
 
@@ -91,8 +110,10 @@ async function apiJson<T>(
     window.location.replace("/masuk");
   }
 
-  if (respons.status === 204) return undefined as T;
+  return respons;
+}
 
+async function bacaJson(respons: Response, signal?: AbortSignal): Promise<unknown> {
   let hasil: unknown;
   try {
     hasil = await respons.json();
@@ -104,7 +125,7 @@ async function apiJson<T>(
   }
 
   signal?.throwIfAborted();
-  if (respons.ok) return hasil as T;
+  if (respons.ok) return hasil;
 
   const bentukGalat =
     typeof hasil === "object" && hasil !== null ? (hasil as Record<string, unknown>) : {};

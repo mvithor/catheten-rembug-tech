@@ -27,6 +27,7 @@ function labelKolom(kolom: string): string | null {
   if (kolom.startsWith("bayar")) return "pembayaran";
   if (kolom === "kirim.jam") return "jam kirim";
   if (kolom === "kirim.tanggal") return "tanggal kirim";
+  if (kolom === "kirim.cara") return "diantar atau diambil";
   if (kolom === "kirim.alamat") return "alamat";
   if (kolom.startsWith("kirim")) return "jadwal kirim";
   if (kolom.startsWith("item")) {

@@ -3,12 +3,12 @@
 import { Camera, MessageCircle, Mic, TriangleAlert } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { toast } from "sonner";
 import { PageTitle } from "@/components/dashboard/states";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
-import { TAMBAH_MEMAKAI_CONTOH, tambahPesanan } from "@/lib/ui/data";
+import { HARIAN_MEMAKAI_CONTOH, kabariPerubahan } from "@/lib/ui/data/harian";
+import { tambahPesanan } from "@/lib/ui/data/pesanan";
 
 const CARA_SEGERA = [
   { label: "Rekam suara", icon: Mic },
@@ -17,10 +17,10 @@ const CARA_SEGERA = [
 
 const cara = "h-auto min-h-16 flex-col gap-1 rounded-tab px-1 py-2 whitespace-normal md:min-h-10 md:flex-row md:gap-2";
 
-function CaraMasuk() {
+function CaraMasuk({ onTempel }: { onTempel: () => void }) {
   return (
     <div role="group" aria-label="Cara memasukkan pesanan" className="grid grid-cols-3 gap-1 rounded-xl bg-card p-1 md:bg-muted">
-      <Button type="button" variant="ghost" aria-pressed="true" className={`${cara} bg-accent font-bold shadow-current md:bg-card`}>
+      <Button type="button" variant="ghost" onClick={onTempel} className={`${cara} bg-accent font-bold shadow-current md:bg-card`}>
         <MessageCircle aria-hidden="true" strokeWidth={1.75} />
         Tempel teks
       </Button>
@@ -53,7 +53,7 @@ export function TambahPesanan() {
 
   async function baca(e: FormEvent) {
     e.preventDefault();
-    if (membaca) return;
+    if (permintaan.current || HARIAN_MEMAKAI_CONTOH) return;
     if (!teks.trim()) {
       setGalat("Isi teks pesanan dulu.");
       kolom.current?.focus();
@@ -67,11 +67,12 @@ export function TambahPesanan() {
     try {
       const { draftId } = await tambahPesanan(teks, controller.signal);
       if (controller.signal.aborted) return;
-      if (TAMBAH_MEMAKAI_CONTOH) toast.info("Ini kartu data contoh, bukan hasil baca teks tadi.");
+      kabariPerubahan();
       router.push(`/cek/${draftId}`);
     } catch (sebab) {
       if (controller.signal.aborted) return;
-      setGalat(`Belum berhasil dibaca. ${sebab instanceof Error ? sebab.message : ""} Coba lagi.`);
+      permintaan.current = null;
+      setGalat(sebab instanceof Error ? sebab.message : "Pesanan belum bisa dibaca. Coba lagi.");
       setMembaca(false);
     }
   }
@@ -84,7 +85,7 @@ export function TambahPesanan() {
       </p>
       <div className="grid gap-7 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] lg:items-start lg:gap-10">
         <form onSubmit={baca} noValidate aria-busy={membaca}>
-          <CaraMasuk />
+          <CaraMasuk onTempel={() => kolom.current?.focus()} />
           <label htmlFor="isi-chat" className="mt-5 mb-2 block font-bold">Isi chat pesanan</label>
           <Textarea
             ref={kolom}
@@ -106,16 +107,12 @@ export function TambahPesanan() {
             </p>
           )}
           <p id="bantuan-chat" className="mt-2 text-caption text-muted-foreground">
-            Salin dari WhatsApp lalu tempel. Bahasa Indonesia atau Jawa.
+            Salin isi chat dari WhatsApp lalu tempel di sini.
           </p>
-          {TAMBAH_MEMAKAI_CONTOH && (
-            <p className="mt-4 rounded-md bg-dp-bg p-3 text-dp">
-              Data contoh: teks belum dibaca. Tombol di bawah membuka kartu contoh yang sudah disiapkan.
-            </p>
-          )}
+          {HARIAN_MEMAKAI_CONTOH && <p className="mt-3 text-muted-foreground">Pembacaan teks sedang nonaktif di mode Data contoh.</p>}
           <div className="mt-4 md:flex md:justify-end">
-            <Button type="submit" disabled={membaca} className="h-touch w-full px-5 font-bold md:h-10 md:w-auto">
-              {membaca ? "Membaca…" : "Baca pesanan"}
+            <Button type="submit" disabled={membaca || HARIAN_MEMAKAI_CONTOH} className="h-touch w-full px-5 font-bold md:h-10 md:w-auto">
+              {HARIAN_MEMAKAI_CONTOH ? "Baca pesanan · Segera" : membaca ? "Membaca…" : "Baca pesanan"}
             </Button>
           </div>
         </form>
@@ -125,7 +122,7 @@ export function TambahPesanan() {
           <p className="mt-1 text-muted-foreground">
             {membaca
               ? "Kartunya lalu dibuka di Perlu dicek."
-              : "Kartu pesanan dibuka di Perlu dicek. Tidak ada yang tersimpan sebelum disetujui."}
+              : "Periksa kartu hasil baca di Perlu dicek sebelum menyetujui pesanan."}
           </p>
           {membaca && (
             <div aria-hidden="true" className="mt-4 grid gap-3">

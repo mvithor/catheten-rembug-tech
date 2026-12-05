@@ -213,7 +213,6 @@ function IsiSaringSeluler({ draf, setDraf }: { draf: Saringan; setDraf: (saring:
 export function SaringSeluler({ saringan, onUbah }: { saringan: Saringan; onUbah: Ubah }) {
   const [buka, setBuka] = useState(false);
   const [draf, setDraf] = useState<Saringan>(saringan);
-  const jumlah = useJumlahCocok(draf);
   const aktif = Boolean(saringan.dari || saringan.cara);
 
   return (
@@ -246,20 +245,23 @@ export function SaringSeluler({ saringan, onUbah }: { saringan: Saringan; onUbah
           >
             Atur ulang
           </Button>
-          <Button
-            type="button"
-            className={cn(tombolUtama, "flex-1")}
-            onClick={() => {
-              onUbah({ dari: draf.dari, sampai: draf.sampai, cara: draf.cara });
-              setBuka(false);
-            }}
-          >
-            Tampilkan {teksJumlah(jumlah)}
-          </Button>
+          <TerapkanSaringan draf={draf} onTerapkan={() => {
+            onUbah({ dari: draf.dari, sampai: draf.sampai, cara: draf.cara });
+            setBuka(false);
+          }} />
         </>
       }
     >
       <IsiSaringSeluler draf={draf} setDraf={setDraf} />
     </JendelaKerja>
+  );
+}
+
+function TerapkanSaringan({ draf, onTerapkan }: { draf: Saringan; onTerapkan: () => void }) {
+  const jumlah = useJumlahCocok(draf);
+  return (
+    <Button type="button" className={cn(tombolUtama, "flex-1")} onClick={onTerapkan}>
+      Tampilkan {teksJumlah(jumlah)}
+    </Button>
   );
 }

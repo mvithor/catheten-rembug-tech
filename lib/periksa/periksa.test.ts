@@ -43,6 +43,16 @@ describe("periksa pesanan baru", () => {
     expect(hasil.pertanyaan).toEqual(["Pesan apa dan berapa?", "Dikirim tanggal berapa?", "Atas nama siapa?"]);
   });
 
+  it("menanyakan cara yang belum disebut setelah jam dan sebelum pembayaran", () => {
+    const hasil = jalankan(
+      { ...ayu, kirim: { ...ayu.kirim, cara: null, bagian_hari: null, bukti: "dinten Selasa" } },
+      "Mbak Ayu pesen snek selawe, dinten Selasa",
+    );
+    expect(gagal(hasil)).toEqual(["kirim.jam", "kirim.cara", "bayar.status"]);
+    expect(hasil.pertanyaan).toEqual(["Jam berapa?", "Diantar atau diambil?", "Pembayarannya bagaimana?"]);
+    expect(syaratSetujui("pesanan_baru", hasil.data, null).boleh).toBe(true);
+  });
+
   it("mengosongkan menu tak dikenal, jumlah nol, dan hari yang tidak cocok", () => {
     const hasil = jalankan(
       ekstraksi({
