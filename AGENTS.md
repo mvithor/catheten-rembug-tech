@@ -40,5 +40,5 @@ Baca `docs/spek/` (indeks: berkas "00"; rencana fase: "01"), lalu spek peranmu. 
 - Kerjakan hanya berkas dalam batas spek. Mulai dari uji, lalu komit lokal.
 - Jangan push, jangan memakai --no-verify, jangan menonaktifkan hook atau penandatanganan Git, jangan membuat subagen.
 - Setiap perintah uji memakai batas waktu dan daftar berkas eksplisit.
-- Pembantu: baca skill yang disebut spek (.agents/skills atau .claude/skills, isinya sama).
+- Pembantu: baca skill yang disebut spek (.agents/skills atau .claude/skills, isinya sama). Kerja backend memuat `backend-catheten`; kerja database atau migrasi memuat `postgres-catheten`.
 - Laporan worker_done: (1) satu aturan dari berkas ini sebagai tanda sudah dibaca, (2) hash komit, (3) perintah dan angka uji asli, (4) hasil tsc --noEmit dan lint, (5) pilihan yang diambil sendiri, (6) utang, (7) skill yang dibaca dan butir yang dilewati beserta alasannya, (8) untuk tugas UI: laporan Delivery Gate antislop.
