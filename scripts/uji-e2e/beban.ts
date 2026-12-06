@@ -18,7 +18,7 @@ const geser = async (dtk: number) => {
   );
   // Kartu menunggu ikut mundur agar urutan pesan terhadap kartunya tetap.
   await getDb().sequelize.query(`
-    UPDATE public.drafts SET created_at = created_at - make_interval(secs => ${dtk}) WHERE status = 'menunggu';
+    UPDATE public.drafts SET created_at = created_at - make_interval(secs => ${dtk}), updated_at = updated_at - make_interval(secs => ${dtk}) WHERE status = 'menunggu';
     UPDATE public.orders SET updated_at = updated_at - make_interval(secs => ${dtk});
     UPDATE public.order_events SET created_at = created_at - make_interval(secs => ${dtk});`);
 };

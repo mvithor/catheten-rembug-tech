@@ -91,7 +91,8 @@ export type KelompokPesan = {
   accountId: string;
   /** Nomor pengirim pesan; semua balasan bot dikirim ke sini. */
   nomorWa: string;
-  drafAktif: DrafAktif | null;
+  /** diperbaruiPada: updated_at draf, bergeser saat kartu versi terkini dicatat terkirim atau isinya dikoreksi. */
+  drafAktif: (DrafAktif & { diperbaruiPada?: Date }) | null;
   pesan: PesanDiklaim[];
 };
 
@@ -105,8 +106,8 @@ type BarisKlaim = Omit<PesanDiklaim, "draftId"> & {
   nomorWa: string;
   drafTertautId: string | null;
 } & (
-  | { draftId: string; drafDibuatPada: Date; pertanyaan: string[] }
-  | { draftId: null; drafDibuatPada: null; pertanyaan: null }
+  | { draftId: string; drafDibuatPada: Date; drafDiperbaruiPada: Date; pertanyaan: string[] }
+  | { draftId: null; drafDibuatPada: null; drafDiperbaruiPada: null; pertanyaan: null }
 ) & { jumlahMenunggu: number; drafKonteksId: string | null; drafKonteksStatus: string | null };
 
 export const MAKS_PERCOBAAN_PESAN = 3;
@@ -176,11 +177,11 @@ export async function klaimPesanMasuk(): Promise<KelompokPesan[]> {
     ), pengirim AS (
       SELECT DISTINCT klaim.account_id, klaim.nomor_balas FROM klaim
     ), konteks AS (
-      SELECT pengirim.account_id, pengirim.nomor_balas, draf.id AS draft_id, draf.created_at, draf.pertanyaan,
+      SELECT pengirim.account_id, pengirim.nomor_balas, draf.id AS draft_id, draf.created_at, draf.updated_at, draf.pertanyaan,
              COALESCE(draf.jumlah, 0) AS jumlah
       FROM pengirim
       LEFT JOIN LATERAL (
-        SELECT id, created_at, pertanyaan, COUNT(*) OVER () AS jumlah FROM public.drafts
+        SELECT id, created_at, updated_at, pertanyaan, COUNT(*) OVER () AS jumlah FROM public.drafts
         WHERE account_id = pengirim.account_id AND status = 'menunggu'
           AND nomor_wa = pengirim.nomor_balas
         ORDER BY created_at DESC, id DESC LIMIT 1
@@ -190,7 +191,7 @@ export async function klaimPesanMasuk(): Promise<KelompokPesan[]> {
            pesan.media_url AS "mediaUrl", pesan.draft_id AS "drafTertautId", pesan.konteks_wa_id AS "konteksWaId",
            pesan.diterima_pada AS "diterimaPada", pesan.created_at AS "disimpanPada", pesan.percobaan,
            akun.account_id AS "accountId", akun.nomor_balas AS "nomorWa", akun.draft_id AS "draftId",
-           akun.created_at AS "drafDibuatPada", akun.pertanyaan, akun.jumlah::int AS "jumlahMenunggu",
+           akun.created_at AS "drafDibuatPada", akun.updated_at AS "drafDiperbaruiPada", akun.pertanyaan, akun.jumlah::int AS "jumlahMenunggu",
            rujuk.id AS "drafKonteksId", rujuk.status AS "drafKonteksStatus"
     FROM klaim AS pesan
     JOIN konteks AS akun ON akun.account_id = pesan.account_id AND akun.nomor_balas = pesan.nomor_balas
@@ -206,7 +207,7 @@ export async function klaimPesanMasuk(): Promise<KelompokPesan[]> {
   `, { type: QueryTypes.SELECT, bind: { maks: MAKS_PERCOBAAN_PESAN, tenang: JENDELA_TENANG_DETIK, maksTunggu: TUNGGU_MAKSIMAL_DETIK } });
 
   const kelompok = new Map<string, KelompokPesan>();
-  for (const { accountId, nomorWa, draftId, drafTertautId, drafDibuatPada, pertanyaan, jumlahMenunggu, drafKonteksId, drafKonteksStatus, ...mentah } of baris) {
+  for (const { accountId, nomorWa, draftId, drafTertautId, drafDibuatPada, drafDiperbaruiPada, pertanyaan, jumlahMenunggu, drafKonteksId, drafKonteksStatus, ...mentah } of baris) {
     const pesan = drafKonteksId && drafKonteksStatus ? { ...mentah, drafKonteks: { id: drafKonteksId, status: drafKonteksStatus } } : mentah;
     const kunci = `${accountId}:${nomorWa}`;
     let akun = kelompok.get(kunci);
@@ -214,7 +215,7 @@ export async function klaimPesanMasuk(): Promise<KelompokPesan[]> {
       akun = {
         accountId,
         nomorWa,
-        drafAktif: draftId ? { id: draftId, dibuatPada: drafDibuatPada, pertanyaan, jumlahMenunggu } : null,
+        drafAktif: draftId ? { id: draftId, dibuatPada: drafDibuatPada, diperbaruiPada: drafDiperbaruiPada, pertanyaan, jumlahMenunggu } : null,
         pesan: [],
       };
       kelompok.set(kunci, akun);

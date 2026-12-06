@@ -88,6 +88,8 @@ async function kirimKartu(
     // Kartu yang sedang dikirim tidak boleh mengaktifkan ulang versi sebelum PATCH web.
     // Postgres menyimpan mikrodetik, Date hanya milidetik: cocokkan dalam rentang satu milidetik.
     const versi = draf.updatedAt ? { [Op.gte]: draf.updatedAt, [Op.lt]: new Date(draf.updatedAt.getTime() + 1) } : undefined;
+    // updated_at ikut bergeser ke waktu kartu tercatat terkirim (Sequelize mengisinya, tidak silent):
+    // penyapu menunda "ya" yang ditulis sebelum waktu ini. Identitas versi kartu tetap kartuWaId.
     await kueri.draf.update(
       { kartuWaId: kirim.wamid },
       { where: { id: draf.id, status: "menunggu", ...(versi ? { updatedAt: versi } : {}) } },

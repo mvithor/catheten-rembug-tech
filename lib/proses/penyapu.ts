@@ -35,11 +35,14 @@ function rencanaKelompok(kelompok: KelompokPesan, sekarang: Date): Pekerjaan[] {
     let rute = pilahPesan(pesan, kelompok.drafAktif, sekarang);
     // Balasan (geser) pada kartu yang menunggu menunjuk kartu itu, jadi tidak pernah ditunda.
     const menunjukKartu = pesan.drafKonteks?.status === "menunggu";
-    // Pesan yang tiba sebelum draf aktif dibuat belum melihat kartunya (mis. "ya" segar yang ditinggal
-    // saat batas tunggu maksimal memicu klaim pesan sebelumnya). Kata aksinya tidak memutus kartu itu.
-    // Dibandingkan dengan waktu tulis baris pesan di server (created_at), bukan cap waktu Meta yang bisa meleset.
-    const sebelumKartu = Boolean(kelompok.drafAktif && pesan.disimpanPada && !pesan.draftId && !menunjukKartu
-      && new Date(pesan.disimpanPada).getTime() < new Date(kelompok.drafAktif.dibuatPada).getTime());
+    // Pesan yang ditulis sebelum kartu versi terkini terkirim belum melihat kartu itu (mis. "ya" segar yang
+    // ditinggal saat batas tunggu maksimal memicu klaim, "ya" yang masuk saat AI membaca pesan ubah/batal
+    // atau koreksi, atau saat kartu gagal terkirim lalu dikirim ulang). Kata aksinya tidak memutus kartu itu.
+    // Pembanding: updated_at draf, yang bergeser saat kartuWaId dicatat (kartu terkirim) dan saat koreksi
+    // diterapkan; created_at pesan adalah waktu tulis di server, bukan cap waktu Meta yang bisa meleset.
+    const versiKartu = kelompok.drafAktif ? new Date(kelompok.drafAktif.diperbaruiPada ?? kelompok.drafAktif.dibuatPada).getTime() : null;
+    const sebelumKartu = Boolean(versiKartu !== null && pesan.disimpanPada && !pesan.draftId && !menunjukKartu
+      && new Date(pesan.disimpanPada).getTime() <= versiKartu);
     // Suara satu kata ("setujui") baru terbaca setelah AI. Bila didahului pesan baru, tandai dulu
     // agar kata aksinya tidak memutus draf lama, juga pada percobaan ulang.
     if (pesan.tipe === "suara" && !pesan.draftId && (adaPesanBaru || sebelumKartu) && !menunjukKartu && rute.jenis === "jawaban_draf" && !suaraDitunda(pesan)) {

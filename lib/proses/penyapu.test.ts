@@ -255,9 +255,9 @@ describe("sapuPesanMasuk", () => {
 
   describe("pagar pesan yang tiba sebelum kartu", () => {
     const tiba = (dtk: number) => new Date(sekarang.getTime() + dtk * 1000);
-    async function sapuSatu(isi: PesanDiklaim, dibuatPada: Date) {
+    async function sapuSatu(isi: PesanDiklaim, dibuatPada: Date, diperbaruiPada?: Date) {
       denganKunci.mockImplementation((jalan) => jalan());
-      const drafAktif = { id: "draf-a", dibuatPada, pertanyaan: [], jumlahMenunggu: 1 };
+      const drafAktif = { id: "draf-a", dibuatPada, ...(diperbaruiPada ? { diperbaruiPada } : {}), pertanyaan: [], jumlahMenunggu: 1 };
       ambilKlaim.mockResolvedValue([{ ...kelompok("akun-a", isi), drafAktif }]);
       const aksi = vi.fn();
       const ditunda = vi.fn();
@@ -299,6 +299,30 @@ describe("sapuPesanMasuk", () => {
       const sesudah = await sapuSatu(suara("2", 10), tiba(5));
       expect(tandaiSuara).not.toHaveBeenCalled();
       expect(sesudah.jawaban).toHaveBeenCalledTimes(1);
+    });
+
+    it("1a: batal dimulai sebelum AI (created_at mundur), \"ya\" masuk saat AI membaca: ditunda sampai kartu tercatat terkirim", async () => {
+      const { aksi, ditunda } = await sapuSatu({ ...pesan("1", "ya"), disimpanPada: tiba(2) }, tiba(0), tiba(5));
+      expect(aksi).not.toHaveBeenCalled();
+      expect(ditunda).toHaveBeenCalledTimes(1);
+    });
+
+    it("1b: \"ya\" saat AI membaca koreksi atas kartu lama: ditunda karena kartu v2 terkirim sesudahnya", async () => {
+      const { aksi, ditunda } = await sapuSatu({ ...pesan("1", "ya"), disimpanPada: tiba(-30) }, tiba(-120), tiba(-25));
+      expect(aksi).not.toHaveBeenCalled();
+      expect(ditunda).toHaveBeenCalledTimes(1);
+    });
+
+    it("1c: kartu gagal lalu dikirim ulang; \"ya\" 100 ms setelah draf disimpan tetap ditunda", async () => {
+      const { aksi, ditunda } = await sapuSatu({ ...pesan("1", "ya"), disimpanPada: new Date(tiba(0).getTime() + 100) }, tiba(0), tiba(12));
+      expect(aksi).not.toHaveBeenCalled();
+      expect(ditunda).toHaveBeenCalledTimes(1);
+    });
+
+    it("\"ya\" sah setelah kartu versi terkini terkirim tetap memutus (tidak ditunda selamanya)", async () => {
+      const { aksi, ditunda } = await sapuSatu({ ...pesan("1", "ya"), disimpanPada: tiba(13) }, tiba(0), tiba(12));
+      expect(ditunda).not.toHaveBeenCalled();
+      expect(aksi.mock.calls.map(([, rute]) => rute)).toEqual([{ jenis: "aksi_draf", aksi: "setujui", draftId: "draf-a" }]);
     });
   });
 });
