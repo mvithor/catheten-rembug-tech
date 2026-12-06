@@ -121,29 +121,30 @@ async function balasTeks(kelompok: KelompokPesan, teks: string, tujuan: string) 
 }
 
 // Lampiran yang sama dipakai pemilah lalu ekstraksi dalam satu sapuan: diunduh sekali per pesan.
-const lampiranTerunduh = new WeakMap<PesanDiklaim, BerkasAI>();
+// Yang disimpan adalah janjinya, jadi permintaan bersamaan untuk pesan yang sama tetap satu unduhan.
+const lampiranTerunduh = new WeakMap<PesanDiklaim, Promise<BerkasAI>>();
 
-export async function unduhLampiran(media: PesanDiklaim[]): Promise<BerkasAI[]> {
-  if (!media.length) return [];
-  const klien = buatKlienWa();
-  const berkas: BerkasAI[] = [];
-  for (const pesan of media) {
-    const simpanan = lampiranTerunduh.get(pesan);
-    if (simpanan) {
-      berkas.push(simpanan);
-      continue;
+async function unduhSatu(pesan: PesanDiklaim): Promise<BerkasAI> {
+  const hasil = await buatKlienWa().unduhMedia({ wamid: pesan.waMessageId ?? "", mediaUrl: rujukanMedia(pesan) });
+  if (!hasil.ok) throw new Error("Lampiran tidak dapat diunduh.");
+  const jenis = pesan.tipe === "suara" ? "audio/" : "image/";
+  const mimeType = hasil.mimeType?.toLowerCase().startsWith(jenis)
+    ? hasil.mimeType
+    : pesan.tipe === "suara" ? "audio/ogg" : "image/jpeg";
+  return { data: hasil.data, mimeType };
+}
+
+export function unduhLampiran(media: PesanDiklaim[]): Promise<BerkasAI[]> {
+  return Promise.all(media.map((pesan) => {
+    let janji = lampiranTerunduh.get(pesan);
+    if (!janji) {
+      janji = unduhSatu(pesan);
+      lampiranTerunduh.set(pesan, janji);
+      // Unduhan yang gagal tidak disimpan: percobaan berikutnya mengunduh lagi.
+      janji.catch(() => lampiranTerunduh.delete(pesan));
     }
-    const hasil = await klien.unduhMedia({ wamid: pesan.waMessageId ?? "", mediaUrl: rujukanMedia(pesan) });
-    if (!hasil.ok) throw new Error("Lampiran tidak dapat diunduh.");
-    const jenis = pesan.tipe === "suara" ? "audio/" : "image/";
-    const mimeType = hasil.mimeType?.toLowerCase().startsWith(jenis)
-      ? hasil.mimeType
-      : pesan.tipe === "suara" ? "audio/ogg" : "image/jpeg";
-    const satu = { data: hasil.data, mimeType };
-    lampiranTerunduh.set(pesan, satu);
-    berkas.push(satu);
-  }
-  return berkas;
+    return janji;
+  }));
 }
 
 async function simpanPesanDraf(
@@ -204,6 +205,60 @@ export function buatDrafDariWeb(kueri: Kueri, pesan: PesanDiklaim, berkas?: Berk
   return buatDraf(kueri, [pesan], pesan.diterimaPada, undefined, berkas);
 }
 
+type DrafAktifKonteks = Pick<Attributes<Draft>, "id" | "status" | "jenis" | "data" | "pertanyaan" | "orderId" | "pemeriksaan" | "createdAt">;
+
+/** Semua yang dibaca sebelum AI dipanggil: menu, pesanan aktif, draf aktif, dan lampiran. */
+async function bacaKonteks(
+  kueri: Kueri, pesan: PesanDiklaim[], sekarang: Date, kelompok?: KelompokPesan, draftAktifId?: string, berkasWeb?: BerkasAI,
+) {
+  const menu = menuUntukDraf(await ambilMenuDraf(kueri));
+  const pesananAktif = await ambilSasaranDraf(kueri, sekarang);
+  const teks = teksPesanDraf(pesan);
+  const barisAktif = draftAktifId ? await kueri.draf.findOne({
+    where: { id: draftAktifId, nomorWa: kelompok?.nomorWa },
+    attributes: ["id", "status", "jenis", "data", "pertanyaan", "orderId", "pemeriksaan", "createdAt"],
+  }) : null;
+  const aktif: DrafAktifKonteks | undefined = barisAktif?.get({ plain: true });
+  // Draf yang sudah diputus tidak dikirim ke AI sebagai draf aktif.
+  const drafAktif = aktif && !jenisDrafUsaha(aktif.jenis) && aktif.jenis !== "selesai" && aktif.status !== "disetujui" && aktif.status !== "ditolak"
+    ? { data: aktif.data, pertanyaan: aktif.pertanyaan } : undefined;
+  const media = kelompok || berkasWeb ? pesan.filter(({ tipe }) => tipe === "suara" || tipe === "foto") : [];
+  const berkas = berkasWeb ? [berkasWeb] : await unduhLampiran(media);
+  // Balasan tanggal yang jelas boleh memperbarui kartu walaupun AI sedang tidak tersedia.
+  const jawabanTanggal = kelompok && !berkas.length ? jawabanTanggalDraf(aktif, teks, sekarang) : undefined;
+  return { menu, pesananAktif, teks, aktif, drafAktif, media, berkas, jawabanTanggal };
+}
+
+function ekstrakPesan(
+  { teks, berkas, menu, pesananAktif, drafAktif }: Awaited<ReturnType<typeof bacaKonteks>>, sekarang: Date,
+) {
+  return ekstrak({ teks, ...(berkas.length ? { berkas } : {}) }, {
+    menu, pesananAktif, sekarang, ...(drafAktif ? { drafAktif } : {}),
+  });
+}
+
+// Bacaan AI yang dimulai lebih dulu untuk satu sub-kelompok, dikunci pesan pertamanya. Null: AI tidak
+// diperlukan saat disiapkan (mis. balasan tanggal); buatDraf lalu memutuskan sendiri.
+const bacaanDisiapkan = new WeakMap<PesanDiklaim, { sekarang: Date; hasil: Promise<HasilEkstrak | null> }>();
+
+/**
+ * Memulai bacaan AI satu sub-kelompok tanpa menyimpan atau membalas apa pun, supaya beberapa sub-kelompok
+ * dapat dibaca bersamaan. Hasilnya dipakai buatDrafDariWhatsApp untuk kelompok yang sama, yang tetap
+ * menyimpan dan mengirim kartu secara berurutan. Tidak pernah melempar: galat muncul saat hasil dipakai.
+ */
+export async function siapkanBacaan(kelompok: KelompokPesan, draftAktifId?: string, sekarang = new Date()) {
+  const { pesan } = kelompok;
+  const pertama = pesan[0];
+  // Jalur tanpa AI (tombol, percobaan ulang tertaut, suara satu kata yang transkripnya mungkin tersimpan).
+  if (!pertama || pertama.tipe === "tombol" || pertama.draftId || (draftAktifId && suaraTunggal(pesan))) return;
+  const janji = (async () => {
+    const konteks = await bacaKonteks(kueriAkun(kelompok.accountId), pesan, sekarang, kelompok, draftAktifId);
+    return konteks.jawabanTanggal !== undefined ? null : ekstrakPesan(konteks, sekarang);
+  })();
+  bacaanDisiapkan.set(pertama, { sekarang, hasil: janji });
+  await janji.catch(() => undefined);
+}
+
 async function buatDraf(
   kueri: Kueri, pesan: PesanDiklaim[], sekarang: Date,
   whatsapp?: { kelompok: KelompokPesan; draftAktifId?: string; dialihkan?: boolean }, berkasWeb?: BerkasAI,
@@ -241,24 +296,14 @@ async function buatDraf(
     return;
   }
 
-  const menu = menuUntukDraf(await ambilMenuDraf(kueri));
-  const pesananAktif = await ambilSasaranDraf(kueri, sekarang);
-  const teks = teksPesanDraf(pesan);
-  const barisAktif = draftAktifId ? await kueri.draf.findOne({
-    where: { id: draftAktifId, nomorWa: kelompok?.nomorWa },
-    attributes: ["id", "status", "jenis", "data", "pertanyaan", "orderId", "pemeriksaan", "createdAt"],
-  }) : null;
-  const aktif = barisAktif?.get({ plain: true });
-  // Draf yang sudah diputus tidak dikirim ke AI sebagai draf aktif.
-  const drafAktif = aktif && !jenisDrafUsaha(aktif.jenis) && aktif.jenis !== "selesai" && aktif.status !== "disetujui" && aktif.status !== "ditolak"
-    ? { data: aktif.data, pertanyaan: aktif.pertanyaan } : undefined;
-  const media = kelompok || berkasWeb ? pesan.filter(({ tipe }) => tipe === "suara" || tipe === "foto") : [];
-  const berkas = berkasWeb ? [berkasWeb] : await unduhLampiran(media);
-  // Balasan tanggal yang jelas boleh memperbarui kartu walaupun AI sedang tidak tersedia.
-  const jawabanTanggal = kelompok && !berkas.length ? jawabanTanggalDraf(aktif, teks, sekarang) : undefined;
-  const hasilAsli = jawabanTanggal !== undefined ? null : await ekstrak({ teks, ...(berkas.length ? { berkas } : {}) }, {
-    menu, pesananAktif, sekarang, ...(drafAktif ? { drafAktif } : {}),
-  });
+  const konteks = await bacaKonteks(kueri, pesan, sekarang, kelompok, draftAktifId, berkasWeb);
+  const { menu, pesananAktif, teks, aktif, media, jawabanTanggal } = konteks;
+  // Bacaan AI yang disiapkan lebih dulu (paralel) dipakai sekali; konteks di atas selalu dibaca ulang.
+  // Bacaan dari tanggal yang berbeda (rentetan melewati tengah malam) dibuang: "besok" sudah bergeser.
+  const disiapkan = whatsapp?.dialihkan ? undefined : bacaanDisiapkan.get(pertama);
+  bacaanDisiapkan.delete(pertama);
+  const bacaan = disiapkan && tanggalJakarta(disiapkan.sekarang) === tanggalJakarta(sekarang) ? await disiapkan.hasil : null;
+  const hasilAsli = jawabanTanggal !== undefined ? null : bacaan ?? await ekstrakPesan(konteks, sekarang);
   const hasil = hasilAsli?.berhasil ? { ...hasilAsli, data: pulihkanIntentPesanan(hasilAsli.data, teks) } : hasilAsli;
 
   if (hasil && !hasil.berhasil) {

@@ -332,7 +332,7 @@ describe("penolakan dan pemberitahuan", () => {
 
       _Kirim teks, voice note, atau foto pesanan._",
         "*TIDAK DIPROSES · Batas tercapai*
-      Batas 60 pesan per jam sudah tercapai.
+      Batas pemakaian per jam sudah tercapai.
 
       _Coba lagi nanti, atau catat lewat menu Tambah di web._",
         "*TIDAK DIPROSES · Kartu lama*

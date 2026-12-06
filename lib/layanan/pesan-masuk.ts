@@ -122,29 +122,55 @@ export async function denganKunciPenyapu(lakukan: () => Promise<void>) {
   });
 }
 
+/** Jendela tenang: nomor diklaim setelah tidak ada pesan baru selama ini, supaya potongan satu pesanan terkumpul. */
+export const JENDELA_TENANG_DETIK = 8;
+/**
+ * Batas tunggu maksimal: bila pesan tertua yang menunggu di satu nomor sudah lebih lama dari ini, nomor
+ * itu diklaim walaupun pesan masih terus masuk, supaya rentetan tiap beberapa detik tidak menahan
+ * semuanya. Saat batas ini yang memicu, hanya pesan yang umurnya sendiri sudah JENDELA_TENANG_DETIK
+ * diklaim; pesan yang lebih segar ("ya", "setujui", potongan susulan) menunggu giliran berikutnya,
+ * jadi tidak ikut ditarik sebelum kartu dari pesan sebelumnya terkirim. Akibat yang diterima: potongan
+ * satu pesanan yang terpisah lebih dari 20 detik bisa menjadi dua kartu.
+ */
+export const TUNGGU_MAKSIMAL_DETIK = 20;
+
 // Sapuan lintas akun tetap menautkan setiap baris lewat account_id. Klaim sekaligus
 // mengambil draf aktif per akun dan nomor pengirim dalam satu kueri, tanpa muat per pesan.
 // Pesan lama tanpa nomor_pengirim dianggap dari nomor utama. Draf aktif hanya draf yang
 // kartunya dikirim ke nomor pengirim; draf web (nomor_wa null) tidak pernah dipilih.
+// Kesiapan dihitung per nomor efektif (akun + nomor balas): pesan nomor lain dalam akun yang sama,
+// termasuk percobaan ulang lama, tidak pernah menarik pesan segar nomor ini.
 export async function klaimPesanMasuk(): Promise<KelompokPesan[]> {
   const baris = await getDb().sequelize.query<BarisKlaim>(`
-    WITH akun_siap AS (
-      SELECT akun.id AS account_id, akun.nomor_wa
-      FROM public.accounts AS akun
-      JOIN public.inbox_messages AS pesan ON pesan.account_id = akun.id
+    WITH menunggu AS (
+      SELECT pesan.id, pesan.account_id, COALESCE(pesan.nomor_pengirim, akun.nomor_wa) AS nomor_balas,
+             GREATEST(pesan.diterima_pada, pesan.created_at) AS tiba
+      FROM public.inbox_messages AS pesan
+      JOIN public.accounts AS akun ON akun.id = pesan.account_id
       WHERE pesan.sumber = 'whatsapp' AND pesan.status IN ('baru', 'diproses')
-      GROUP BY akun.id, akun.nomor_wa
-      HAVING MAX(GREATEST(pesan.diterima_pada, pesan.created_at)) < CURRENT_TIMESTAMP - INTERVAL '8 seconds'
+    ), nomor_siap AS (
+      SELECT account_id, nomor_balas,
+             MAX(tiba) < CURRENT_TIMESTAMP - make_interval(secs => $tenang) AS tenang
+      FROM menunggu
+      GROUP BY account_id, nomor_balas
+      HAVING MAX(tiba) < CURRENT_TIMESTAMP - make_interval(secs => $tenang)
+          OR MIN(tiba) < CURRENT_TIMESTAMP - make_interval(secs => $maksTunggu)
+    ), pilihan AS (
+      SELECT menunggu.id, menunggu.account_id, menunggu.nomor_balas
+      FROM menunggu
+      JOIN nomor_siap AS siap ON siap.account_id = menunggu.account_id AND siap.nomor_balas = menunggu.nomor_balas
+      -- Dipicu batas maksimal: pesan yang lebih segar dari jendela tenang tetap menunggu.
+      WHERE siap.tenang OR menunggu.tiba < CURRENT_TIMESTAMP - make_interval(secs => $tenang)
     ), klaim AS (
       UPDATE public.inbox_messages AS pesan
       SET status = CASE WHEN pesan.percobaan >= $maks THEN 'gagal' ELSE 'diproses' END::public.enum_inbox_messages_status,
           percobaan = LEAST(pesan.percobaan + 1, $maks),
           galat = CASE WHEN pesan.percobaan >= $maks THEN 'Batas percobaan tercapai.' ELSE NULL END,
           updated_at = CURRENT_TIMESTAMP
-      FROM akun_siap AS siap
-      WHERE pesan.account_id = siap.account_id
+      FROM pilihan
+      WHERE pesan.account_id = pilihan.account_id AND pesan.id = pilihan.id
         AND pesan.sumber = 'whatsapp' AND pesan.status IN ('baru', 'diproses')
-      RETURNING pesan.*, COALESCE(pesan.nomor_pengirim, siap.nomor_wa) AS nomor_balas
+      RETURNING pesan.*, pilihan.nomor_balas
     ), pengirim AS (
       SELECT DISTINCT klaim.account_id, klaim.nomor_balas FROM klaim
     ), konteks AS (
@@ -175,7 +201,7 @@ export async function klaimPesanMasuk(): Promise<KelompokPesan[]> {
     ) AS rujuk ON TRUE
     WHERE pesan.status = 'diproses'
     ORDER BY pesan.account_id, pesan.nomor_balas, pesan.diterima_pada, pesan.created_at, pesan.id
-  `, { type: QueryTypes.SELECT, bind: { maks: MAKS_PERCOBAAN_PESAN } });
+  `, { type: QueryTypes.SELECT, bind: { maks: MAKS_PERCOBAAN_PESAN, tenang: JENDELA_TENANG_DETIK, maksTunggu: TUNGGU_MAKSIMAL_DETIK } });
 
   const kelompok = new Map<string, KelompokPesan>();
   for (const { accountId, nomorWa, draftId, drafTertautId, drafDibuatPada, pertanyaan, jumlahMenunggu, drafKonteksId, drafKonteksStatus, ...mentah } of baris) {

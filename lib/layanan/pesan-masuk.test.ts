@@ -46,7 +46,7 @@ describe("akses antrean penyapu", () => {
     ]);
     expect(kueri).toHaveBeenCalledExactlyOnceWith(
       expect.stringContaining("status IN ('baru', 'diproses')"),
-      expect.objectContaining({ bind: { maks: 3 } }),
+      expect.objectContaining({ bind: { maks: 3, tenang: 8, maksTunggu: 20 } }),
     );
   });
 
@@ -125,7 +125,7 @@ describe("akses antrean penyapu", () => {
     ]);
     const [sql] = kueri.mock.calls[0] as [string];
     // Balasan ke pengirim; pesan lama tanpa nomor dianggap dari nomor utama.
-    expect(sql).toContain("COALESCE(pesan.nomor_pengirim, siap.nomor_wa) AS nomor_balas");
+    expect(sql).toContain("COALESCE(pesan.nomor_pengirim, akun.nomor_wa) AS nomor_balas");
     expect(sql).toContain("akun.nomor_balas AS \"nomorWa\"");
     // Draf aktif hanya draf yang kartunya dikirim ke nomor pengirim; draf web (nomor_wa null) tidak.
     expect(sql).toContain("AND nomor_wa = pengirim.nomor_balas\n");

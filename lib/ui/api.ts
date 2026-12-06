@@ -8,7 +8,7 @@ type OpsiApiWeb = {
 };
 
 /** Cadangan 429 bila server (atau proksi) tidak mengirim pesan. */
-export const PESAN_BATAS_PEMAKAIAN = "Batas 60 pesan per jam tercapai. Coba lagi nanti.";
+export const PESAN_BATAS_PEMAKAIAN = "Batas pemakaian per jam tercapai. Coba lagi nanti.";
 
 export class ApiWebError extends Error {
   constructor(

@@ -5,14 +5,15 @@ import { getDb, kueriAkun } from "@/lib/db";
 import { batasAiTercapai, tandaiPesanKenaBatas } from "@/lib/layanan/batas-ai";
 import { ambilHariIni } from "@/lib/layanan/hari-ini";
 import { buatTautanMasuk } from "@/lib/layanan/masuk";
-import { konteksTombol, tandaiPesanSelesai, type KelompokPesan } from "@/lib/layanan/pesan-masuk";
+import { konteksTombol, tandaiPesanSelesai, type KelompokPesan, type PesanDiklaim } from "@/lib/layanan/pesan-masuk";
 import {
   buatKlienWa, TEKS_GAGAL_BACA, TEKS_KARTU_DIPERBARUI, TEKS_WA_BATAS_PEMAKAIAN, TEKS_WA_KARTU_TIDAK_BERLAKU,
   teksDibatalkan, teksDitolak, teksHariIni, teksTersimpan, teksTersimpanBayar, teksTersimpanUbah, teksUbah, tidakDiproses,
 } from "@/lib/wa";
 import { teksTautanMasuk } from "@/lib/wa/teks-jawab";
 import { ambilDrafLama, teksKartuLama, teksUsahaTersimpan } from "./balasan-draf";
-import { buatDrafDariWhatsApp, kirimUlangKartu, unduhLampiran } from "./buat-draf";
+import { buatDrafDariWhatsApp, kirimUlangKartu, siapkanBacaan, unduhLampiran } from "./buat-draf";
+import { buatAntrean, pemrosesanParalel } from "./paralel";
 import { pilahKelompok } from "./pilah-kelompok";
 import { TEKS_FORMAT_PESAN, TEKS_PERIKSA_KARTU_TERBARU, TEKS_PUTUSAN_DITUNDA, teksKartuAmbigu } from "@/lib/wa/teks";
 import { putuskanDraf } from "./setujui";
@@ -188,7 +189,12 @@ async function denganBatasAi(kelompok: KelompokPesan, buat: () => Promise<unknow
     await buat();
     return;
   }
-  await tandaiPesanKenaBatas(kueri, kelompok.pesan.map(({ id }) => id));
+  await tolakKarenaBatas(kelompok);
+}
+
+/** Batas tercapai: pesan ditandai gagal tanpa percobaan ulang lalu pemilik dibalas sekali; AI tidak dipanggil. */
+async function tolakKarenaBatas(kelompok: KelompokPesan) {
+  await tandaiPesanKenaBatas(kueriAkun(kelompok.accountId), kelompok.pesan.map(({ id }) => id));
   await balas(kelompok, TEKS_WA_BATAS_PEMAKAIAN, `batas-ai:${kelompok.pesan[0].id}`);
 }
 
@@ -207,23 +213,93 @@ async function buatDanPutuskan(kelompok: KelompokPesan, draftAktifId?: string) {
   } else await aksiDraf(kelompok, { jenis: "aksi_draf", aksi: aksi.aksi, draftId: aksi.draftId });
 }
 
-/** Pesan dalam satu jendela dipilah per urusan dulu; tiap kelompok mendapat kartunya sendiri. */
-async function buatPerUrusan(kelompok: KelompokPesan, draftAktifId?: string) {
-  const bagian = await pilahKelompok(kelompok, unduhLampiran);
-  if (bagian.length === 1) return buatDanPutuskan(kelompok, draftAktifId);
+/** Sebagian sub-kelompok gagal. Yang berhasil sudah ditutup; penyapu hanya mengulang yang gagal. */
+export class GagalSebagian extends Error {
+  constructor(readonly gagal: { pesan: PesanDiklaim[]; galat: unknown }[]) {
+    super(`${gagal.length} bagian pesan belum berhasil diproses.`);
+  }
+}
+
+/**
+ * Koreksi atas kartu yang sama (rute jawaban_draf): berurutan menurut pesan masuk. Begitu satu sub-kelompok
+ * gagal, sisanya tidak disentuh dan menunggu percobaan ulang bersama yang gagal, supaya koreksi lama
+ * tidak pernah menimpa koreksi yang lebih baru.
+ */
+async function buatBerurutan(kelompok: KelompokPesan, bagian: PesanDiklaim[][], draftAktifId: string) {
   for (const [urutan, pesan] of bagian.entries()) {
     const sub = { ...kelompok, pesan };
-    // Batas pemakaian AI dicek lagi untuk tiap kelompok; kelompok pertama sudah dicek pemanggil.
-    if (urutan === 0) await buatDanPutuskan(sub, draftAktifId);
-    else await denganBatasAi(sub, () => buatDanPutuskan(sub, draftAktifId));
+    try {
+      // Batas pemakaian AI dicek lagi untuk tiap kelompok; kelompok pertama sudah dicek pemanggil.
+      if (urutan === 0) await buatDanPutuskan(sub, draftAktifId);
+      else await denganBatasAi(sub, () => buatDanPutuskan(sub, draftAktifId));
+    } catch (galat) {
+      throw new GagalSebagian([{ pesan: bagian.slice(urutan).flat(), galat }]);
+    }
     // Ditutup per kelompok: bila kelompok berikutnya gagal, yang ini tidak diproses atau dibalas ulang.
     await tandaiPesanSelesai(kelompok.accountId, pesan.map(({ id }) => id));
   }
 }
 
+/**
+ * Pesanan baru yang saling bebas (rute draf_baru): bacaan AI, bagian yang lambat, berjalan bersamaan
+ * (paling banyak pemrosesanParalel()). Menyimpan draf, mengirim kartu, dan menutup pesan tetap berurutan
+ * menurut pesan masuk, jadi kartu tiba urut dan transaksi simpan tidak berebut kunci akun. Satu
+ * sub-kelompok yang gagal tidak menghentikan yang lain: yang berhasil langsung ditutup, yang gagal
+ * diulang penyapu dengan kunci idempoten dari pesan pertamanya.
+ */
+async function buatBersamaan(kelompok: KelompokPesan, bagian: PesanDiklaim[][]) {
+  const antre = buatAntrean(pemrosesanParalel());
+  const disiapkan = bagian.map((pesan, urutan) => {
+    const sub = { ...kelompok, pesan };
+    const janji = antre(async () => {
+      // Kelompok pertama sudah dicek pemanggil; yang lain dicek sebelum AI dipanggil.
+      const boleh = urutan === 0 || !(await batasAiTercapai(kueriAkun(kelompok.accountId)));
+      if (boleh) await siapkanBacaan(sub);
+      return boleh;
+    });
+    // Galat diambil saat gilirannya di bawah; ini hanya mencegah peringatan janji tak tertangani.
+    janji.catch(() => undefined);
+    return { sub, janji };
+  });
+
+  const gagal: GagalSebagian["gagal"] = [];
+  for (const { sub, janji } of disiapkan) {
+    try {
+      if (await janji) await buatDanPutuskan(sub);
+      else await tolakKarenaBatas(sub);
+      await tandaiPesanSelesai(kelompok.accountId, sub.pesan.map(({ id }) => id));
+    } catch (galat) {
+      gagal.push({ pesan: sub.pesan, galat });
+    }
+  }
+  if (gagal.length) throw new GagalSebagian(gagal);
+}
+
+/** Pesan dalam satu jendela dipilah per urusan dulu; tiap kelompok mendapat kartunya sendiri. */
+async function buatPerUrusan(kelompok: KelompokPesan, draftAktifId?: string) {
+  const bagian = await pilahKelompok(kelompok, unduhLampiran);
+  if (bagian.length === 1) return buatDanPutuskan(kelompok, draftAktifId);
+  return draftAktifId ? buatBerurutan(kelompok, bagian, draftAktifId) : buatBersamaan(kelompok, bagian);
+}
+
+/** Balasan cadangan setelah percobaan terakhir: satu per sub-kelompok yang gagal, bukan untuk yang sudah berhasil. */
+async function balasGagalTerakhir(kelompok: KelompokPesan, galat: unknown) {
+  const daftar = galat instanceof GagalSebagian ? galat.gagal : [{ pesan: kelompok.pesan, galat }];
+  let galatKirim: unknown;
+  for (const satu of daftar) {
+    const sub = { ...kelompok, pesan: satu.pesan };
+    try {
+      if (satu.galat instanceof GagalJawabTanya) await balasGagalJawab(sub);
+      else await balas(sub, TEKS_GAGAL_BACA, `gagal-pesan:${satu.pesan[0].id}`);
+    } catch (g) {
+      galatKirim ??= g;
+    }
+  }
+  if (galatKirim) throw galatKirim;
+}
+
 export const penanganWhatsApp: PenanganPesan = {
-  gagal_terakhir: (kelompok, galat) => galat instanceof GagalJawabTanya
-    ? balasGagalJawab(kelompok) : balas(kelompok, TEKS_GAGAL_BACA, `gagal-pesan:${kelompok.pesan[0].id}`),
+  gagal_terakhir: balasGagalTerakhir,
   jenis_tidak_didukung: (kelompok) => balas(kelompok, TEKS_FORMAT_PESAN, `format-pesan:${kelompok.pesan[0].id}`),
   draf_baru: (kelompok) => denganBatasAi(kelompok, () => buatPerUrusan(kelompok)),
   jawaban_draf: (kelompok, { draftId }) => denganBatasAi(kelompok, () => buatPerUrusan(kelompok, draftId)),

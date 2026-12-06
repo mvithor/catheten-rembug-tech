@@ -7,7 +7,7 @@ import { baris, bersih, judulPesan, miring, potongAman, susunBlok, tebal } from 
 // Konstanta di bagian ini juga dipakai jalur web (setujui, halaman Tambah): tetap teks polos.
 export const TEKS_TANPA_PERUBAHAN = "Tidak ada yang berubah pada pesanan.";
 export const TEKS_KARTU_TIDAK_BERLAKU = "Kartu ini sudah tidak berlaku.";
-export const TEKS_BATAS_PEMAKAIAN = "Batas 60 pesan per jam tercapai. Coba lagi nanti.";
+export const TEKS_BATAS_PEMAKAIAN = "Batas pemakaian per jam tercapai. Coba lagi nanti.";
 export const TEKS_TANYA_WEB = "Untuk mencari pesanan, gunakan menu Pesanan.";
 
 /** Pesan yang tidak diproses: alasan di baris pertama, jalan keluar (bila ada) di baris miring terakhir. */
@@ -16,7 +16,7 @@ export const tidakDiproses = (pokok: string, isi: string, tindakan?: string) =>
 
 export const TEKS_WA_KARTU_TIDAK_BERLAKU = tidakDiproses("Kartu lama", "Kartu ini sudah tidak berlaku.", "Ketuk tombol pada kartu terbaru.");
 export const TEKS_WA_BATAS_PEMAKAIAN = tidakDiproses(
-  "Batas tercapai", "Batas 60 pesan per jam sudah tercapai.", "Coba lagi nanti, atau catat lewat menu Tambah di web.",
+  "Batas tercapai", "Batas pemakaian per jam sudah tercapai.", "Coba lagi nanti, atau catat lewat menu Tambah di web.",
 );
 export const TEKS_WA_TIDAK_ADA_PERUBAHAN = judulPesan("TIDAK ADA YANG BERUBAH") + "\nTidak ada yang berubah pada pesanan.";
 export const TEKS_BUKAN_PESANAN = tidakDiproses(

@@ -89,7 +89,7 @@ describe("POST /api/web/tambah", () => {
     expect(kueri.panggilanAi.count).toHaveBeenCalledOnce();
     if (status === 429) {
       expect(await respons.json()).toEqual({
-        galat: "batas_pemakaian", pesan: "Batas 60 pesan per jam tercapai. Coba lagi nanti.",
+        galat: "batas_pemakaian", pesan: "Batas pemakaian per jam tercapai. Coba lagi nanti.",
       });
       expect(ekstrak).not.toHaveBeenCalled();
       expect(kueri.pesanMasuk.create).not.toHaveBeenCalled();

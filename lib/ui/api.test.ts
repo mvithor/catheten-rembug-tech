@@ -96,17 +96,17 @@ describe("apiWeb", () => {
 describe("apiWeb batas pemakaian", () => {
   it("membawa pesan server untuk 429 batas_pemakaian", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(
-      Response.json({ galat: "batas_pemakaian", pesan: "Batas 60 pesan per jam tercapai. Coba lagi nanti." }, { status: 429 }),
+      Response.json({ galat: "batas_pemakaian", pesan: "Batas pemakaian per jam tercapai. Coba lagi nanti." }, { status: 429 }),
     ));
     await expect(apiWeb("tambah", { metode: "POST", isi: { teks: "x" } })).rejects.toMatchObject({
-      status: 429, galat: "batas_pemakaian", message: "Batas 60 pesan per jam tercapai. Coba lagi nanti.",
+      status: 429, galat: "batas_pemakaian", message: "Batas pemakaian per jam tercapai. Coba lagi nanti.",
     });
   });
 
   it("memakai cadangan batas pemakaian bila 429 datang tanpa badan JSON", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("Too Many Requests", { status: 429 })));
     await expect(apiWeb("tambah", { metode: "POST", isi: { teks: "x" } })).rejects.toMatchObject({
-      status: 429, message: "Batas 60 pesan per jam tercapai. Coba lagi nanti.",
+      status: 429, message: "Batas pemakaian per jam tercapai. Coba lagi nanti.",
     });
   });
 });

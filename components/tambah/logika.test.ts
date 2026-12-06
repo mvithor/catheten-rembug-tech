@@ -44,6 +44,6 @@ describe("galatTambah", () => {
   });
 
   it("cadangan batas pemakaian sesuai kontrak", () => {
-    expect(PESAN_BATAS_PEMAKAIAN).toBe("Batas 60 pesan per jam tercapai. Coba lagi nanti.");
+    expect(PESAN_BATAS_PEMAKAIAN).toBe("Batas pemakaian per jam tercapai. Coba lagi nanti.");
   });
 });
