@@ -11,10 +11,17 @@ siapkanLingkungan();
 pasangWhatsAppTiruan();
 const MEDIA = process.env.UJI_MEDIA ?? "";
 const detik = (ms: number) => (ms / 1000).toFixed(1);
-const geser = (dtk: number) => getDb().sequelize.query(
-  `UPDATE public.inbox_messages SET created_at = created_at - make_interval(secs => ${dtk}), diterima_pada = diterima_pada - make_interval(secs => ${dtk})
-   WHERE sumber = 'whatsapp' AND status IN ('baru', 'diproses')`,
-);
+const geser = async (dtk: number) => {
+  await getDb().sequelize.query(
+    `UPDATE public.inbox_messages SET created_at = created_at - make_interval(secs => ${dtk}), diterima_pada = diterima_pada - make_interval(secs => ${dtk})
+     WHERE sumber = 'whatsapp' AND status IN ('baru', 'diproses')`,
+  );
+  // Kartu menunggu ikut mundur agar urutan pesan terhadap kartunya tetap.
+  await getDb().sequelize.query(`
+    UPDATE public.drafts SET created_at = created_at - make_interval(secs => ${dtk}) WHERE status = 'menunggu';
+    UPDATE public.orders SET updated_at = updated_at - make_interval(secs => ${dtk});
+    UPDATE public.order_events SET created_at = created_at - make_interval(secs => ${dtk});`);
+};
 const menunggu = async () => Number((await kueri<{ n: string }>("SELECT count(*) n FROM public.inbox_messages WHERE sumber='whatsapp' AND status IN ('baru','diproses')"))[0].n);
 const jumlahPesanan = async () => Number((await kueri<{ n: string }>("SELECT count(*) n FROM public.orders"))[0].n);
 

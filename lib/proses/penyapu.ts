@@ -37,8 +37,9 @@ function rencanaKelompok(kelompok: KelompokPesan, sekarang: Date): Pekerjaan[] {
     const menunjukKartu = pesan.drafKonteks?.status === "menunggu";
     // Pesan yang tiba sebelum draf aktif dibuat belum melihat kartunya (mis. "ya" segar yang ditinggal
     // saat batas tunggu maksimal memicu klaim pesan sebelumnya). Kata aksinya tidak memutus kartu itu.
-    const sebelumKartu = Boolean(kelompok.drafAktif && !pesan.draftId && !menunjukKartu
-      && pesan.diterimaPada.getTime() < new Date(kelompok.drafAktif.dibuatPada).getTime());
+    // Dibandingkan dengan waktu tulis baris pesan di server (created_at), bukan cap waktu Meta yang bisa meleset.
+    const sebelumKartu = Boolean(kelompok.drafAktif && pesan.disimpanPada && !pesan.draftId && !menunjukKartu
+      && new Date(pesan.disimpanPada).getTime() < new Date(kelompok.drafAktif.dibuatPada).getTime());
     // Suara satu kata ("setujui") baru terbaca setelah AI. Bila didahului pesan baru, tandai dulu
     // agar kata aksinya tidak memutus draf lama, juga pada percobaan ulang.
     if (pesan.tipe === "suara" && !pesan.draftId && (adaPesanBaru || sebelumKartu) && !menunjukKartu && rute.jenis === "jawaban_draf" && !suaraDitunda(pesan)) {

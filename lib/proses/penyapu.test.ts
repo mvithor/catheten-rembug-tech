@@ -252,4 +252,53 @@ describe("sapuPesanMasuk", () => {
     expect(aksi).not.toHaveBeenCalled();
     expect(jawaban).toHaveBeenCalledOnce();
   });
+
+  describe("pagar pesan yang tiba sebelum kartu", () => {
+    const tiba = (dtk: number) => new Date(sekarang.getTime() + dtk * 1000);
+    async function sapuSatu(isi: PesanDiklaim, dibuatPada: Date) {
+      denganKunci.mockImplementation((jalan) => jalan());
+      const drafAktif = { id: "draf-a", dibuatPada, pertanyaan: [], jumlahMenunggu: 1 };
+      ambilKlaim.mockResolvedValue([{ ...kelompok("akun-a", isi), drafAktif }]);
+      const aksi = vi.fn();
+      const ditunda = vi.fn();
+      const jawaban = vi.fn();
+      vi.useFakeTimers({ now: tiba(30) });
+      try {
+        await sapuPesanMasuk({ aksi_draf: aksi, putusan_ditunda: ditunda, jawaban_draf: jawaban });
+      } finally {
+        vi.useRealTimers();
+      }
+      return { aksi, ditunda, jawaban };
+    }
+
+    it("kartu dibuat setelah \"ya\" disimpan: ditunda, tidak memutus", async () => {
+      const { aksi, ditunda } = await sapuSatu({ ...pesan("1", "ya"), disimpanPada: tiba(0) }, tiba(5));
+      expect(aksi).not.toHaveBeenCalled();
+      expect(ditunda).toHaveBeenCalledTimes(1);
+      expect(tandai).toHaveBeenCalledExactlyOnceWith("akun-a", ["1"]);
+    });
+
+    it("\"ya\" disimpan setelah kartu dibuat: diputus seperti biasa", async () => {
+      const { aksi, ditunda } = await sapuSatu({ ...pesan("1", "ya"), disimpanPada: tiba(10) }, tiba(5));
+      expect(ditunda).not.toHaveBeenCalled();
+      expect(aksi.mock.calls.map(([, rute]) => rute)).toEqual([{ jenis: "aksi_draf", aksi: "setujui", draftId: "draf-a" }]);
+    });
+
+    it("cap waktu Meta (diterima_pada) yang mundur tidak memengaruhi: yang dipakai waktu tulis server", async () => {
+      const { aksi, ditunda } = await sapuSatu({ ...pesan("1", "ya"), diterimaPada: tiba(-60), disimpanPada: tiba(10) }, tiba(5));
+      expect(ditunda).not.toHaveBeenCalled();
+      expect(aksi).toHaveBeenCalledTimes(1);
+    });
+
+    it("suara yang disimpan sebelum kartu ditandai ditunda; sesudah kartu tidak", async () => {
+      const suara = (id: string, dtk: number): PesanDiklaim => ({ ...pesan(id, ""), tipe: "suara", mediaUrl: "media-1", disimpanPada: tiba(dtk) });
+      const sebelum = await sapuSatu(suara("1", 0), tiba(5));
+      expect(tandaiSuara).toHaveBeenCalledExactlyOnceWith("akun-a", ["1"]);
+      expect(sebelum.jawaban).toHaveBeenCalledTimes(1);
+      vi.resetAllMocks();
+      const sesudah = await sapuSatu(suara("2", 10), tiba(5));
+      expect(tandaiSuara).not.toHaveBeenCalled();
+      expect(sesudah.jawaban).toHaveBeenCalledTimes(1);
+    });
+  });
 });

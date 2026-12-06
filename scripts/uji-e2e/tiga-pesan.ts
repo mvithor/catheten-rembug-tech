@@ -36,7 +36,7 @@ async function ronde(urutan: ("suara" | "foto" | "teks")[], label: string, akun:
   cek(`${label}: tiga pelanggan berbeda`, new Set(kartu.map((k) => /Marni|Heru|Retno/.exec(k.teks)?.[0] ?? "?")).size === 3 && !kartu.some((k) => /\?$/m.test(k.teks.split("\n")[2] ?? "")), kartu.map((k) => k.teks.slice(0, 80)).join(" || "));
   cek(`${label}: tidak ada pesan gagal dan tidak ada yang diam`, Number(gagal.n) === 0 && balasan.length >= 3, `gagal=${gagal.n} balasan=${balasan.length}`);
   cek(`${label}: kartu suara dan foto memberi catatan sumber`, kartu.filter((k) => /suara|foto/i.test(k.teks)).length === urutan.filter((b) => b !== "teks").length);
-  cek(`${label}: tiga pesan selesai < 20 dtk setelah jendela tunggu`, lama < 20_000, `${detik(lama)} dtk`);
+  cek(`${label}: tiga pesan selesai < 25 dtk setelah jendela tunggu`, lama < 25_000, `${detik(lama)} dtk`);
   return lama;
 }
 

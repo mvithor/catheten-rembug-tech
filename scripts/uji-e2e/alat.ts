@@ -113,6 +113,12 @@ export async function sapu(): Promise<Keluar[]> {
     `UPDATE public.inbox_messages SET created_at = created_at - interval '9 seconds', diterima_pada = diterima_pada - interval '9 seconds'
      WHERE sumber = 'whatsapp' AND status IN ('baru', 'diproses')`,
   );
+  // Waktu dianggap maju 9 dtk untuk semua: kartu menunggu, pesanan, dan riwayatnya ikut dimundurkan,
+  // supaya urutan pesan terhadap kartu (pagar "ya" sebelum kartu) dan kartu terhadap pesanan tetap.
+  await getDb().sequelize.query(`
+    UPDATE public.drafts SET created_at = created_at - interval '9 seconds' WHERE status = 'menunggu';
+    UPDATE public.orders SET updated_at = updated_at - interval '9 seconds';
+    UPDATE public.order_events SET created_at = created_at - interval '9 seconds';`);
   await sapuPesanMasuk(penanganWhatsApp);
   return keluar.slice(awal);
 }

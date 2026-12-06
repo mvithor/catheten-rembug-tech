@@ -82,6 +82,8 @@ export type PesanDiklaim = Pick<Attributes<InboxMessage>,
     drafKonteks?: { id: string; status: string } | null;
     /** wamid pesan bot yang dibalas (context.id) untuk teks, suara, dan foto. */
     konteksWaId?: string | null;
+    /** Waktu baris pesan ditulis di server (created_at), satu jam dengan created_at draf. */
+    disimpanPada?: Date;
   };
 
 /** Satu kelompok = pesan satu akun dari satu nomor pengirim. */
@@ -186,7 +188,7 @@ export async function klaimPesanMasuk(): Promise<KelompokPesan[]> {
     )
     SELECT pesan.id, pesan.event_id AS "eventId", pesan.wa_message_id AS "waMessageId", pesan.tipe, pesan.isi,
            pesan.media_url AS "mediaUrl", pesan.draft_id AS "drafTertautId", pesan.konteks_wa_id AS "konteksWaId",
-           pesan.diterima_pada AS "diterimaPada", pesan.percobaan,
+           pesan.diterima_pada AS "diterimaPada", pesan.created_at AS "disimpanPada", pesan.percobaan,
            akun.account_id AS "accountId", akun.nomor_balas AS "nomorWa", akun.draft_id AS "draftId",
            akun.created_at AS "drafDibuatPada", akun.pertanyaan, akun.jumlah::int AS "jumlahMenunggu",
            rujuk.id AS "drafKonteksId", rujuk.status AS "drafKonteksStatus"
