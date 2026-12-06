@@ -190,4 +190,5 @@ export async function tutup() {
   tulis(`\n##### RINGKASAN: ${temuan.length - gagal.length} lulus, ${gagal.length} gagal dari ${temuan.length} pemeriksaan`);
   for (const g of gagal) tulis(`  GAGAL [${g.skenario}] ${g.nama}${g.rinci ? ` :: ${g.rinci}` : ""}`);
   await getDb().sequelize.close();
+  if (gagal.length) process.exitCode = 1;
 }
